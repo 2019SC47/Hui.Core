@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { showConfirmDialog, showToast } from 'vant';
 
@@ -26,6 +26,10 @@ const typeFilter = ref('');
 const summary = ref<NotificationUnreadSummaryDto | null>(null);
 /** 全部已读与清空已读共用一个开关，避免两个破坏性操作同时发出去 */
 const busy = ref(false);
+/** 正在标记已读 / 删除的通知 id，连点同一行时不重复发请求 */
+const pendingIds = new Set<string>();
+/** 只认最后一次未读汇总响应，并发标记时旧结果不能覆盖新结果 */
+let summaryToken = 0;
 
 const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh, drop } =
   usePagedList<NotificationDto>((pageIndex, pageSize) =>
@@ -78,11 +82,28 @@ watch([readFilter, typeFilter], () => void reload());
 onMounted(() => {
   void reload();
   void loadSummary();
+  document.addEventListener('visibilitychange', onVisibilityChange);
+  window.addEventListener('online', onVisibilityChange);
 });
 
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+  window.removeEventListener('online', onVisibilityChange);
+});
+
+/** H5 在后台被系统挂起时收不到推送，回到前台补拉当前筛选列表与未读数 */
+function onVisibilityChange() {
+  if (document.visibilityState !== 'visible') return;
+  void refreshAll();
+}
+
 async function loadSummary() {
+  const token = ++summaryToken;
   try {
-    summary.value = await notificationApi.getUnreadSummary();
+    const result = await notificationApi.getUnreadSummary();
+    if (token === summaryToken) {
+      summary.value = result;
+    }
   } catch {
     // 汇总请求已静默失败，保留上一次结果，不打断正在翻列表的动作
   }
@@ -94,6 +115,11 @@ function unreadOf(type: string): number {
 
 /** 下拉同时刷新列表与未读汇总，概览提示里的「下拉可重试」靠这个闭环 */
 async function refreshAll() {
+  // 分页请求在途时重置列表会让旧页数据混进新列表，先结束本次下拉
+  if (loading.value) {
+    refreshing.value = false;
+    return;
+  }
   await refresh();
   await loadSummary();
 }
@@ -126,11 +152,17 @@ function open(item: NotificationDto) {
   }
   if (target) {
     void router.push(target);
+  } else if (item.bizType) {
+    showToast('该业务暂无移动端详情页');
   }
 }
 
 async function markAsRead(item: NotificationDto) {
+  if (item.isRead || pendingIds.has(item.id)) {
+    return;
+  }
   item.isRead = true;
+  pendingIds.add(item.id);
   try {
     await notificationApi.markRead(item.id);
     if (readFilter.value === 'unread') {
@@ -140,21 +172,32 @@ async function markAsRead(item: NotificationDto) {
     // 失败提示由 http 层统一 Toast，这里只回滚本地状态
     item.isRead = false;
   } finally {
+    pendingIds.delete(item.id);
     await loadSummary();
   }
 }
 
 async function remove(item: NotificationDto) {
+  if (pendingIds.has(item.id)) {
+    return;
+  }
   try {
     await showConfirmDialog({ title: '删除通知', message: '仅删除这一条通知。' });
   } catch {
     return;
   }
-  await notificationApi.removeNotification(item.id);
+  pendingIds.add(item.id);
   const wasUnread = !item.isRead;
-  drop((row) => row.id === item.id);
-  if (wasUnread) {
-    await loadSummary();
+  try {
+    await notificationApi.removeNotification(item.id);
+    drop((row) => row.id === item.id);
+    if (wasUnread) {
+      await loadSummary();
+    }
+  } catch {
+    // 失败提示由 http 层统一 Toast，列表保持原样
+  } finally {
+    pendingIds.delete(item.id);
   }
 }
 
@@ -166,16 +209,18 @@ async function readAll() {
     showToast('已经全部读过了');
     return;
   }
+  // 确认框弹出前就占住开关，连点不会叠出第二个确认框
+  busy.value = true;
   try {
     await showConfirmDialog({
       title: '全部标记为已读',
       message: '会清掉你所有的未读通知，不只是当前筛选出来的这些。',
     });
   } catch {
+    busy.value = false;
     return;
   }
 
-  busy.value = true;
   try {
     await notificationApi.markAllRead();
     // 本地改状态而不是整页重拉：重拉只剩第一页，用户翻到的位置会丢
@@ -186,6 +231,8 @@ async function readAll() {
       drop(() => true);
     }
     showToast('已全部标记为已读');
+  } catch {
+    // 失败提示由 http 层统一 Toast，本地状态在成功后才会改
   } finally {
     busy.value = false;
     await loadSummary();
@@ -196,6 +243,7 @@ async function clearRead() {
   if (busy.value) {
     return;
   }
+  busy.value = true;
   try {
     await showConfirmDialog({
       title: '清空已读通知',
@@ -205,10 +253,10 @@ async function clearRead() {
       confirmButtonColor: '#f0413c',
     });
   } catch {
+    busy.value = false;
     return;
   }
 
-  busy.value = true;
   try {
     await notificationApi.clearRead();
     // 未读页签里没有已读行，本地无需动列表
@@ -217,6 +265,8 @@ async function clearRead() {
     }
     showToast('已清空读过的通知');
     await loadSummary();
+  } catch {
+    // 失败提示由 http 层统一 Toast，列表保持原样
   } finally {
     busy.value = false;
   }

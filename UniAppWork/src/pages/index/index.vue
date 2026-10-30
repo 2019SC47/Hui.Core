@@ -54,6 +54,16 @@
           <text class="dash__task-title hui-ellipsis">{{ task.title }}</text>
           <view class="hui-icon is-xs hui-icon--chevron-right" />
         </view>
+        <view
+          v-for="item in todaySchedules"
+          :key="item.id"
+          class="dash__task hui-row-line"
+          hover-class="hui-press"
+          @tap="openSchedule(item.id)"
+        >
+          <text class="dash__task-title hui-ellipsis">{{ item.title }}</text>
+          <text class="hui-chip">{{ item.scheduleType }}</text>
+        </view>
       </view>
 
       <view class="health hui-row-line">
@@ -109,6 +119,7 @@ const me = ref<AuthMe | null>(null);
 const dashboard = ref<OaDashboard | null>(null);
 const workItemSummary = ref<WorkItemSummary | null>(null);
 const recentWorkItems = ref<WorkItem[]>([]);
+const todaySchedules = computed(() => (dashboard.value?.todaySchedules ?? []).slice(0, 3));
 
 const ENV_TEXT = computed(() => (ENV_NAME === 'production' ? '生产环境' : ENV_NAME === 'test' ? '测试环境' : '开发环境'));
 const greeting = computed(() =>
@@ -130,7 +141,14 @@ const ENTRIES_BASE: Array<{ label: string; icon: string; ready: boolean; url: st
   { label: '待办', icon: 'doc', ready: true, url: '/pages/workflow/tasks', badgeKey: '' },
   { label: '我的申请', icon: 'edit', ready: true, url: '/pages/oa/index', badgeKey: '' },
   { label: '公告', icon: 'doc', ready: true, url: '/pages/oa/notices', badgeKey: '' },
+  { label: '会议', icon: 'doc', ready: true, url: '/pages/oa/meetings', badgeKey: '' },
+  { label: '日程', icon: 'clock', ready: true, url: '/pages/oa/schedules', badgeKey: '' },
+  { label: '传阅', icon: 'doc', ready: true, url: '/pages/oa/circulations', badgeKey: '' },
+  { label: '知识', icon: 'folder', ready: true, url: '/pages/oa/knowledge', badgeKey: '' },
   { label: '通知', icon: 'bell', ready: true, url: '/pages/notification/index', badgeKey: 'notification' },
+  { label: '校园', icon: 'users', ready: true, url: '/pages/school/index', badgeKey: '' },
+  { label: '仓储', icon: 'folder', ready: true, url: '/pages/erp/index', badgeKey: '' },
+  { label: '服务台', icon: 'doc', ready: true, url: '/pages/service-desk/index', badgeKey: '' },
 ];
 
 const ENTRIES = computed(() =>
@@ -190,6 +208,12 @@ function goPending(): void {
 function goMine(): void {
   if (requireLogin()) {
     navigateTo('/pages/oa/index');
+  }
+}
+
+function openSchedule(id: string): void {
+  if (requireLogin()) {
+    navigateTo(`/pages/oa/schedule-form?id=${id}`);
   }
 }
 

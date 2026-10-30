@@ -79,6 +79,68 @@
       }
     },
     {
+      "path": "pages/oa/meetings",
+      "style": {
+        "navigationBarTitleText": "我的会议",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/oa/meeting",
+      "style": {
+        "navigationBarTitleText": "会议详情"
+      }
+    },
+    {
+      "path": "pages/oa/meeting-create",
+      "style": {
+        "navigationBarTitleText": "发起会议"
+      }
+    },
+    {
+      "path": "pages/oa/schedules",
+      "style": {
+        "navigationBarTitleText": "我的日程",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/oa/schedule-form",
+      "style": {
+        "navigationBarTitleText": "日程"
+      }
+    },
+    {
+      "path": "pages/oa/circulations",
+      "style": {
+        "navigationBarTitleText": "公文传阅",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/oa/circulation",
+      "style": {
+        "navigationBarTitleText": "传阅详情"
+      }
+    },
+    {
+      "path": "pages/oa/knowledge",
+      "style": {
+        "navigationBarTitleText": "知识文档",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/oa/knowledge-doc",
+      "style": {
+        "navigationBarTitleText": "文档详情"
+      }
+    },
+    {
       "path": "pages/oa/request-form",
       "style": {
         "navigationBarTitleText": "行政申请"
@@ -88,6 +150,202 @@
       "path": "pages/notification/index",
       "style": {
         "navigationBarTitleText": "通知中心",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/erp/index",
+      "style": {
+        "navigationBarTitleText": "仓储查询"
+      }
+    },
+    {
+      "path": "pages/erp/inventory",
+      "style": {
+        "navigationBarTitleText": "库存查询",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/erp/material",
+      "style": {
+        "navigationBarTitleText": "物料查询"
+      }
+    },
+    {
+      "path": "pages/erp/goods-receipts",
+      "style": {
+        "navigationBarTitleText": "收货单",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/erp/goods-receipt",
+      "style": {
+        "navigationBarTitleText": "收货详情",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/index",
+      "style": {
+        "navigationBarTitleText": "校园服务"
+      }
+    },
+    {
+      "path": "pages/school/schedule",
+      "style": {
+        "navigationBarTitleText": "课表",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/grades",
+      "style": {
+        "navigationBarTitleText": "我的成绩",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/attendance",
+      "style": {
+        "navigationBarTitleText": "我的考勤",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/exams",
+      "style": {
+        "navigationBarTitleText": "我的考试",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/leaves",
+      "style": {
+        "navigationBarTitleText": "我的请假",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/aid",
+      "style": {
+        "navigationBarTitleText": "资助申请",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/leave-form",
+      "style": {
+        "navigationBarTitleText": "请假申请"
+      }
+    },
+    {
+      "path": "pages/school/teacher-today",
+      "style": {
+        "navigationBarTitleText": "今日课表",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/attendance-mark",
+      "style": {
+        "navigationBarTitleText": "课堂点名"
+      }
+    },
+    {
+      "path": "pages/school/leave-review",
+      "style": {
+        "navigationBarTitleText": "请假审核",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/grade-entry",
+      "style": {
+        "navigationBarTitleText": "成绩录入",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/academic",
+      "style": {
+        "navigationBarTitleText": "学业档案",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/teaching-class",
+      "style": {
+        "navigationBarTitleText": "教学班分析",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/advisor",
+      "style": {
+        "navigationBarTitleText": "班主任",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/exam-scores",
+      "style": {
+        "navigationBarTitleText": "考试评分",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/course-detail",
+      "style": {
+        "navigationBarTitleText": "课程详情",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/school/student-affairs",
+      "style": {
+        "navigationBarTitleText": "奖惩与学籍",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/service-desk/index",
+      "style": {
+        "navigationBarTitleText": "服务台",
+        "enablePullDownRefresh": true,
+        "backgroundTextStyle": "dark"
+      }
+    },
+    {
+      "path": "pages/service-desk/form",
+      "style": {
+        "navigationBarTitleText": "服务请求"
+      }
+    },
+    {
+      "path": "pages/service-desk/detail",
+      "style": {
+        "navigationBarTitleText": "工单详情",
         "enablePullDownRefresh": true,
         "backgroundTextStyle": "dark"
       }

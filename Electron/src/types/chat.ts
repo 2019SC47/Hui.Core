@@ -44,6 +44,18 @@ export interface ChatMessageDto {
   isAiGenerated?: boolean;
   aiModelCode?: string | null;
   createdAt: string;
+  /** 时间线排序序号，服务端单调递增，历史分页与补拉均按它排序 */
+  sequence: number;
+  /** 变更序号：撤回等改写只抬高它、不改 sequence，断线补拉游标必须用它才不会漏撤回 */
+  changeSequence: number;
+}
+
+/** 增量同步结果，对齐 Core ChatMessageSyncResult */
+export interface ChatMessageSyncResult {
+  items: ChatMessageDto[];
+  nextSequence: number;
+  nextChangeSequence: number;
+  hasMore: boolean;
 }
 
 export interface SendChatMessageInput {

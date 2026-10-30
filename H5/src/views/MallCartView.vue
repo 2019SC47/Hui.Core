@@ -20,19 +20,31 @@ const error = ref(false);
 const rows = ref<MallCartItemDto[]>([]);
 const selected = ref<Set<string>>(new Set());
 const submitting = ref(false);
+/** 同一 SKU 连续加减时只认最后一次提交，避免旧响应把数量改回去 */
+const quantityTicket = new Map<string, number>();
+const savingQuantity = ref(new Set<string>());
+const removingId = ref('');
 
-async function load() {
-  loading.value = true;
-  error.value = false;
+let loadTicket = 0;
+
+async function load(silent = false) {
+  const ticket = ++loadTicket;
+  if (!silent) {
+    loading.value = true;
+    error.value = false;
+  }
   try {
-    rows.value = await mallApi.getCart();
+    const next = await mallApi.getCart();
+    if (ticket !== loadTicket) return;
+    rows.value = next;
     // 数量变化后重置选择：只保留仍在车里的行
     const valid = new Set(rows.value.map((row) => row.skuId));
     selected.value = new Set([...selected.value].filter((id) => valid.has(id)));
+    error.value = false;
   } catch {
-    error.value = true;
+    if (ticket === loadTicket && !silent) error.value = true;
   } finally {
-    loading.value = false;
+    if (ticket === loadTicket && !silent) loading.value = false;
   }
 }
 
@@ -54,6 +66,11 @@ const selectedCount = computed(() => selectedRows.value.length);
 const allSelected = computed(() => rows.value.length > 0 && selectedCount.value === rows.value.length);
 
 function toggle(skuId: string) {
+  const row = rows.value.find((item) => item.skuId === skuId);
+  if (!row || row.availableStock <= 0) {
+    showToast('该规格暂时缺货');
+    return;
+  }
   const next = new Set(selected.value);
   if (next.has(skuId)) {
     next.delete(skuId);
@@ -64,32 +81,53 @@ function toggle(skuId: string) {
 }
 
 function toggleAll() {
-  selected.value = allSelected.value ? new Set() : new Set(rows.value.map((row) => row.skuId));
+  // 缺货行无法结算，全选只勾有货的
+  selected.value = allSelected.value
+    ? new Set()
+    : new Set(rows.value.filter((row) => row.availableStock > 0).map((row) => row.skuId));
 }
 
 async function changeQuantity(item: MallCartItemDto, quantity: number) {
-  if (quantity === item.quantity) {
+  if (!quantity || quantity === item.quantity) {
     return;
   }
+  const previous = item.quantity;
+  const ticket = (quantityTicket.get(item.skuId) ?? 0) + 1;
+  quantityTicket.set(item.skuId, ticket);
+  // 先写回本地，失败时再按服务端回读纠正步进器
+  item.quantity = quantity;
+  savingQuantity.value.add(item.skuId);
   try {
     // POST cart 为 (user,sku) upsert、quantity 绝对值；成功后本地覆盖，Core 校验库存
     await mallApi.addToCart({ skuId: item.skuId, quantity });
-    item.quantity = quantity;
   } catch {
-    // 库存不足等拒绝：拦截器已提示，这里回读购物车纠正步进器
-    await load();
+    if (quantityTicket.get(item.skuId) === ticket) {
+      item.quantity = previous;
+      // 库存不足等拒绝：拦截器已提示，静默回读购物车纠正数量
+      await load(true);
+    }
+  } finally {
+    if (quantityTicket.get(item.skuId) === ticket) {
+      savingQuantity.value.delete(item.skuId);
+    }
   }
 }
 
 async function removeRow(item: MallCartItemDto) {
-  try {
-    await mallApi.removeFromCart(item.skuId);
-  } catch {
+  if (removingId.value) {
     return;
   }
-  rows.value = rows.value.filter((row) => row.skuId !== item.skuId);
-  toggleRemove(item.skuId);
-  showToast('已移除');
+  removingId.value = item.skuId;
+  try {
+    await mallApi.removeFromCart(item.skuId);
+    rows.value = rows.value.filter((row) => row.skuId !== item.skuId);
+    toggleRemove(item.skuId);
+    showToast('已移除');
+  } catch {
+    // 失败提示由请求层统一给出，这里保留该行
+  } finally {
+    removingId.value = '';
+  }
 }
 
 function toggleRemove(skuId: string) {
@@ -140,6 +178,8 @@ function settle(group: MallCartItemDto[]) {
             :key="row.skuId"
             :item="row"
             :checked="selected.has(row.skuId)"
+            :busy="savingQuantity.has(row.skuId)"
+            :removing="removingId === row.skuId"
             @toggle="toggle(row.skuId)"
             @quantity="(value) => changeQuantity(row, value)"
             @remove="removeRow(row)"

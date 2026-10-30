@@ -45,6 +45,10 @@
                 <el-button link type="primary" @click="openForm(row as OaVehicleRow)">编辑</el-button>
               </template>
             </el-table-column>
+            <template #empty>
+              <ErrorState v-if="loadError" @retry="loadVehicles" />
+              <EmptyState v-else :description="query.keyword ? '没有找到符合条件的车辆' : '还没有车辆，先新增一个再发起用车申请。'" />
+            </template>
           </el-table>
           <PaginationBar
             :page-index="query.pageIndex ?? 1"
@@ -98,11 +102,15 @@
             </el-table-column>
             <el-table-column label="操作" width="110" fixed="right">
               <template #default="{ row }">
-                <el-button v-if="(row as OaVehicleRequestRow).status === 2 && !(row as OaVehicleRequestRow).dispatchId" link type="success" @click="openDispatch(row as OaVehicleRequestRow)">派车</el-button>
+                <el-button v-if="(row as OaVehicleRequestRow).status === 2 && !(row as OaVehicleRequestRow).dispatchId" v-permission="'oa.vehicle.dispatch'" link type="success" @click="openDispatch(row as OaVehicleRequestRow)">派车</el-button>
                 <el-button v-if="(row as OaVehicleRequestRow).dispatchStatus === 'ASSIGNED'" link type="primary" @click="openDepart(row as OaVehicleRequestRow)">出车</el-button>
                 <el-button v-if="(row as OaVehicleRequestRow).dispatchStatus === 'DEPARTED'" link type="warning" @click="openReturn(row as OaVehicleRequestRow)">归车</el-button>
               </template>
             </el-table-column>
+            <template #empty>
+              <ErrorState v-if="reqError" @retry="loadRequests" />
+              <EmptyState v-else :description="reqQuery.keyword ? '没有找到符合条件的用车申请' : '还没有用车申请。'" />
+            </template>
           </el-table>
           <PaginationBar
               :page-index="reqQuery.pageIndex ?? 1"
@@ -178,6 +186,8 @@
 <script setup lang="ts">
 import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -196,7 +206,9 @@ function dispatchTag(status: string): 'warning' | 'primary' | 'success' { return
 
 const tab = ref('vehicles')
 const loading = ref(false)
+const loadError = ref(false)
 const reqLoading = ref(false)
+const reqError = ref(false)
 const saving = ref(false)
 const employeeLoading = ref(false)
 
@@ -234,10 +246,15 @@ function handleVehiclePageChange(page: { pageIndex: number; pageSize: number }) 
 
 async function loadVehicles() {
   loading.value = true
+  loadError.value = false
   try {
     const result = await getVehiclesApi(query)
     vehicles.value = result.items
     vehicleTotal.value = result.totalCount
+  } catch {
+    loadError.value = true
+    vehicles.value = []
+    vehicleTotal.value = 0
   } finally {
     loading.value = false
   }
@@ -251,10 +268,15 @@ function handlePageChange(page: { pageIndex: number; pageSize: number }) {
 
 async function loadRequests() {
   reqLoading.value = true
+  reqError.value = false
   try {
     const result = await getVehicleRequestsApi(reqQuery)
     requests.value = result.items
     reqTotal.value = result.totalCount
+  } catch {
+    reqError.value = true
+    requests.value = []
+    reqTotal.value = 0
   } finally {
     reqLoading.value = false
   }

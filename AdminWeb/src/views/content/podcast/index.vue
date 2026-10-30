@@ -7,6 +7,7 @@
         <p class="page-desc">审核、下架与删除平台播客节目，并查看播放与订阅数据</p>
       </div>
       <div class="header-actions">
+        <el-button type="primary" :icon="FolderOpened" @click="categoryDrawerVisible = true">分类管理</el-button>
         <el-button :icon="Refresh" @click="loadData">刷新</el-button>
       </div>
     </div>
@@ -32,7 +33,17 @@
           </el-select>
         </el-form-item>
         <el-form-item label="分类">
-          <el-input v-model="queryParam.category" placeholder="播客分类" clearable style="width: 140px" @keyup.enter="handleSearch" />
+          <el-select
+            v-model="queryParam.category"
+            placeholder="全部/选择分类"
+            clearable
+            filterable
+            allow-create
+            style="width: 160px"
+            @change="handleSearch"
+          >
+            <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.name" />
+          </el-select>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
@@ -139,20 +150,34 @@
         @refresh="loadData"
       />
     </el-card>
+
+    <MediaCategoryDrawer
+      v-model="categoryDrawerVisible"
+      title="播客分类管理"
+      :load-list="getPodcastCategoriesApi"
+      :save-item="savePodcastCategoryApi"
+      :delete-item="deletePodcastCategoryApi"
+      @changed="loadCategories"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import MediaCategoryDrawer from '../components/MediaCategoryDrawer.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
-import { Search, Refresh } from '@element-plus/icons-vue'
+import { Search, Refresh, FolderOpened } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getPodcastsApi,
   updatePodcastStatusApi,
   deletePodcastApi,
+  getPodcastCategoriesApi,
+  savePodcastCategoryApi,
+  deletePodcastCategoryApi,
   type PodcastItem,
+  type PodcastCategoryItem,
   type PodcastQueryRequest,
   type PodcastStatus
 } from '@/api/podcast'
@@ -161,6 +186,16 @@ const loading = ref(false)
 const loadError = ref(false)
 const tableData = ref<PodcastItem[]>([])
 const total = ref(0)
+const categoryDrawerVisible = ref(false)
+const categories = ref<PodcastCategoryItem[]>([])
+
+async function loadCategories() {
+  try {
+    categories.value = await getPodcastCategoriesApi()
+  } catch {
+    categories.value = []
+  }
+}
 
 const queryParam = reactive<PodcastQueryRequest>({
   pageIndex: 1,
@@ -289,6 +324,7 @@ function isColVisible(prop: string): boolean {
 
 onMounted(() => {
   loadData()
+  loadCategories()
 })
 </script>
 

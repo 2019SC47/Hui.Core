@@ -87,7 +87,7 @@
         <label style="font-size:12px; font-weight:700; color:var(--muted);">输入 4 位提取口令</label>
         <span style="font-size:11px; color:#10b981; font-weight:600;">口令由分享人授权提供</span>
       </div>
-      <input class="input" id="pwdInput" placeholder="输入4位口令" value="8848" maxlength="4" style="font-size:20px; font-weight:800; letter-spacing:8px; text-align:center; width:100%; font-family:monospace; padding:10px 0;">
+      <input aria-label="输入4位口令" class="input" id="pwdInput" placeholder="输入4位口令" value="8848" maxlength="4" style="font-size:20px; font-weight:800; letter-spacing:8px; text-align:center; width:100%; font-family:monospace; padding:10px 0;">
     </div>
 
     <!-- 下载与转存进度条 (隐藏默认) -->
@@ -140,7 +140,7 @@
         <div style="color:#00f2fe; font-weight:800; font-size:15px; display:flex; align-items:center; gap:8px;">
           <span>❖</span> CAD 图纸安全只读渲染器 · PEMS_Production_Drawing.dwg
         </div>
-        <button onclick="closeSecurePreview()" style="background:none; border:none; color:#64748b; font-size:22px; cursor:pointer;">✕</button>
+        <button aria-label="关闭" onclick="closeSecurePreview()" style="background:none; border:none; color:#64748b; font-size:22px; cursor:pointer;">✕</button>
       </div>
 
       <!-- 预览主体内容 -->

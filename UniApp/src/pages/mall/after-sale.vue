@@ -125,21 +125,39 @@ const detail = ref<MallAfterSaleDetail | null>(null);
 const state = ref<ListState>('loading');
 const errorText = ref('加载失败');
 const busy = ref(false);
+/** 详情加载票号：重试与取消后的刷新可能重叠，只让最后一次响应落地。 */
+let loadTicket = 0;
 
 /** 服务端只允许待处理撤回到已取消，管理员通过后撤不回，按钮可见性同口径。 */
 const canCancel = computed(() => detail.value?.status === AFTER_SALE_STATUS.pending);
 
 const timeline = computed(() => (detail.value ? afterSaleTimeline(detail.value) : []));
 
-async function loadAfterSale(): Promise<void> {
-  state.value = 'loading';
+/** silent 用于取消后的刷新：保留当前详情，不把整页切回加载态。 */
+async function loadAfterSale(silent = false): Promise<void> {
+  const ticket = ++loadTicket;
+  if (!silent) {
+    state.value = 'loading';
+  }
+
   try {
-    detail.value = await getAfterSale(afterSaleId.value);
+    const data = await getAfterSale(afterSaleId.value);
+    if (ticket !== loadTicket) {
+      return;
+    }
+
+    detail.value = data;
     state.value = 'ready';
   } catch (error) {
-    // 404（不存在 / 无权限）走错误态显示服务端 problem+json 文案，不跳 404 页。
-    errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
-    state.value = 'error';
+    if (ticket !== loadTicket) {
+      return;
+    }
+
+    if (!silent || !detail.value) {
+      // 404（不存在 / 无权限）走错误态显示服务端 problem+json 文案，不跳 404 页。
+      errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
+      state.value = 'error';
+    }
   }
 }
 
@@ -149,23 +167,26 @@ async function cancel(): Promise<void> {
     return;
   }
 
-  const confirmed = await showConfirm(
-    `确定取消售后申请 ${data.afterSaleNo} 吗？取消后不可恢复；若管理员刚刚已处理通过，将无法取消。`,
-    '取消售后'
-  );
-  if (!confirmed) {
-    return;
-  }
-
+  // 锁在确认框之前，连点不会叠出第二个确认框，也不会重复提交取消请求。
   busy.value = true;
   try {
-    await cancelAfterSale(data.id);
-    showToast('售后申请已取消');
-    await loadAfterSale();
-  } catch (error) {
-    toastError(error, '取消失败');
-    // 失败可能是管理员已处理，重拉取服务端真实状态。
-    await loadAfterSale();
+    const confirmed = await showConfirm(
+      `确定取消售后申请 ${data.afterSaleNo} 吗？取消后不可恢复；若管理员刚刚已处理通过，将无法取消。`,
+      '取消售后'
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      await cancelAfterSale(data.id);
+      showToast('售后申请已取消');
+    } catch (error) {
+      toastError(error, '取消失败');
+    }
+
+    // 成功与失败都重拉服务端真实状态：失败可能是管理员已处理通过。
+    await loadAfterSale(true);
   } finally {
     busy.value = false;
   }

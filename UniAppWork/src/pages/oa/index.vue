@@ -35,7 +35,7 @@
       :empty-text="activeTab.empty"
       :empty-hint="activeTab.emptyHint"
       :error-text="current.errorText.value"
-      @retry="current.load(true)"
+      @retry="() => current.beginLoad(true)"
     >
       <view class="list">
         <view
@@ -158,7 +158,7 @@ function switchStatusFilter(key: StatusFilter): void {
   }
   statusFilter.value = key;
   // 只重拉当前签；其余签在切换时本来就会按最新筛选重取
-  void LISTS[active.value].load(true);
+  LISTS[active.value].beginLoad(true);
 }
 
 const leavesList = usePagedList<OaLeave>((pageIndex, pageSize) =>
@@ -308,11 +308,11 @@ function switchTab(key: TabKey): void {
     return;
   }
   active.value = key;
-  void LISTS[key].load(true);
+  LISTS[key].beginLoad(true);
 }
 
 onShow(() => {
-  void LISTS[active.value].load(true);
+  LISTS[active.value].beginLoad(true);
 });
 
 onLoad((options) => {
@@ -324,7 +324,7 @@ onLoad((options) => {
 
 onPullDownRefresh(async () => {
   try {
-    await LISTS[active.value].load(true);
+    await LISTS[active.value].loadQuiet(true);
   } finally {
     uni.stopPullDownRefresh();
   }
@@ -346,24 +346,21 @@ type DetailType =
   | 'certificate'
   | 'asset';
 
+const DETAIL_TYPE_BY_TAB: Record<TabKey, DetailType> = {
+  leaves: 'leave',
+  trips: 'trip',
+  overtimes: 'overtime',
+  expenses: 'expense',
+  vehicles: 'vehicle',
+  seals: 'seal',
+  supplies: 'supply',
+  visitors: 'visitor',
+  certificates: 'certificate',
+  assets: 'asset',
+};
+
 function openDetail(row: OaRequest): void {
-  const type: DetailType =
-    'leaveType' in row
-      ? 'leave'
-      : 'estimatedAmount' in row
-        ? 'trip'
-        : 'durationMinutes' in row
-          ? 'overtime'
-          : 'totalAmount' in row
-            ? 'expense'
-            : 'passengerCount' in row
-              ? 'vehicle'
-              : 'documentTitle' in row
-                ? 'seal'
-                : 'visitorName' in row
-                  ? 'visitor'
-                  : 'supply';
-  navigateTo(`/pages/oa/detail?type=${type}&id=${row.id}`);
+  navigateTo(`/pages/oa/detail?type=${DETAIL_TYPE_BY_TAB[active.value]}&id=${row.id}`);
 }
 
 /** 新建入口两级选择：先人事 / 行政大类，再选具体申请（ActionSheet 上限 6 项）。 */

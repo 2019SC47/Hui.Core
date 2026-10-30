@@ -135,6 +135,7 @@ async function loadReceiptItems() {
       }
     })
   } catch {
+    ElMessage.error('加载来源收货单明细失败，请稍后重试')
     form.items = []
   } finally {
     sourceLoading.value = false

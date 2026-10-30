@@ -23,9 +23,10 @@
                  HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <ListBox.ItemTemplate>
                 <DataTemplate>
-                    <Grid Margin="4,4" Background="Transparent">
+                    <Grid Margin="4,4" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="Open_Click">
                         <Grid.ContextMenu>
                             <ContextMenu>
+                                <MenuItem Header="打开" Click="OpenFromMenu_Click" />
                                 <MenuItem Header="标记已读" Click="MarkRead_Click" />
                                 <MenuItem Header="删除" Click="DeleteNotification_Click" />
                             </ContextMenu>

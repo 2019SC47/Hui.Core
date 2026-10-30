@@ -10,6 +10,7 @@ import type {
   MallAfterSaleQuery,
   MallCartDto,
   MallCategoryDto,
+  MallDeliveryCompanyDto,
   MallIpDto,
   MallOrderDto,
   MallOrderPreviewDto,
@@ -30,6 +31,11 @@ export async function getCategories(): Promise<MallCategoryDto[]> {
 
 export async function getIps(): Promise<MallIpDto[]> {
   return await http.get<MallIpDto[], MallIpDto[]>('/v1/mall/ips');
+}
+
+/** 启用中的承运商。跟踪地址模板用 {trackingNo} 表示运单号。 */
+export async function getDeliveryCompanies(): Promise<MallDeliveryCompanyDto[]> {
+  return await http.get<MallDeliveryCompanyDto[], MallDeliveryCompanyDto[]>('/v1/mall/delivery-companies');
 }
 
 export async function getProducts(query: MallProductQuery): Promise<PageResult<MallProductDto>> {

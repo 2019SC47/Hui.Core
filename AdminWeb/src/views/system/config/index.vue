@@ -83,7 +83,7 @@
             <el-button type="primary" link size="small" @click="handleEdit(row as any)">
               编辑
             </el-button>
-            <el-button type="danger" link size="small" @click="handleDelete(row as any)">
+            <el-button type="danger" link size="small" :loading="deletingId === row.id" @click="handleDelete(row as any)">
               删除
             </el-button>
           </template>
@@ -179,6 +179,7 @@ import {
 const loading = ref(false)
 const loadError = ref(false)
 const submitting = ref(false)
+const deletingId = ref<string | null>(null)
 const rawList = ref<ConfigItem[]>([])
 
 const filters = reactive({
@@ -276,12 +277,14 @@ function handleEdit(row: ConfigItem) {
 }
 
 async function handleDelete(row: ConfigItem) {
+  if (deletingId.value) return
   try {
     await ElMessageBox.confirm(`确认删除配置项「${row.configKey}」吗？`, '删除确认', {
       type: 'warning',
       confirmButtonText: '确定删除',
       cancelButtonText: '取消'
     })
+    deletingId.value = row.id
     await deleteConfigApi(row.id)
     ElMessage.success('配置项已成功删除')
     fetchData()
@@ -289,6 +292,8 @@ async function handleDelete(row: ConfigItem) {
     if (err !== 'cancel') {
       console.error(err)
     }
+  } finally {
+    deletingId.value = null
   }
 }
 

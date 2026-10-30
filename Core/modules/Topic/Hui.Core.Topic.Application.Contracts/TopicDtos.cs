@@ -88,3 +88,8 @@ public sealed class TopicContentCursorResultDto
     public Guid? NextBeforeTargetId { get; set; }
     public bool HasMore { get; set; }
 }
+
+public sealed class TopicRecountInput
+{
+    [Required, StringLength(500)] public string Reason { get; set; } = string.Empty;
+}

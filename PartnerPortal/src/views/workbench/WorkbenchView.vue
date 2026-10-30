@@ -34,7 +34,7 @@
     </el-card>
 
     <!-- 统计指标卡片 -->
-    <el-row :gutter="16" class="metric-row">
+    <el-row v-if="companyStore.hasSupplierAccess" :gutter="16" class="metric-row">
       <el-col :xs="24" :sm="8">
         <el-card class="metric-card warning" shadow="hover" @click="goToRfqList('Pending')">
           <div class="metric-content">
@@ -51,7 +51,7 @@
         </el-card>
       </el-col>
       <el-col :xs="24" :sm="8">
-        <el-card class="metric-card success" shadow="hover" @click="goToRfqList('Quoted')">
+        <el-card class="metric-card success" shadow="hover" @click="goToRfqList('Submitted')">
           <div class="metric-content">
             <div class="metric-data">
               <div class="metric-number">{{ stats.quotedCount }}</div>
@@ -93,13 +93,27 @@
             </div>
           </template>
           <div class="portal-grid">
-            <div class="portal-item" @click="router.push('/supplier/rfq')">
+            <div v-if="companyStore.hasSupplierAccess" class="portal-item" @click="goToRfqList('All')">
               <div class="portal-icon supplier-bg">
                 <el-icon :size="24"><Tickets /></el-icon>
               </div>
               <div class="portal-info">
                 <div class="title">询报价中心</div>
                 <div class="desc">查看受控物料清单、核算含税成本与提交对外报价</div>
+              </div>
+            </div>
+
+            <div
+              v-if="companyStore.hasPurchaseOrderAccess"
+              class="portal-item"
+              @click="router.push('/supplier/purchase-orders')"
+            >
+              <div class="portal-icon order-bg">
+                <el-icon :size="24"><Goods /></el-icon>
+              </div>
+              <div class="portal-info">
+                <div class="title">采购订单回看</div>
+                <div class="desc">查看已生效订单与行交付进度，作为发货与对账依据</div>
               </div>
             </div>
 
@@ -185,16 +199,17 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   Timer, CircleCheck, Document, ArrowRight,
-  Menu, Tickets, OfficeBuilding, UserFilled,
+  Menu, Tickets, Goods, OfficeBuilding, UserFilled,
   Connection, Warning
 } from '@element-plus/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import { useCompanyStore } from '@/stores/company'
 import { getRfqsApi } from '@/api/rfq'
+import { isStaleCompanyError } from '@/api/http'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -213,19 +228,38 @@ const currentRoleText = computed(() => {
   return companyStore.context?.roles?.join(', ') || '协同专员'
 })
 
+const emptyStats = () => ({
+  pendingCount: 0,
+  quotedCount: 0,
+  totalCount: 0
+})
+
+let statsSeq = 0
+
 const loadStats = async () => {
-  if (!companyStore.currentCompanyId) return
+  const companyId = companyStore.currentCompanyId
+  if (!companyId || !companyStore.hasSupplierAccess) {
+    stats.value = emptyStats()
+    return
+  }
+  const seq = ++statsSeq
   try {
     const list = await getRfqsApi()
+    if (seq !== statsSeq || companyStore.currentCompanyId !== companyId) return
     if (list && Array.isArray(list)) {
       stats.value.totalCount = list.length
       stats.value.pendingCount = list.filter((x) => x.responseStatus === 'Pending').length
       stats.value.quotedCount = list.filter((x) => x.hasQuotation || x.responseStatus === 'Responded').length
     }
   } catch (err) {
-    // 忽略未开通模块时的统计加载错误
+    if (isStaleCompanyError(err) || seq !== statsSeq) return
   }
 }
+
+watch(() => companyStore.currentCompanyId, () => {
+  stats.value = emptyStats()
+  void loadStats()
+})
 
 onMounted(() => {
   loadStats()
@@ -233,11 +267,15 @@ onMounted(() => {
 
 const formatModuleName = (mod: string) => {
   switch (mod) {
-    case 'supplier':
-    case 'SupplierPortal':
+    case 'rfq':
+    case 'quotation':
+    case 'purchase_order':
+    case 'delivery_notice':
+    case 'receipt':
+    case 'invoice':
       return '供应商协同'
-    case 'customer':
-    case 'CustomerPortal':
+    case 'customer_order':
+    case 'customer_delivery':
       return '客户协同'
     case 'company':
       return '企业管理'
@@ -249,8 +287,9 @@ const formatModuleName = (mod: string) => {
 }
 
 const goToRfqList = (statusFilter: string) => {
+  if (!companyStore.hasSupplierAccess) return
   router.push({
-    path: '/supplier/rfq',
+    path: '/supplier/rfqs',
     query: statusFilter !== 'All' ? { status: statusFilter } : undefined
   })
 }
@@ -410,6 +449,11 @@ const goToRfqList = (statusFilter: string) => {
 .supplier-bg {
   background: #eff6ff;
   color: #2563eb;
+}
+
+.order-bg {
+  background: #ecfeff;
+  color: #0891b2;
 }
 
 .profile-bg {

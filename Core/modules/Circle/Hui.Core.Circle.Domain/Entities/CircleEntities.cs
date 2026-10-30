@@ -45,3 +45,16 @@ public class CircleJoinRequest
     [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
     [SugarColumn(ColumnName = "updated_at", IsNullable = true)] public DateTime? UpdatedAt { get; set; }
 }
+
+[SugarTable("circle_governance_audit")]
+public class CircleGovernanceAudit
+{
+    [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
+    [SugarColumn(ColumnName = "circle_id")] public Guid CircleId { get; set; }
+    [SugarColumn(ColumnName = "action")] public string Action { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "reason")] public string Reason { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "operator_user_id")] public Guid OperatorUserId { get; set; }
+    [SugarColumn(ColumnName = "before_member_count")] public int BeforeMemberCount { get; set; }
+    [SugarColumn(ColumnName = "after_member_count")] public int AfterMemberCount { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+}

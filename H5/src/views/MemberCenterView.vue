@@ -86,6 +86,8 @@ async function doCheckin() {
     checkedInToday.value = true;
     records.value = await memberApi.getCheckins(90).catch(() => records.value);
     showToast(`签到成功 +${result.pointsGained} 积分`);
+  } catch {
+    // 拒绝文案由请求层统一提示；这里必须吸收掉，避免未处理的 rejection
   } finally {
     checked.value = false;
   }

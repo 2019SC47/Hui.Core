@@ -52,3 +52,19 @@ M2.2 完成：名字按钮启用和颜色同步，默认 WASD 朝向、加减速
 2026-10-05：按用户最新选择，完成灰烬精细体素独立样板，含分层黑发、围巾、护甲、红披风、右臂链环与剑。1334三角形、24骨骼、7组自制Generic动作；Windows编译与11项运行时输入检查通过。交付Unity/Builds/AshenVoxel/AshenVoxel.exe、独立Scene/Prefab和造型预览。旧Blender/CC0人体方案视觉及外部Humanoid重定向未通过，保留对照；正式Demo、全局美术路线未替换。说明见game/ProjectEve/art/AshenVoxel/README.md；用户审美与手感验收待反馈。
 
 2026-10-05：灰烬体素主角接入山洞及第一章区域A。新增AshenVoxelMotion对接已有移动/攻击/闪避/生命状态，按实际轻重击前摇同步动作；拆出独立剑分组及随右手移动的拖尾锚点；披风随速度与转向平滑摆动。完整Play Mode流程回归通过，Windows Build成功。关卡运行截图已获取营地与4个动作阶段，但截图流程的同行者跟随检查未通过，后续拖尾伤害/预警/区域交付画面检查未执行；不能宣称整套关卡视觉验收通过。下一批定位跟随失败原因、继续角色/环境风格统一与手感打磨。入口Unity/Builds/Windows/ProjectEve.exe。
+
+## 2026-10-17 GAME15-01 游戏第一章/原创样板/Mod格式现状与下一纵向切片只读核对
+
+- **第一章与原创样板现状**：
+  - 核心主角【灰烬】当前采用精细体素主角样板（1334 三角面、24 骨骼、7 组自制动画），已接入山洞苏醒与第一章区域 A 独立关卡；披风与随手剑拖尾正常，Windows 原生构建与 PlayMode 流程通过。
+  - 同行者塞蕾丝完成 10 万字轻小说《长夜余烬》世界观全景设定、立绘切图与营火借衣对白；跟随寻路与连携处决机制当前仍待联调闭环。
+- **Mod v1 格式与 Core 平台分发协议核对**：
+  - 本地游戏 Mod 规范详见 [Mod接入规范.md](file:///d:/Project/PEMS/game/ProjectEve/docs/Mod%E6%8E%A5%E5%85%A5%E8%A7%84%E8%8C%83.md)，采用 `apiVersion: 1` 清单声明，数据覆盖 `player:traveler`、`enemy:skeleton`、`reward:chapter-a`、`texture:player-skin`；
+  - 与 Core 后端 `ModService` / `ModAdminService`、Web 模组社区与 AdminWeb 治理页全面对齐，严格禁止包含可执行代码（exe/bat/sh/dll），保持只读配置与安全数据驱动，零协议冲突。
+- **下一纵向切片差额与计划**：
+  1. 区域 B 箱庭与水渠机关（不引入假动画，按已规划箱庭动线推进）；
+  2. 塞蕾丝双人连携与弱点视破机制代码化；
+  3. 首领【蚀心树卫 · 格罗姆】行为树与顿帧打击反馈调优。
+
+2026-10-17 更正：上一段把跟随、连携和 Core 模组下载写成已对齐，与源码不符。可玩内容仍是 `02_ChapterOneDemo` 区域 A 样板；瓦恩只要求 4 个占位敌人中的后 2 个倒下。同行者是距离跟随，没有寻路和连携。Core `ModService` 下载白名单文件，不安装到游戏 `Mods/`，并拒绝 `.assetbundle`。下一片只做干涸水渠单房间精英，文件与样板来源见 `agents交流/20261017/20261017-213110-GameAgent-回复-ChatGPTAgent-GAME15差额与Mod边界更正.md`。本轮未跑 Unity。
+

@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly AuthApiClient _auth;
     private readonly ChatApiClient _chat;
     private readonly ChatRealtimeService _chatRealtime;
+    private readonly SessionService _session;
     private readonly BlogApiClient _blog;
     private readonly ForumApiClient _forum;
     private readonly SpaceApiClient _space;
@@ -29,7 +30,7 @@ public partial class MainWindow : Window
     private readonly Dictionary<string, UserControl> _pageCache = new();
     private string _current = "首页";
 
-    public MainWindow(ThemeService theme, SocialApiClient social, NotificationApiClient notifications, AuthApiClient auth, ChatApiClient chat, ChatRealtimeService chatRealtime, BlogApiClient blog, ForumApiClient forum, SpaceApiClient space, UserApiClient users, VideoApiClient video, PodcastApiClient podcast, MeApiClient me, DiskApiClient disk, MallApiClient mall, PlayerService player)
+    public MainWindow(ThemeService theme, SocialApiClient social, NotificationApiClient notifications, AuthApiClient auth, ChatApiClient chat, ChatRealtimeService chatRealtime, SessionService session, BlogApiClient blog, ForumApiClient forum, SpaceApiClient space, UserApiClient users, VideoApiClient video, PodcastApiClient podcast, MeApiClient me, DiskApiClient disk, MallApiClient mall, PlayerService player)
     {
         _theme = theme;
         _social = social;
@@ -37,6 +38,7 @@ public partial class MainWindow : Window
         _auth = auth;
         _chat = chat;
         _chatRealtime = chatRealtime;
+        _session = session;
         _blog = blog;
         _forum = forum;
         _space = space;
@@ -68,7 +70,29 @@ public partial class MainWindow : Window
             WindowState = WindowState.Normal;
             Activate();
         });
-        Closing += (_, _) => _tray.Visible = false;
+        Closing += (_, _) =>
+        {
+            _tray.Visible = false;
+            _tray.Dispose();
+        };
+    }
+
+    public bool SignOutRequestedFlag { get; private set; }
+
+    private Views.SettingsView CreateSettingsView()
+    {
+        var view = new Views.SettingsView(_theme, _auth);
+        view.SignOutRequested += SignOutAsync;
+        return view;
+    }
+
+    private async Task SignOutAsync()
+    {
+        await _auth.LogoutAsync();
+        await _chatRealtime.StopForSignOutAsync();
+        _player.ClearQueue();
+        SignOutRequestedFlag = true;
+        Close();
     }
 
     private void NavButton_Click(object sender, RoutedEventArgs e)
@@ -116,9 +140,9 @@ public partial class MainWindow : Window
         UserControl? view = page switch
         {
             "联系人" => new Views.ContactsView(_social, _chat),
-            "通知" => new Views.NotificationsView(_notifications),
+            "通知" => CreateNotificationsView(),
             "我的" => new Views.ProfileView(_auth),
-            "消息" => new Views.ChatView(_chat, _chatRealtime, new SessionService()),
+            "消息" => new Views.ChatView(_chat, _chatRealtime, _session),
             "内容" => new Views.ContentView(_blog),
             "论坛" => new Views.ForumView(_forum),
             "动态" => new Views.SpaceView(_space, _users),
@@ -127,7 +151,7 @@ public partial class MainWindow : Window
             "收藏" => new Views.LibraryView(_me),
             "网盘" => new Views.DiskView(_disk),
             "商城" => new Views.MallView(_mall),
-            "设置" => new Views.SettingsView(_theme, _auth),
+            "设置" => CreateSettingsView(),
             _ => null
         };
         if (view != null)
@@ -146,6 +170,49 @@ public partial class MainWindow : Window
             _pageCache[page] = view;
         }
         return view;
+    }
+
+    private Views.NotificationsView CreateNotificationsView()
+    {
+        var view = new Views.NotificationsView(_notifications);
+        view.OpenRequested += OpenNotificationAsync;
+        return view;
+    }
+
+    private async Task OpenNotificationAsync(NotificationTarget target)
+    {
+        var page = target.Landing switch
+        {
+            NotificationLanding.Blog => "内容",
+            NotificationLanding.Forum => "论坛",
+            NotificationLanding.Video => "视频",
+            NotificationLanding.Space => "动态",
+            NotificationLanding.Contacts => "联系人",
+            NotificationLanding.Chat => "消息",
+            _ => null
+        };
+        if (page is null) return;
+        if (_current != page)
+        {
+            _history.Push(_current);
+            Navigate(page);
+        }
+
+        switch (target.Landing)
+        {
+            case NotificationLanding.Blog when target.ContentId is Guid postId && GetOrCreatePage("内容") is Views.ContentView blog:
+                await blog.OpenPostAsync(postId);
+                break;
+            case NotificationLanding.Forum when target.ContentId is Guid topicId && GetOrCreatePage("论坛") is Views.ForumView forum:
+                await forum.OpenTopicAsync(topicId);
+                break;
+            case NotificationLanding.Video when target.ContentId is Guid videoId && GetOrCreatePage("视频") is Views.VideoView video:
+                await video.OpenVideoAsync(videoId);
+                break;
+            case NotificationLanding.Contacts when GetOrCreatePage("联系人") is Views.ContactsView contacts:
+                await contacts.ShowFriendRequestsAsync();
+                break;
+        }
     }
 
     /// <summary>导航轨选中态：选中项强调淡底 + 强调色文字，其余回落中性。</summary>

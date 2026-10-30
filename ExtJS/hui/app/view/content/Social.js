@@ -94,7 +94,7 @@ Ext.define('Hui.view.content.Social', {
             cls: 'hui-erp-grid',
             border: false,
             sortableColumns: false,
-            plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid', allowColumnPermission: true }],
+            plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             viewConfig: {
                 deferEmptyText: false,

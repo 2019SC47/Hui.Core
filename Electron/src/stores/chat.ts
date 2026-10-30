@@ -3,9 +3,18 @@ import { defineStore } from 'pinia';
 import * as chatApi from '@/api/modules/chat';
 import * as hub from '@/api/chatHub';
 import * as storageApi from '@/api/modules/storage';
-import { onNotificationClicked, setTrayBadge, showNotification } from '@/platform/desktop';
+import { onNotificationClicked, onSystemResume, setTrayBadge, showNotification } from '@/platform/desktop';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
+import {
+  advanceCursor,
+  hasSequenceGap,
+  maxChangeSequence,
+  mergeMessages,
+  shouldContinueSync,
+  SYNC_LIMIT,
+  SYNC_MAX_ROUNDS,
+} from '@/utils/chatSync';
 import type { ChatAiStateDto, ChatMessageDto, ChatSessionDto } from '@/types/chat';
 
 const MESSAGE_PAGE_SIZE = 30;
@@ -16,6 +25,7 @@ let disposeRecalled: (() => void) | null = null;
 let disposeSessionChanged: (() => void) | null = null;
 let disposeReconnect: (() => void) | null = null;
 let disposeNotificationClick: (() => void) | null = null;
+let disposeSystemResume: (() => void) | null = null;
 
 /** Core 限消息发送后 2 分钟内可撤回 */
 const RECALL_WINDOW_MS = 2 * 60 * 1000;
@@ -39,6 +49,8 @@ interface ChatState {
   /** AI 自动回复状态与模型 */
   aiState: ChatAiStateDto | null;
   aiRetrying: boolean;
+  /** 每个会话的断线补拉游标（changeSequence） */
+  syncCursor: Record<string, number>;
 }
 
 export const useChatStore = defineStore('chat', {
@@ -57,6 +69,7 @@ export const useChatStore = defineStore('chat', {
     pendingFocusSessionId: '',
     aiState: null,
     aiRetrying: false,
+    syncCursor: {},
   }),
   getters: {
     unreadTotal: (state) => state.sessions.reduce((total, session) => total + session.unreadCount, 0),
@@ -86,6 +99,9 @@ export const useChatStore = defineStore('chat', {
       disposeNotificationClick = onNotificationClicked(() => {
         void this.focusMessages();
       });
+      disposeSystemResume = onSystemResume(() => {
+        void this.resumeAfterSleep();
+      });
       await this.connect();
       await this.loadSessions();
     },
@@ -95,11 +111,13 @@ export const useChatStore = defineStore('chat', {
       disposeSessionChanged?.();
       disposeReconnect?.();
       disposeNotificationClick?.();
+      disposeSystemResume?.();
       disposeMessage = null;
       disposeRecalled = null;
       disposeSessionChanged = null;
       disposeReconnect = null;
       disposeNotificationClick = null;
+      disposeSystemResume = null;
     },
     async connect() {
       try {
@@ -124,6 +142,20 @@ export const useChatStore = defineStore('chat', {
         this.sessionsLoading = false;
       }
     },
+    /** 休眠恢复后 Access Token 通常已过期、SignalR 组已丢失，先续期再重建连接并重新入组 */
+    async resumeAfterSleep() {
+      const auth = useAuthStore();
+      if (auth.refreshToken) {
+        await auth.refreshTokens();
+      }
+      await hub.stop();
+      await this.connect();
+      // rejoinActive 会把 connected 置回 true，重建失败时不能调用它
+      if (this.connected) {
+        await this.rejoinActive();
+      }
+      void this.loadSessions();
+    },
     async teardown() {
       this.disposeHub();
       await hub.stop();
@@ -138,6 +170,7 @@ export const useChatStore = defineStore('chat', {
       this.pendingFocusSessionId = '';
       this.aiState = null;
       this.aiRetrying = false;
+      this.syncCursor = {};
       await setTrayBadge(0);
     },
     /** 打开会话：清未读 → 加入 SignalR 组 → 拉历史消息 → 上报已读 */
@@ -158,6 +191,7 @@ export const useChatStore = defineStore('chat', {
       }
       await this.loadMessages(sessionId);
       await this.loadAiState(sessionId);
+      this.syncCursor[sessionId] = maxChangeSequence(this.messages[sessionId] ?? []);
       const latest = this.messages[sessionId]?.[this.messages[sessionId].length - 1];
       if (latest) {
         await this.markRead(sessionId, latest.id);
@@ -173,6 +207,37 @@ export const useChatStore = defineStore('chat', {
           this.connected = false;
         }
         void this.loadAiState(this.activeSessionId);
+        // 断线期间错过的消息与撤回必须补拉回来，仅重新入组不会补历史
+        void this.syncActiveMessages();
+      }
+    },
+    /**
+     * 断线补拉：从 changeSequence 游标起按页拉齐，同 id 就地覆盖（撤回后的那条换成新状态）、
+     * 新 id 入列，游标只前进；翻页有上限，避免服务端持续高产时一直拉历史。
+     */
+    async syncActiveMessages() {
+      const sessionId = this.activeSessionId;
+      if (!sessionId) {
+        return;
+      }
+      let cursor = this.syncCursor[sessionId] ?? maxChangeSequence(this.messages[sessionId] ?? []);
+      let rounds = 0;
+      try {
+        while (rounds < SYNC_MAX_ROUNDS) {
+          const result = await chatApi.syncMessages(sessionId, cursor, SYNC_LIMIT);
+          const merged = mergeMessages(this.messages[sessionId] ?? [], result.items);
+          this.messages = { ...this.messages, [sessionId]: merged };
+          const next = advanceCursor(cursor, result);
+          const again = shouldContinueSync(cursor, next, result);
+          cursor = next;
+          rounds += 1;
+          if (!again) {
+            break;
+          }
+        }
+        this.syncCursor[sessionId] = cursor;
+      } catch {
+        // 补拉失败不打断正常交互，游标保持不动等下次重连再补
       }
     },
     async loadMessages(sessionId: string) {
@@ -264,6 +329,10 @@ export const useChatStore = defineStore('chat', {
       const session = this.sessions.find((item) => item.id === message.sessionId);
       if (session && !isSelf && this.activeSessionId !== message.sessionId) {
         session.unreadCount += 1;
+      }
+      // 实时推送跳号说明中间有没见过的变更（消息或撤回），就地补拉补齐而不是等重连
+      if (this.activeSessionId === message.sessionId && hasSequenceGap(this.syncCursor[message.sessionId] ?? 0, message)) {
+        void this.syncActiveMessages();
       }
       this.appendMessage(message);
 

@@ -31,6 +31,10 @@ Ext.define('Hui.component.home.AnnounceCarousel', {
     setData: function (list) {
         var me = this;
 
+        // 公告是异步取的，响应可能晚于页签关闭；此时 destroy 事件已过，再 startAutoPlay 会留下无人清理的定时器
+        if (me.destroyed) {
+            return;
+        }
         me.announcements = list || [];
         me.current = 0;
         me.update(me.buildHtml());

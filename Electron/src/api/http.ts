@@ -77,6 +77,9 @@ async function handleUnauthorized(config: import('axios').InternalAxiosRequestCo
   });
   const refreshed = await refreshingPromise;
   if (!refreshed) {
+    // 服务端已吊销会话时不会再来 401，实时通道与上一账号的会话缓存只能在这里断开
+    const { useChatStore } = await import('@/stores/chat');
+    await useChatStore().teardown();
     await auth.logout();
     await redirectToLogin();
     return Promise.reject(new Error('登录已过期，请重新登录'));

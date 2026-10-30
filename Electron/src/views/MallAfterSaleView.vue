@@ -57,6 +57,10 @@ function formatTime(value: string | null): string {
   return value ? value.slice(0, 16).replace('T', ' ') : '—';
 }
 
+function openDetail(id: string) {
+  void router.push({ name: 'mall-after-sale-detail', params: { id } });
+}
+
 async function load() {
   pageIndex.value = 1;
   loading.value = true;
@@ -145,7 +149,7 @@ onMounted(() => {
         <ul class="record-list">
           <li v-for="item in items" :key="item.id" class="record-card">
             <div class="record-head">
-              <span class="record-no">{{ item.afterSaleNo }}</span>
+              <a class="record-no" @click="openDetail(item.id)">{{ item.afterSaleNo }}</a>
               <span class="record-status" :class="`status-${item.status}`">
                 {{ TYPE_LABELS[item.type] ?? '—' }} · {{ STATUS_LABELS[item.status] ?? '未知' }}
               </span>
@@ -163,14 +167,17 @@ onMounted(() => {
             <p v-if="item.adminRemark" class="record-remark">平台回复：{{ item.adminRemark }}</p>
             <div class="record-foot">
               <span class="record-time">申请于 {{ formatTime(item.createdAt) }}</span>
-              <el-button
-                v-if="item.status === MallAfterSaleStatuses.Pending"
-                size="small"
-                :loading="cancelingId === item.id"
-                @click="cancelItem(item)"
-              >
-                撤销申请
-              </el-button>
+              <div class="record-actions">
+                <el-button size="small" @click="openDetail(item.id)">查看详情</el-button>
+                <el-button
+                  v-if="item.status === MallAfterSaleStatuses.Pending"
+                  size="small"
+                  :loading="cancelingId === item.id"
+                  @click="cancelItem(item)"
+                >
+                  撤销申请
+                </el-button>
+              </div>
             </div>
           </li>
         </ul>
@@ -252,6 +259,11 @@ onMounted(() => {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
+  cursor: pointer;
+}
+
+.record-no:hover {
+  color: var(--el-color-primary);
 }
 
 .record-status {
@@ -326,6 +338,12 @@ onMounted(() => {
 .record-time {
   font-size: 11px;
   color: var(--text-placeholder);
+}
+
+.record-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .load-more {

@@ -11,6 +11,7 @@ import type {
   MallCartDto,
   MallCategoryDto,
   MallCountryDto,
+  MallDeliveryCompanyDto,
   MallIpDto,
   MallOrderDetailDto,
   MallOrderDto,
@@ -72,6 +73,11 @@ export async function getFavorites(pageIndex: number, pageSize: number): Promise
 
 export async function getCountries(): Promise<MallCountryDto[]> {
   return await http.get<MallCountryDto[], MallCountryDto[]>('/v1/mall/countries');
+}
+
+/** 启用中的承运商。跟踪地址模板用 {trackingNo} 表示运单号。 */
+export async function getDeliveryCompanies(): Promise<MallDeliveryCompanyDto[]> {
+  return await http.get<MallDeliveryCompanyDto[], MallDeliveryCompanyDto[]>('/v1/mall/delivery-companies');
 }
 
 /** parentId 为空时返回该国省级区域 */

@@ -324,6 +324,8 @@ async function submit() {
     showToast('已保存');
     emit('saved', id);
     emit('update:show', false);
+  } catch {
+    // 保存失败留在弹层里修正，输入与所选地区都不动；文案已由拦截器提示
   } finally {
     saving.value = false;
   }

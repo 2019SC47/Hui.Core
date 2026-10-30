@@ -49,7 +49,9 @@ public class FeedbackService(ISqlSugarClient db, IUnitOfWork unitOfWork, Storage
             CreatedAt = now
         };
 
-        var attachments = input.AttachmentFileIds.Distinct().Take(5).Select((fileId, index) => new FeedbackAttachment
+        var fileIds = input.AttachmentFileIds.Where(x => x != Guid.Empty).Distinct().Take(5).ToList();
+        await EnsureOwnFilesAsync(fileIds, userId);
+        var attachments = fileIds.Select((fileId, index) => new FeedbackAttachment
         {
             Id = IdGenerator.New(),
             FeedbackId = feedbackId,
@@ -208,7 +210,9 @@ public class FeedbackService(ISqlSugarClient db, IUnitOfWork unitOfWork, Storage
             CreatedAt = now
         };
 
-        var newAttachments = input.AttachmentFileIds.Distinct().Take(5).Select((fileId, index) => new FeedbackAttachment
+        var fileIds = input.AttachmentFileIds.Where(x => x != Guid.Empty).Distinct().Take(5).ToList();
+        await EnsureOwnFilesAsync(fileIds, userId);
+        var newAttachments = fileIds.Select((fileId, index) => new FeedbackAttachment
         {
             Id = IdGenerator.New(),
             FeedbackId = id,
@@ -248,7 +252,13 @@ public class FeedbackService(ISqlSugarClient db, IUnitOfWork unitOfWork, Storage
         if (attachment == null) return false;
 
         var feedback = await db.Queryable<FeedbackItem>().InSingleAsync(attachment.FeedbackId);
-        return feedback != null && feedback.SubmitterUserId == userId;
+        if (feedback == null || feedback.SubmitterUserId != userId) return false;
+
+        var ownerId = await db.Queryable<FileStorage>()
+            .Where(x => x.Id == fileId)
+            .Select(x => x.CreatedBy)
+            .FirstAsync();
+        return ownerId == userId;
     }
 
     public async Task<(Stream Stream, string ContentType, string FileName)> GetAttachmentStreamAsync(Guid feedbackId, Guid fileId, Guid userId)
@@ -266,9 +276,25 @@ public class FeedbackService(ISqlSugarClient db, IUnitOfWork unitOfWork, Storage
 
         var file = await db.Queryable<FileStorage>().InSingleAsync(fileId)
             ?? throw new UserFriendlyException("物理文件不存在。");
+        if (file.CreatedBy != userId)
+            throw new UserFriendlyException("只能下载自己上传的附件。");
 
         var stream = await storageService.OpenReadAsync(file);
         return (stream, file.ContentType ?? "application/octet-stream", file.OriginalName);
+    }
+
+    private async Task EnsureOwnFilesAsync(IReadOnlyCollection<Guid> fileIds, Guid userId)
+    {
+        if (fileIds.Count == 0) return;
+
+        var files = await db.Queryable<FileStorage>()
+            .Where(x => fileIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.CreatedBy })
+            .ToListAsync();
+        if (files.Count != fileIds.Count)
+            throw new UserFriendlyException("存在无效文件。");
+        if (files.Any(x => x.CreatedBy != userId))
+            throw new UserFriendlyException("只能关联自己上传的文件。");
     }
 
     public async Task<PageResult<FeedbackBoardItemDto>> GetBoardAsync(FeedbackBoardQueryInput input, Guid? currentUserId)

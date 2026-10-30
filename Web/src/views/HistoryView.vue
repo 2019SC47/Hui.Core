@@ -20,6 +20,8 @@ interface UIHistory {
   id: string;
   contentType: string;
   contentId: string;
+  authorId: string | null;
+  available: boolean;
   title: string;
   cover: string | null;
   up: string;
@@ -49,6 +51,8 @@ async function loadData() {
       id: `${x.contentType}-${x.contentId}`,
       contentType: x.contentType,
       contentId: x.contentId,
+      authorId: x.authorId || null,
+      available: x.available !== false,
       title: x.title || '无标题内容',
       cover: x.cover || null,
       up: x.authorName || '创作者',
@@ -74,14 +78,22 @@ function handlePageChange(page: number) {
 }
 
 function openItem(item: UIHistory) {
+  if (!item.available) {
+    ElMessage.info('该内容已下架或无权访问');
+    return;
+  }
   if (item.contentType === 'video') {
     router.push(`/video/${item.contentId}`);
   } else if (item.contentType === 'blog') {
     router.push(`/blog/${item.contentId}`);
   } else if (item.contentType === 'forum') {
     router.push(`/forum/topic/${item.contentId}`);
+  } else if (item.contentType === 'space') {
+    // 记录里存的是动态 id，Web 只有作者空间路由，按作者打开而不是把动态 id 当 userId
+    if (item.authorId) router.push(`/space/${item.authorId}`);
+    else ElMessage.info('该动态暂不支持在网页端打开');
   } else {
-    router.push(`/video/${item.contentId}`);
+    ElMessage.info('该内容暂不支持在网页端打开');
   }
 }
 
@@ -148,7 +160,13 @@ onMounted(() => void loadData());
 
     <template v-else>
       <div class="history-list">
-        <div v-for="item in list" :key="item.id" class="history-row" @click="openItem(item)">
+        <div
+          v-for="item in list"
+          :key="item.id"
+          class="history-row"
+          :class="{ 'is-dead': !item.available }"
+          @click="openItem(item)"
+        >
           <div class="row-cover-wrap">
             <img v-if="item.cover" class="row-cover" :src="item.cover" :alt="item.title" />
             <div v-else class="row-cover-placeholder">
@@ -156,7 +174,10 @@ onMounted(() => void loadData());
             </div>
           </div>
           <div class="row-main">
-            <div class="row-title" :title="item.title">{{ item.title }}</div>
+            <div class="row-title" :title="item.title">
+              {{ item.title }}
+              <span v-if="!item.available" class="row-dead">已失效</span>
+            </div>
             <div class="row-up">UP：{{ item.up }}</div>
             <div class="progress-wrap">
               <div class="progress-track">
@@ -236,6 +257,21 @@ onMounted(() => void loadData());
 
 .history-row:hover {
   background: var(--bg-card-hover);
+}
+
+.history-row.is-dead {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.row-dead {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--el-fill-color);
+  font-size: 11px;
+  color: var(--text-secondary);
+  font-weight: 400;
 }
 
 .history-row + .history-row {

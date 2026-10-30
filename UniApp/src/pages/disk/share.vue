@@ -65,9 +65,30 @@ const submitting = ref(false);
 
 const targetIcon = computed(() => (entryType.value === DISK_ENTRY_TYPE.folder ? 'hui-icon--folder' : 'hui-icon--doc'));
 
-const expireHint = computed(() =>
-  created.value?.expiresAt ? `${formatTime(created.value.expiresAt)} 之后失效` : '该链接长期有效，可随时在「我的分享」里取消'
-);
+function isExpired(): boolean {
+  const expiresAt = created.value?.expiresAt;
+  if (!expiresAt) {
+    return false;
+  }
+
+  const expiresTime = Date.parse(expiresAt);
+
+  return Number.isFinite(expiresTime) && expiresTime <= Date.now();
+}
+
+const expireHint = computed(() => {
+  if (!created.value) {
+    return '';
+  }
+
+  if (isExpired()) {
+    return '该提取码已过期，请重新生成';
+  }
+
+  return created.value.expiresAt
+    ? `${formatTime(created.value.expiresAt)} 之后失效`
+    : '该链接长期有效，可随时在「我的分享」里取消';
+});
 
 async function submit(): Promise<void> {
   if (submitting.value) {
@@ -90,6 +111,11 @@ function copy(): void {
     return;
   }
 
+  if (isExpired()) {
+    showToast('提取码已过期，请重新生成');
+    return;
+  }
+
   uni.setClipboardData({
     data: created.value.token,
     success: () => showToast('提取码已复制', 'success'),
@@ -99,7 +125,7 @@ function copy(): void {
 
 /** 小程序内直接把提取页作为分享卡片发出去，好友点开即带 token 进入提取页。 */
 onShareAppMessage(() => {
-  const token = created.value?.token;
+  const token = created.value && !isExpired() ? created.value.token : undefined;
 
   return {
     title: entryName.value ? `分享给你：${entryName.value}` : '网盘文件分享',

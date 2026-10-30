@@ -88,8 +88,8 @@
 
     <!-- 过滤搜索条 -->
     <div class="filter-strip" style="margin-bottom:20px;">
-      <input class="input" placeholder="输入 RFQ 编号、物料品名、图号..." id="rfqSearchInput" style="flex:1;">
-      <select class="select" id="rfqStatusSelect" onchange="filterRfqList()">
+      <input aria-label="输入 RFQ 编号、物料品名、图号..." class="input" placeholder="输入 RFQ 编号、物料品名、图号..." id="rfqSearchInput" style="flex:1;">
+      <select aria-label="报价状态" class="select" id="rfqStatusSelect" onchange="filterRfqList()">
         <option value="all">全部报价状态</option>
         <option value="pending">待提交报价 (3)</option>
         <option value="draft">草稿保存中 (1)</option>
@@ -164,7 +164,7 @@
 
         <div class="field" style="margin-bottom:12px;">
           <label style="font-size:12px; font-weight:700; color:var(--muted); display:block; margin-bottom:4px;">含税单价 (CNY · 13% 增值税专票)</label>
-          <input class="input" style="width:100%; font-size:15px; font-weight:800; font-family:monospace;" id="quotePriceInput" value="3380.00" oninput="calcQuoteTotal()">
+          <input aria-label="含税单价 (CNY · 13% 增值税专票)" class="input" style="width:100%; font-size:15px; font-weight:800; font-family:monospace;" id="quotePriceInput" value="3380.00" oninput="calcQuoteTotal()">
         </div>
 
         <div class="field" style="margin-bottom:12px;">
@@ -174,12 +174,12 @@
 
         <div class="field" style="margin-bottom:12px;">
           <label style="font-size:12px; font-weight:700; color:var(--muted); display:block; margin-bottom:4px;">承诺可交付日期 (至福州基地)</label>
-          <input class="input" type="date" style="width:100%;" id="quoteDeliveryDate" value="2026-10-18">
+          <input aria-label="承诺可交付日期 (至福州基地)" class="input" type="date" style="width:100%;" id="quoteDeliveryDate" value="2026-10-18">
         </div>
 
         <div class="field" style="margin-bottom:14px;">
           <label style="font-size:12px; font-weight:700; color:var(--muted); display:block; margin-bottom:4px;">报价商务与技术条款说明</label>
-          <textarea class="textarea" style="width:100%; height:75px; resize:none;" id="quoteRemark">含精密出厂校准报告与国内顺丰特快空运包邮。</textarea>
+          <textarea aria-label="报价商务与技术条款说明" class="textarea" style="width:100%; height:75px; resize:none;" id="quoteRemark">含精密出厂校准报告与国内顺丰特快空运包邮。</textarea>
         </div>
 
         <div style="display:flex; justify-content:flex-end; gap:10px;">

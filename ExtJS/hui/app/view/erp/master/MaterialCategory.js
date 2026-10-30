@@ -23,7 +23,9 @@ Ext.define('Hui.view.erp.master.MaterialCategory', {
     // 只给"启用状态"这一个查询条件（服务端参数）：关键字过滤会把父级滤掉、树会断，不如不过滤
     initComponent: function () {
         var me = this,
-            allRows = [];
+            allRows = [],
+            loadToken = 0,
+            deletingId = null;
 
         //#region 查询控件
         var S_Enabled = Ext.create('Ext.form.field.ComboBox', {
@@ -180,18 +182,25 @@ Ext.define('Hui.view.erp.master.MaterialCategory', {
         }
 
         function LoadAll() {
-            var enabled = S_Enabled.getValue() || '';
+            var enabled = S_Enabled.getValue() || '',
+                token = ++loadToken;
 
             Hui.util.Api.request({
                 url: 'admin/erp/material-categories/tree' + (enabled ? '?enabled=' + enabled : '')
             }).then(function (list) {
+                // 连续切筛选时，先发出的旧响应不能覆盖最后一次的结果
+                if (token !== loadToken) {
+                    return;
+                }
                 allRows = list || [];
                 hideLoadError();
                 reloadTree();
             }, function (error) {
+                if (token !== loadToken) {
+                    return;
+                }
+                // 失败保留上一份树，避免把列表渲染成空
                 showLoadError(error);
-                allRows = [];
-                reloadTree();
             });
         }
 
@@ -347,6 +356,10 @@ Ext.define('Hui.view.erp.master.MaterialCategory', {
                     if (choice !== 'yes') {
                         return;
                     }
+                    if (deletingId === record.get('id')) {
+                        return;
+                    }
+                    deletingId = record.get('id');
                     Hui.util.Api.request({
                         url: 'admin/erp/material-categories/' + record.get('id'),
                         method: 'DELETE'
@@ -355,6 +368,8 @@ Ext.define('Hui.view.erp.master.MaterialCategory', {
                         LoadAll();
                     }).catch(function (error) {
                         Ext.toast(error.title || '删除失败 (' + error.status + ')');
+                    }).finally(function () {
+                        deletingId = null;
                     });
                 });
         }

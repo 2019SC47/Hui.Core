@@ -4,6 +4,7 @@ using Hui.Core.Identifiers;
 using Hui.Core.OA.Entities;
 using Hui.Core.Paging;
 using Hui.Core.System.Entities;
+using Hui.Core.System.Notifications;
 using Hui.Core.UnitOfWork;
 using SqlSugar;
 using Volo.Abp;
@@ -11,7 +12,8 @@ using Volo.Abp.DependencyInjection;
 
 namespace Hui.Core.OA.Admin;
 
-public sealed class OaOfficialDocumentAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork) : ITransientDependency
+public sealed class OaOfficialDocumentAdminService(ISqlSugarClient db, IUnitOfWork unitOfWork,
+    NotificationService notifications) : ITransientDependency
 {
     public async Task<PageResult<OaOfficialDocumentAdminDto>> GetListAsync(Guid orgId, OaOfficialDocumentAdminQuery input)
     {
@@ -215,6 +217,16 @@ public sealed class OaOfficialDocumentAdminService(ISqlSugarClient db, IUnitOfWo
                 Title = title, DueAt = input.DueAt, CreatedBy = userId, CreatedAt = now
             }).ExecuteCommandAsync();
             await db.Insertable(recipients).ExecuteCommandAsync();
+            await notifications.CreateManyAsync(recipientIds.Select(recipientId => new CreateNotificationInput
+            {
+                UserId = recipientId,
+                ActorUserId = userId,
+                Type = NotificationTypes.System,
+                Title = "公文待签收",
+                Content = title,
+                BizType = NotificationBizTypes.OaCirculation,
+                BizId = circulationId
+            }).ToList());
             await unitOfWork.CommitAsync();
             return circulationId;
         }

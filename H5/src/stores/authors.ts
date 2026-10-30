@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 
 import * as userApi from '@/api/modules/user';
+import { registerUserCacheReset } from '@/utils/userCache';
 import type { UserBriefDto } from '@/types/user';
 
 /** 评论 / 回复 / 聊天消息这类只回 userId 的接口，作者昵称头像统一走批量接口缓存 */
@@ -28,5 +29,10 @@ export const useAuthorStore = defineStore('authors', {
     pick(id: string): UserBriefDto | undefined {
       return this.cache[id];
     },
+    clear() {
+      this.cache = {};
+    },
   },
 });
+
+registerUserCacheReset(() => useAuthorStore().clear());

@@ -258,6 +258,8 @@ const loadingMore = ref(false);
 const finished = ref(false);
 const totalCount = ref(0);
 const pageIndex = ref(1);
+/** 首次加载成功后才允许 onShow 补拉，避免与 onLoad 的首屏请求并发。 */
+let loadedOnce = false;
 const scrollTop = ref(0);
 const userId = computed(() => currentUserId());
 
@@ -291,6 +293,8 @@ const aiState = ref<ChatAiState | null>(null);
 const aiRetrying = ref(false);
 /** AI 状态归属的账号：换号 / 切组织后旧状态必须失效，不能把上个账号的模型与失败态显示出来。 */
 let aiOwnerId = '';
+/** 只采纳最后一次加载。迟到的失败或旧模型响应不能清掉更新的状态。 */
+let aiLoadSeq = 0;
 
 const recording = ref(false);
 const elapsedSeconds = ref(0);
@@ -380,10 +384,12 @@ async function loadFirst(): Promise<void> {
     pageIndex.value = 1;
     finished.value = messages.value.length >= result.totalCount;
     state.value = messages.value.length ? 'ready' : 'empty';
+    loadedOnce = true;
     cursor.value = maxChangeSequence(messages.value);
     const latest = messages.value[messages.value.length - 1];
-    // 已读回执只在无筛选时推进：筛选页里的「最新」不代表会话最新，拿它 markRead 会误清范围外未读
-    if (latest && latest.senderId !== userId.value && !isFilterActive(filter.value)) {
+    // 已读回执只在无筛选时推进：筛选页里的「最新」不代表会话最新，拿它 markRead 会误清范围外未读。
+    // 不按发送人过滤：最新一条恰是自己发的时（如另一台设备发的），之前的未读也必须清掉。
+    if (latest && !isFilterActive(filter.value)) {
       void markRead(sessionId.value, latest.id).catch(() => undefined);
     }
     void hydrateImages(messages.value);
@@ -480,8 +486,9 @@ function applySynced(rows: ChatMessage[]): void {
   void hydrateImages(rows);
 
   const newest = messages.value[messages.value.length - 1];
-  // 已读只在无筛选时推进，且服务端只认前进；重复 markRead 没有意义，所以只处理本次真正见到的新消息
-  if (newest && !known.has(newest.id) && newest.senderId !== userId.value && !isFilterActive(filter.value)) {
+  // 已读只在无筛选时推进，且服务端只认前进；重复 markRead 没有意义，所以只处理本次真正见到的新消息。
+  // 最新一条是自己的消息时同样推进，否则它之前的未读会一直留在会话列表上。
+  if (newest && !known.has(newest.id) && !isFilterActive(filter.value)) {
     void markRead(sessionId.value, newest.id).catch(() => undefined);
   }
   if (atBottom.value) void scrollBottom();
@@ -638,7 +645,8 @@ async function openFile(message: ChatMessage): Promise<void> {
       filePath,
       showMenu: true,
       fail: () => {
-        showToast('已保存到本地，该平台不支持预览此类型文件');
+        // 临时文件不会持久化，不能提示已保存，否则用户会误以为文件已落到本地
+        showToast('当前离线文件仅临时缓存，且该平台不支持预览此类型');
       },
     });
     // #endif
@@ -803,14 +811,15 @@ function aiTagText(message: ChatMessage): string {
  */
 async function loadAiState(): Promise<void> {
   const owner = userId.value;
+  const seq = ++aiLoadSeq;
   aiOwnerId = owner;
   try {
-    aiState.value = await getAiState(sessionId.value);
+    const next = await getAiState(sessionId.value);
+    if (seq !== aiLoadSeq || owner !== userId.value) return;
+    aiState.value = next;
   } catch {
-    // AI 状态只是增强信息，服务端拒绝或网络异常都按「无 AI」处理
-    aiState.value = null;
-  }
-  if (aiOwnerId !== owner) {
+    // AI 状态只是增强信息，服务端拒绝或网络异常都按「无 AI」处理。过期请求直接丢弃。
+    if (seq !== aiLoadSeq || owner !== userId.value) return;
     aiState.value = null;
   }
 }
@@ -1043,6 +1052,10 @@ onShow(() => {
   void hub.join(sessionId.value);
   // 从设置页切完模型返回时，这里的重拉保证状态与实际选择一致
   void loadAiState();
+  // 小程序没有实时通道，切回前台只能靠 onShow 按游标补拉；首屏请求在途时不并发
+  if (loadedOnce && state.value !== 'loading') {
+    void backfill();
+  }
 });
 
 onReady(() => {

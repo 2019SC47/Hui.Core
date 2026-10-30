@@ -197,7 +197,7 @@ function switchClaimFilter(key: ClaimFilter): void {
     return;
   }
   claimFilter.value = key;
-  void pendingList.load(true);
+  pendingList.beginLoad(true);
 }
 const completedList = usePagedList<WorkflowTask>((pageIndex, pageSize) => listMyCompletedTasks({}, pageIndex, pageSize));
 const initiatedList = usePagedList<WorkflowInstance>((pageIndex, pageSize) => listMyInitiatedInstances({}, pageIndex, pageSize));
@@ -330,14 +330,14 @@ async function executePendingAction(row: WorkItem, action: WorkItemAction): Prom
     if (action.code === WORK_ITEM_ACTION_CODES.claim) {
       await claimWorkItem(row.id);
       showToast('待办已领取', 'success');
-      await pendingList.load(true);
+      await pendingList.loadQuiet(true);
       return;
     }
     if (action.code === WORK_ITEM_ACTION_CODES.release) {
       if (!await showConfirm(`释放“${row.title}”后会回到公共待办池。`, '释放待办')) return;
       await releaseWorkItem(row.id);
       showToast('待办已释放', 'success');
-      await pendingList.load(true);
+      await pendingList.loadQuiet(true);
       return;
     }
     if (action.code === WORK_ITEM_ACTION_CODES.workflowTaskOpen) {
@@ -352,7 +352,7 @@ async function executePendingAction(row: WorkItem, action: WorkItemAction): Prom
       if (!await showConfirm(`确认完成任务“${row.title}”？`, '完成任务')) return;
       await completeOaTask(row, newCommandId());
       showToast('任务已完成', 'success');
-      await pendingList.load(true);
+      await pendingList.loadQuiet(true);
       return;
     }
     showToast('当前移动端暂不支持这个待办动作');
@@ -374,9 +374,9 @@ function openHistoryDetail(row: HistoryRow): void {
 }
 
 async function loadActive(reset: boolean): Promise<void> {
-  if (active.value === 'pending') await pendingList.load(reset);
-  else if (active.value === 'completed') await completedList.load(reset);
-  else await initiatedList.load(reset);
+  if (active.value === 'pending') await pendingList.loadQuiet(reset);
+  else if (active.value === 'completed') await completedList.loadQuiet(reset);
+  else await initiatedList.loadQuiet(reset);
 }
 
 function reloadActive(): void {

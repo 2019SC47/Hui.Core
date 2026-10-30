@@ -3,7 +3,7 @@
  * 字段与 Core 的 ErpDeliveryDto / ErpDeliveryLineDto / CreateErpDeliveryInput / PostErpDeliveryInput 对齐。
  * 发货来源取自销售订单行（salesOrderItemId），选订单后拉其明细行填"本次发货数量"，
  * Core 校验发货量不得超过订单剩余（订单数量 - 已发货）。
- * 发货只有创建端点（无编辑/删除）；DRAFT 行给"过账"（高风险动作 erp.sales.delivery.post），POSTED 行只读。
+ * 发货只有创建端点（无编辑/删除）；DRAFT 行给"过账"（高风险动作 erp.sales.delivery.post，无该动作码时不渲染入口），POSTED 行只读。
  * 过账走 CommandId + ExpectedRevision 乐观并发。
  */
 Ext.define('Hui.view.erp.sales.Delivery', {
@@ -78,6 +78,10 @@ Ext.define('Hui.view.erp.sales.Delivery', {
 
                 return value.toString(16);
             });
+        }
+
+        function can(code) {
+            return !!(window.AppPermissions && window.AppPermissions.can(code));
         }
 
         //#region 查询控件
@@ -220,9 +224,16 @@ Ext.define('Hui.view.erp.sales.Delivery', {
             }, {
                 text: '操作', width: 110, menuDisabled: true,
                 renderer: function (value, meta, record) {
-                    return record.get('status') === 'DRAFT'
-                        ? '<a class="hui-link" data-act="post">过账</a><span class="hui-col-sep">|</span><a class="hui-link" data-act="detail">详情</a>'
-                        : '<a class="hui-link" data-act="detail">详情</a>';
+                    if (record.get('status') !== 'DRAFT') {
+                        return '<a class="hui-link" data-act="detail">详情</a>';
+                    }
+                    // 过账是独立动作码 erp.sales.delivery.post（039 第三组 UPDATE），只有菜单码的角色点了只拿到 403
+                    if (!can('erp.sales.delivery.post')) {
+                        return '<span class="hui-cell-sub">无过账权限</span><span class="hui-col-sep">|</span>' +
+                            '<a class="hui-link" data-act="detail">详情</a>';
+                    }
+                    return '<a class="hui-link" data-act="post">过账</a><span class="hui-col-sep">|</span>' +
+                        '<a class="hui-link" data-act="detail">详情</a>';
                 }
             }],
             bbar: {xtype: 'hui-paging'}

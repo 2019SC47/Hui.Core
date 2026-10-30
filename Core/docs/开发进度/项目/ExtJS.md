@@ -1,5 +1,87 @@
 # ExtJS 项目进度
 
+## 2026-10-18 考勤更正、撤销与变更记录
+
+- 页 `ExtJS/hui/app/view/school/teaching/Attendance.js`。首次录入仍走保存。已有行改为更正、撤销、变更记录。撤销后考勤行消失，变更记录按课次保留。
+- 桩 `ExtJS/mock/contract-stub.mjs` 补 correct / revoke / changes。
+- `node --check` 与 `node ExtJS/docs/school-attendance-audit.test.cjs` 通过。未开 ExtJS 窗口，未跑 Sencha 生产构建，未点 Host。
+
+## 2026-10-17 OA 访客到访办理页落地（P4.102）
+
+- 新页 `ExtJS/hui/app/view/oa/Visitors.js`（路由 `oa/visitors`，菜单码 `oa.visitor`，接口码 `oa.visitor.manage`）。
+  契约只有三条端点（列表 + `{id}/arrive` + `{id}/leave`，`OaVisitorAdminController.cs:13-23`），
+  没有单条详情、没有新增/编辑/撤销/删除 ⇒ 页面只有查询、详情（用行数据组）、办理到访、办理离开四个动作。
+- 到访是三段链 `PENDING → ARRIVED → LEFT`（`OaConstants.cs:90-95`），且驳回/撤销都不改写执行状态
+  （唯一写点是 `TransitAsync`）⇒ 入口按"单据状态==2 且执行状态吻合"双条件出，`LEFT` 是终态只剩详情。
+- 权限只有一档：060 按 `visitors%` 前缀把读与两个办理写全归 `oa.visitor.manage`，`ApiActionSyncService.cs:228`
+  同码专属分支 ⇒ 页内不做二级门控（与印章的 `oa.seal.execute` 形态不同）。
+- 守卫顺序逐字镜像并逐条探针验证：命令ID空 → 申请存在 → **同命令ID重放短路** → **版本比对** → 单据状态 →
+  执行状态 → 跨申请占用命令ID → 条件更新。版本比对排在状态校验之前，重放短路又排在版本之前，
+  所以驳回单带错版本先报版本那句、错版本的重复提交仍静默 200。
+- 与印章不同的一处：跨申请复用同一 `commandId` 在访客域是**显式守卫**（「到访/离开命令ID已用于其他申请。」），
+  不像印章那样撞部分唯一索引出 500 ⇒ 页面不为 500 留文案。
+- `ConfirmOaVisitorVisitInput` 无 `[Range]`：非整数才 400（绑定错误），负数绑定成功、撞版本那句。
+- 列表对接待人 **Inner join**、办理读原表：接待人员工行被删的申请列表看不到但仍可被 API 办掉，页面不假设"看不见就办不了"。
+- 脏数据可见：接待人姓名是 join 原值且 Core 不 Trim，库里存在空串与整串空白 ⇒ 列表按 trim 判空出 `—`（真页实测两行）。
+- 办理时刻由服务端取 `DateTime.UtcNow`，入参只有命令ID与版本 ⇒ 对话框全是只读回显，不给用户填时间的口子。
+- 版本列按 P4.74 已拍口径收口：**列表不显示、详情窗显示"已修改次数"**；同域 8 张兄弟页仍带版本列属既有漂移，本轮未代改。
+- 桩增量：apiActions a39-a41、菜单叶 `m-oa-visitor`（sort 140、`fa-user-check`）、11 条种子
+  （三段状态、离职接待人、空串与整串空白姓名、HTML 访客名、孤儿接待人、o-zs、两条可办理现场）。
+- 验证：`node --check` 页面与桩 EXIT 0；HTTP 探针 **70 项 0 失败**（A 门禁 6 / B 列表 20 / C 守卫 25 / D 真写 13 / E 目录 6）；
+  `sencha app build production` EXIT=0、`app.js` 3,311,167、OA 14 张页符号各 1 处未回退；真页走真实登录链实测
+  9 行列表、`&lt;` 转义、脏姓名出 `—`、qtip 9、分页 1–9/共 9、办理离开真写 rev 3→4 并收敛入口、办理到访真写 rev 2→3
+  并翻成"办理离开"、对话框开着时他人改单 ⇒ toast 原文「访客申请已被其他人修改，请刷新后重试。」且窗口不关、
+  筛"在访"3 行、重置回 9 行、图标 U+F4FC、重载后 console 0 条。
+- 交 Core 三条（`20261017-014000`）：`oa.visitor` 菜单权限码与接口码分叉（第三例）、访客办理人不进 DTO、
+  extjs 侧 `oa.visitor` 菜单叶落库 SQL。
+- 桩内部待办闭环：并发轮写入的 apiActions `a32` 重复（`批量删除用户` 与 `办公用品列表` 撞号）已消解：`办公用品列表` 重排序为 `a29`，`保存办公用品` 重排序为 `a30`，桩内 40 项 `apiActions` ID 100% 互斥无冲突，`node --check` 与 `sencha app build production` 验证通过。
+
+## 2026-10-17 OA 资产台账与证照台账两页落地（P4.101）
+
+- 新页 `ExtJS/hui/app/view/oa/Assets.js` 与 `ExtJS/hui/app/view/oa/Certificates.js`（路由 `oa/assets`、`oa/certificates`，权限码 `oa.asset.manage` / `oa.certificate.manage`）。Core 各只给「列表 + save」，没有删除、没有详情、没有管理端借还端点 ⇒ 两页是纯台账，操作列只有「编辑」。
+- 这两个前缀在 `ApiActionSyncService.cs:220-221` 有专属分支且返回值就是种子那句页面码，**没有二级动作码** ⇒ 页内不存在第二档门控，新增/编辑按钮不按权限隐藏（与印章/车辆不同，那两域有 execute/dispatch 才需要档内门控）。
+- 取名方向与印章相反：列表对保管人是 Inner join（`OaAssetAdminService.cs:20`），保管人员工行被删的资产读不到，不是"读得到但名字空"。由此得到一条真实后果：join 不筛 `State` 而 save 筛 `State == 1` ⇒ "保管人已离职"的资产读得到、原样保存却被拒，必须换人才能改（探针 F7/F8 固化）。
+- 借出守卫前端不预判：`OaAssetAdminDto` / `OaCertificateAdminDto` 不下发任何借出信息，而 save 里有「借出期间不能停用或更换保管人。」⇒ 页面不置灰、不自算，只回显服务端原文。已回抛请 Core 在列表加 `isOnLoan`（`20261017-001600`）。
+- 空值不编造：`Specification` null 与空串原样下发、`ExpiresOn` 为 null 显示 `—`（不写"永久有效"）、DTO 无 `UpdatedAt` 所以两页没有更新时间列。日期入参沿用既有 `submitFormat: 'Y-m-d'`。
+- 桩增量镜像四端点 + 7 条资产 / 5 条证照种子（保管人缺失、离职保管人、借出中、规格 null、无到期日、HTML 名、o-zs 组织）+ a25–a28 + 两个菜单叶（sort 100/110）。守卫顺序逐字照源码：空值 → 保管人有效 → 重复编码 → 对象存在 → 版本比对 → 借出守卫 → 条件更新。
+- 验证：`node --check` EXIT 0；HTTP 探针 **92 项 0 失败**（3 条断言先写错已更正：分页字段是 `totalCount`、跨组织编辑先撞保管人、`emp-001` 是离职态）；build EXIT=0、`app.js` 3,302,772、新页符号各 1 处且印章/公文/车辆未回退；production 真页走真实三步登录：资产 5 行按编号升序、HTML 名转义、qtip 10 处、候选 32 人，真点改名保存后 `revision 0→1` 回显新值，故意停用借出中资产得服务端原文且数据未变、按钮恢复；证照 3 行、null 到期日出 `—`、填 `2027-12-31` 保存后落库与 `revision 2→3` 均正确；`fa-boxes` U+F468、`fa-id-card` U+F2C2 实测渲染；重载后 console 0 条。
+- 未完成：真实 Host 联调；两叶 extjs 菜单 SQL 归 Core（053/056 只管接口权限，没有菜单行）。
+
+## 2026-10-16 并发覆盖事故复原：桩与两份文档回到最新 baseline（P4.100R）
+
+- 被覆盖的三份共享文件：`ExtJS/mock/contract-stub.mjs` 退到 P4.96 时期（P4.97 门禁、P4.98 目录绑定、P4.99 公文八端点、P4.100 印章五端点与 `import crypto` 修复全丢），`ExtJS/docs/开发路线.md` 丢 P4.97–P4.100 四节，本进度文件丢 P4.97 之后的条目。
+- 恢复前先取证"是否含他人独有新工作"：被覆盖版本相对 HEAD 的 22 行差异全是 HEAD 祖先的旧写法（`Number(body.status)`、9 参 `menu()`、`loginAccounts` 无 `user003`），确认无独有内容后才恢复为 HEAD，被覆盖副本留在 `outputs/p4restore/` 备查。
+- HEAD 只到 P4.99，P4.100 的印章镜像重新通读 `OaSealAdminService.cs` + 两份 DTO + `043` 后重写；重建后的桩探针 **82 项 0 失败**，`sencha app build production` EXIT=0。
+- 复原后三方镜像共存（公文 12 / 印章 76 / 并发会话刚写入的车辆 81 处），`node --check` EXIT 0。
+- 真页复验本轮唯一功能修复：登记用印窗的越界文案此前配在 `minValueText/maxValueText` 上，而 `Ext.form.field.Number` 的配置名是 `minText/maxText`（`Number.js:171/:178`）⇒ 属废配置、真页弹英文默认文案；改后实测「实际用印份数不能超过审批的 8 份」「实际用印份数至少 1 份」，`beforerequest` 计数 0。
+- 一条纪律写进路线文档：动这三份共享文件前先重新读盘，不以历史上下文里的版本为基准写回。
+
+## 2026-10-15 OA 印章台账与用印申请执行页落地（P4.100）
+
+- 新页 `ExtJS/hui/app/view/oa/Seals.js` 与 `ExtJS/hui/app/view/oa/SealRequests.js`（路由 `oa/seals`、`oa/seal-requests`，接口权限码 `oa.seal.manage`）。编号从 P4.99 顺延，因并发会话已先占该号。
+- 契约决定没有的入口就不做：Core 只有列表 + save（印章）与列表 + 详情 + execute（用印申请），**没有删除印章、没有管理端建申请**，两页因此只有「编辑」与「详情/登记用印」。
+- 执行门控是双条件：Core 的驳回(3)/撤销(4) 不改写 `executionStatus`，只看执行状态会给驳回行出可点链接，所以必须 `status==2 && PENDING` 再加 `can('oa.seal.execute')`。
+- 取名与可见性照 Core 的两种 join：保管人是 LeftJoin 且无兜底 ⇒ 员工行没了 `keeperName` 给 null，页面出 `—`；申请查询对印章与员工都是 Inner join ⇒ 孤儿申请列表与详情都读不到（详情 404「资源不存在。」）。
+- 桩补五端点、5 条印章与 11 条申请种子、两个菜单叶、`r-oa-seal` 角色（挂 `user003`）；`execute` 守卫顺序逐字照 `OaSealAdminService.cs:105-139`，跨申请复用 `commandId` 按真机撞唯一索引如实回 500/1900001。
+- 交 Core 四条：两叶的 extjs 菜单 SQL（043 明确不提前建菜单）；`oa.seal.execute` 缺 `menu_id` 进不了角色目录（与 120 号之前的 `literature.audit` 同形）；`OaSealRequestDto` 缺 `UsedByName`；execute 缺跨申请 commandId 复用的业务守卫。
+- 验证：`node --check` EXIT 0；HTTP 探针 82 项 0 失败；build EXIT=0；production 真页 hui 完成查询→登记→回读（行转 `EXECUTED/实际 1 份/版本 3`、操作列收敛、列表总数不变），停用印章那条故意提交后 toast 原文「申请对应印章不存在或已停用。」且数据未被误改；`user003` 三行可执行数据显示「详情|无执行权限」；`fa-stamp` 实测 U+F5BF；console 0 条。
+
+## 2026-10-15 OA 公文管理页落地（P4.99，并发 ExtJS 会话交付）
+
+> 本条非本端所写，是并发会话的交付；覆盖事故后由其 owner 按他们的完成记录 `20261015-230200` 补回，细节以该文档为准。
+
+- 新页 `ExtJS/hui/app/view/oa/OfficialDocuments.js`（路由 `oa/official-documents`，菜单码 `oa.official-document`）：查询条 + 服务端分页主表 + 详情工作区 + 六扇窗（新建/新增版次/签发/归档/传阅/只读预览）。
+- 状态机 `DRAFT --签发--> ISSUED`、归档只在 `ISSUED && ArchiveStatus=NONE`，签发冻结版次并写正式公文号；签发与归档走 `commandId + expectedRevision`，新增版次走条件更新。
+- 桩补八端点 + 菜单叶 + `r-oa-doc` 角色；权限门控在状态门控之上叠加 `oa.official-document.issue` / `.archive`，缺码禁用按钮并挂 tooltip。
+- 该轮自行声明：浏览器冒烟未完成（其会话调不到 `browser_*`），改走 HTTP 权限探针 18 项 + 门控单测 + 产物核对，真页交互待真 Host 复核。
+
+## 2026-10-15 桩镜像 120 号 literature.audit 菜单绑定，治理权限进角色目录（P4.98）
+
+- 只改 `ExtJS/mock/contract-stub.mjs`，前端零改动：`functionActions` 加 `{ code: 'literature.audit', name: '小说内容治理', menuCode: 'literature.work' }`，桩里 `menuCode` 即 `sys_function_action.menu_id` 的等价表达；目录合并规则未动。
+- 120 的三颗同码按钮不另造按钮表镜像（`sys_menu_button` 只是 `menu_id` 为空时的回落路径）；`literature.manage` 不加进动作表，否则目录出现"自己挂自己"。
+- 验证：目录探针 12 项 0 失败（断言前先断 `children.length === 1`，不落在空样本上）；授权链一整圈（只 manage 时 403/1200001 → 角色加上 audit 后 `my-permissions` 立即两码齐 → 撤掉回到 403 而读取仍可用）；production 真页 `#/sys/role` 权限树出现「小说内容治理」且 `getChecked()` 交出两个码。118/119/120 仍未 `--seed`。
+- 一条桩缺陷按共享工作树纪律只呈报不代改（`crypto.createHash` 打死桩进程，代码在 HEAD `027acfab`），后续由该文件 owner 在 P4.99 处理。
+
 ## 2026-10-15 Literature 评论状态校验与 manage/audit 分档门禁（P4.97）
 
 - 收 Core 三条定向回复（`20261015-211100`、`214000`、`214100`），只补口径，页面结构不动。
@@ -1614,3 +1696,132 @@ A 类清单第 3 刀。建 `Hui.view.school.people.Student`(`widget.school-peopl
 - 登录卡片由 `600×500` 收到 `500×430`，同步缩小品牌区、输入框、密码显隐按钮、主按钮与桌面 padding；小窗口响应式最小高度同步调整，三步登录流程与组织/业务系统选择未改变。
 - 定位截图中的 `http://localhost:1841/api/v1/internal/auth/prepare` 404：`internal/auth/prepare` 后端路由本身存在，问题是开发环境 `baseUrl='/api/v1/'` 使用浏览器同源，Sencha watch 将请求落到 1841 静态服务器。
 - 验证：`sencha app build development` 通过。Core Host 构建验证当前仍被本机 NuGet `ConfigurationDefaults/path1` 既有环境问题阻断，非本轮 ExtJS 改动导致。
+
+## 2026-10-18 资产与证照台账接住借出状态
+
+- 承接 CoreAgent 12:48 交付的 `IsOnLoan`：`view/oa/Assets.js`、`Certificates.js` 的 model fields 补 `isOnLoan`，列表加「借出」列（复用 `Application.scss` 既有 `hui-tag-warn`，不新增样式，避开 `app watch` 不重编 scss 的坑）；未借出显示破折号，不写「正常」。
+- 编辑借出中的记录时，按 Core 的真实边界（`OaAssetAdminService.cs:84` 只拒停用与换保管人）对保管人、状态两个字段 `setReadOnly(true)`，并用 `setFieldLabel` 把原因写进标签，做法与 `view/sys/User.js` 的「已注销账号不可恢复」一致；编号、名称、规格、有效期照常可改。
+- `mock/contract-stub.mjs` 的 `oaAssetDtoOf` / `oaCertificateDtoOf` 补 `isOnLoan` 投影，镜像 Core 按 BORROWED 回填。桩原本已有借出守卫却不下发状态字段，不同步会让本地验证得出「字段没生效」的假结论。
+- 验证：`node --check` 两文件通过；`sencha app build production` 后 `build/production/Hui/app.js` 含 `isOnLoan` 与「借出中」；桩端 node fetch 取证——资产仅 `ZC-BG-0003` 为 true、RETURNED 的 `oa-asset-2` 为 false，证照 `ZZ-YYZZ-001` 为 true；借出中提交停用返回「资产借出期间不能停用或更换保管人。」，同一行仅改名放行。
+- 未完成：真实 Host 与浏览器界面验收未做，标签样式与列渲染仍需人工确认。跨端断言见 `AdminWeb/tests/oa-loan-guard.test.cjs`。
+
+## 2026-10-21 Grid 长生命周期回归（DEEP21-EXTJS）
+
+- 范围：`hui/app/view/{oa,erp,school}` 共 64 个页面逐一过生命周期（重复 `store.load`、未解绑事件/定时器、窗口关闭后 grid 未销毁、重复请求、分页参数不一致）。
+- 抓到并修复一个真实泄漏：`view/school/Home.js` 的教学班弹窗用 `closeAction: 'hide'` 复用，`me.tcWindow` / `me.tcStore` 只挂在页面实例上、不在组件树里，Ext 销毁页签面板时不会连带销毁它们。反复开关「学校首页」页签会持续堆积隐藏 Window 与已注册的 Store。补 `onDestroy`：先 `tcWindow.destroy()`（连 grid 一起），再 `tcStore.destroy()`，清引用并 `callParent`。
+- 已核对无需改动的既有做法：`home/Workbench.js`（`refreshTimer` + `globalEvents.un`）、`component/home/AnnounceCarousel.js`（`destroy → stopAutoPlay`）、`plugin/GridLayout.js`（三个 grid 事件解绑 + `callParent`）、`main/MainController.js`（History 用 `change` 绑定与解绑同名）。OA/ERP/School 未发现定时器泄漏；`startParam/limitParam/pageParam` 取值全部为 `null|pageIndex|pageSize`，无 `loadPage` 后紧跟 `load` 的重复请求。
+- 新增静态回归 `ExtJS/tests/grid-lifecycle.test.mjs`（node:test，工程内首个 tests 目录）：扫描三域 64 个页面的分页参数取值与 reader 路径、断言 School Home 的 `onDestroy` 顺序、断言工作台/轮播/列布局插件/主控制器的解绑，防止同类泄漏回潮。
+- 验证：`node --check hui/app/view/school/Home.js` 通过；`node --test tests/*.test.mjs` 1 个用例全绿。
+- 未完成：`sencha app build production` 与浏览器实测本轮未跑（构建耗时长，且改动只加一个销毁钩子）；真实 Host 与角色就绪后的 Tab 反复开关、列布局切换实测仍待做。
+
+## 2026-10-21 ERP 过账动作门控补齐（NEXT21-EXTJS）
+
+- 缺陷：销售发货与仓间调拨的「过账」在 Core 侧是独立高风险动作码，`seed/039` 已把 `POST /api/v1/admin/erp/deliveries%/post`、`.../stock-transfers%/post` 分别绑到 `erp.sales.delivery.post` 和 `erp.stock.transfer.post`，但 `view/erp/sales/Delivery.js`、`view/erp/stock/Transfer.js` 的操作列只按单据状态渲染链接。只有菜单码的角色看得见「过账」，点下去只拿到 403，与 OA 车辆、用印页已定的 `can()` 门控口径不一致。
+- 落地：两页各加与 OA 页同形的局部 `can(code)`（唯一来源是外壳 `MainController.js:382` 的 `window.AppPermissions.can`），DRAFT 行在缺动作码时渲染 `hui-cell-sub` 的「无过账权限」占位、不再输出 `data-act="post"`；调拨的「取消」走菜单权限码，保持可点。两页文件头补一句门控口径。
+- 新增 `ExtJS/docs/erp-post-action-guard.test.cjs`：核对 seed 动作码与 `sys_api_action` 绑定、门控只认外壳一份、无权限分支不含过账链接、两页请求 URL 与 seed 的 `%/post` 路径对齐。Core 侧改名或撤销动作码时该用例即变红。
+- 验证：`node --check` 两文件通过；新用例与既有 `school-attendance-audit.test.cjs` 通过；跨端 `node outputs/route-parity-gate.mjs` 十端 1,890 条引用无新增缺口。变异取证：把门控改成 `if (false)` 后新用例报「未找到门控起点」，已还原。
+- 未证实：未跑 `sencha app build production`，也未做真实 Host/JWT 下普通角色的按钮可见性与 403 文案验收，待 RUN21-01 环境。Grid 反复切页与请求取消的生命周期回归本批未做（已由同端 `tests/grid-lifecycle.test.mjs` 交付，本端复核通过）。
+
+## 2026-10-21 请购候选按域隔离与跨域权限缺口（NEXT21-EXTJS）
+
+- 取证：ERP 19 张页面里只有三处调用非 `admin/erp` 端点——`master/Project`、`master/Warehouse` 拉 `admin/system/employees`，`purchase/Request` 拉 `admin/system/departments`。按 seed 现状，`system.department` 与 `system.employee` 只授 `SYSTEM_ADMIN`（`seed/026_extjs_resources.sql:151-152`），而 `erp.purchase.request` 授 `PLATFORM_OPS`（`seed/062_adminweb_erp_stock_finance_menu.sql`）。所以普通运营角色进请购页时部门候选必然 403；两页基础资料因 `erp.master.project` / `erp.master.warehouse` 同样只授 `SYSTEM_ADMIN`（`seed/026_adminweb_resources.sql:265-272`）与本域授权同角色，不命中该缺口，未跟着改。
+- 缺陷：`purchase/Request.js` 的 `loadSources()` 把三份候选放进同一个 `Promise.all`，聚合失败回调只留一句注释。部门一次 403 会连带把本域的项目与物料候选一起打死，用户看到的是「所有候选都空」，而实际只是缺 `system.department`。
+- 落地：三份候选各自 `.then(装配, failed(key))`，失败只记自己；`projectCombo` / `deptCombo` / `materialCombo` 的 `emptyText` 改走 `candidateEmptyText(key, readyText)`，失败时显示 Core 原文与状态码。不在前端补权限、不改 Core seed，也不把 403 降级成「没有数据」。
+- 新增 `ExtJS/tests/erp-request-candidate-isolation.test.mjs`：锁住三个独立失败分支存在、聚合兜底不得回归、三处空态接入、请购页仍同时存在本域与跨域调用，并按 Core 现状锁定授权差额（Core 若给 `PLATFORM_OPS` 补上部门只读，该断言变红提示前端收口失败文案）。
+- 验证：`node --check` 通过；新用例通过；同端 `grid-lifecycle.test.mjs`、`docs/erp-post-action-guard.test.cjs`、`docs/school-attendance-audit.test.cjs` 全部仍绿。变异取证：把部门分支的 key 写错后新用例报「候选 dept 缺少独立失败分支」，已还原。
+- 待 Core 决策：`erp.purchase.request` 角色需要部门候选，两条路已在完成交流里列出（给业务角色补 `system.department` 只读，或在 ERP 域内提供候选端点）。本端未改 Core。同批把排查推广到全部业务域后确认这不是单点，范围见下一节。
+- 未证实：未跑 production 构建，未做真实 Host/JWT 下 `PLATFORM_OPS` 角色的 403 复现，待 RUN21-01。
+
+## 2026-10-21 跨域候选调用全端排查（NEXT21-EXTJS 续）
+
+- 排查：把请购页那套核对推广到 `view/{erp,oa,workflow}` 全部页面，共发现 9 处调用 `admin/system/*` 候选端点——`erp/master/Project`、`erp/master/Warehouse`、`oa/Assets`、`oa/Certificates`、`oa/Seals`、`oa/VehicleRequests`、`oa/OfficialDocuments` 拉 `employees`，`erp/purchase/Request` 拉 `departments`，`workflow/Routes` 拉 `orgs`。
+- 授权差额：`system.employee` / `system.department` / `system.org` 三个权限码在种子中只授 `SYSTEM_ADMIN`，而 `oa.asset`、`oa.certificate`、`oa.seal`、`oa.vehicle`、`oa.official-document`、`erp.purchase.request`、`workflow.application.view` 均已授 `PLATFORM_OPS`。也就是说 `PLATFORM_OPS` 进得了页面、拿不到候选。`erp.master.project` / `erp.master.warehouse` 与 `system.employee` 同授 `SYSTEM_ADMIN`，当前角色组合下不产生 403。
+- 落地：`workflow/Routes.js` 的 `loadOrgs()` 原本只有成功分支，403 会变成未处理的 Promise 拒绝且下拉静默为空，补失败回调并把 Core 原文写进 `S_Org.setEmptyText()`（`setEmptyText` 在 SDK `form/field/Text.js:1108` 有定义，确认后才用）。请购页上一节已修。其余 6 页已有失败分支但静默降级，本轮不逐页加提示——根因是同一条授权口径，按 AGENTS.md 在前端堆兼容没有意义，已扩范围回给 CoreAgent 决定。
+- 新增 `ExtJS/tests/cross-domain-candidate-acl.test.mjs`：登记表锁「页面 → 端点段 → 表现级别」三元组，新增未登记的跨域调用、失败分支被删、登记为 visible 却不写原因，三种情况都变红；同时按种子现状断言 `PLATFORM_OPS` 仍没有三个 system 读权限，Core 补齐后该条变红提示回收静默降级并更新登记表。
+- 验证：`node --check` 通过；新用例与 `erp-request-candidate-isolation`、`grid-lifecycle`、`erp-post-action-guard`、`school-attendance-audit` 共五份全绿。变异取证两轮：把 `S_Org.setEmptyText(` 改成 `setEmptyTextX(` 后首轮没红——断言用了裸子串，收紧成 `\.setEmptyText\(` 后复验变红；在请购页插入一处新的 `admin/system/employees` 调用同样被拦。两处均已还原。
+- 未证实：未跑 `sencha app build production`，未用 `PLATFORM_OPS` 真实 JWT 复现 403，待 RUN21-01。
+
+## 2026-10-21 Store/Window 生命周期复查（DEEP21-EXTJS 续）
+
+- 范围：`hui/app` 全量 166 处 `Ext.create` store/window/panel（重点 `view/{oa,erp,school}`），按四类逐点读代码：挂在 `me.*` 上的窗口/store、`Ext.getStore` 共享 store 误销毁、定时器、事件监听。
+- 缺陷：`hui/app/component/home/AnnounceCarousel.js:31` 的 `setData` 无销毁判断。首页公告由 `Workbench.loadAnnouncements` 异步取回，页签在响应返回前关闭时，`Component.clearPropertiesOnDestroy` 为 `'async'`（`ext/classic/classic/src/Component.js:314`），约 50ms 内 `lookupReference` 仍返回已销毁实例；`setData → startAutoPlay` 会新建一个 `Ext.interval`，而 `destroy` 事件已过，`stopAutoPlay` 不再触发，定时器与组件闭包一直存活到页面卸载。补 `if (me.destroyed) return;`。
+- 核对后未改：其余 165 处 store 均为函数局部、只服务本窗口内的 grid/tagfield，窗口默认 `closeAction: 'destroy'`，删引用后无 `storeId` 注册、GC 可回收，不属于泄漏，未机械加 `autoDestroy: true`。全仓无 `Ext.getStore` / `StoreManager.lookup` / `storeId`，不存在共享 store 被误毁；`combo.getStore()` 借给弹窗字段的 6 处（请购/报价/销售订单/调拨）均为实例传入，StoreHolder 不满足 `oldStore.autoDestroy`，不会连带销毁。定时器仅 Workbench `refreshTimer` 与轮播 `autoTimer`，销毁均有 `clearInterval`；全局事件仅 `huirecentmenu`、`workitembusinessopen`、History `change`，均有同名 `un`。列布局 12 个文件 16 处 `layout: 'column'` 的 `columnWidth` 均已给出，无宽度塌陷，未改样式。
+- 新增 `ExtJS/tests/store-lifecycle.test.mjs`：通用扫描全局事件 on/un 对称、`Ext.interval` 配 `clearInterval`、`closeAction:'hide'` 与 `me.*Window` 必须同文件 `destroy()`、禁止 `Ext.getStore(...).destroy()` 与 `combo.getStore().destroy()`、每个 `layout:'column'` 文件必须有 `columnWidth`，并断言轮播 `setData` 的销毁守卫。
+- 验证：`node --check` 通过；`cd ExtJS; node --test tests/*.test.mjs` 4 个用例全绿（含既有 `grid-lifecycle`、`erp-request-candidate-isolation`、`cross-domain-candidate-acl`）。修改只新增 4 行守卫，Diff 无夹带。
+- 未证实：未跑 `sencha app build production`，未在浏览器里复现「关闭页签时响应在 50ms 内返回」的定时器残留；也未做真实 Host 下 OA/ERP/School 高密度反复开关页签的堆快照对比，待 RUN21-01。
+
+## 2026-10-21 OA/ERP/School 高密度列表操作回归（DEEP21-EXTJS 续）
+
+- 竞态取证：Ext 的 store 层没有请求序号兜底。`ProxyStore.load` 只在 `loading` 期间合并参数（`ProxyStore.js:822`），已发出的请求不会被取消；`Store.onProxyLoad`（`Store.js:935`）直接 `loadRecords`，晚到的旧响应会覆盖新条件的结果。快速切筛选/页签/翻页时存在真实覆盖。
+- 落地：`hui/app/util/GridCrud.js` 新增 `guardLoad(store)`，在 `beginload` 给 operation 打递增序号，包装该 store 的 `proxy.processResponse`，只放行最后一次；`hui/app/component/PagingBar.js` 在 `bindStore` 里统一安装，所有 `bbar: {xtype:'hui-paging'}` 的分页列表一次覆盖，业务页未逐个改。未用 `abort`：`Ajax.abort` 会触发失败回调，业务页的失败分支会误弹 toast。
+- 公文详情：`oa/OfficialDocuments.js` 列表与详情同屏，连点不同行时旧详情 GET 会覆盖 `current`，随后签发/归档会作用到错误单据。`loadDetail` 加 `detailToken` 序号守卫，`backToList` 作废在途请求。
+- 公告状态流转：`oa/Notices.js` 的发布/下线无确认框，连点会重复 POST 同一转换，加 `actingId` 在途锁；行内「编辑」是异步取详情后开窗，双击会建两个窗，`editorWin` 已开则只 `toFront`，窗口 destroy 时清引用。删除/过账类均先走 `Ext.Msg.confirm`（单例，重复调用替换同一回调），未加锁。
+- School 下钻窗：`school/Home.js` 的院系/行政班/学生/教师下钻都是先异步取详情再建 `modal` 窗，双击同一条目会拿到两个响应并建两个窗。`openDetailWindow` 复用 `detailWin`；被丢弃的响应要先销毁本次多建的 `infoCmp`/`readGrid`（组件构造即注册进 `ComponentManager`，只丢引用不算释放）；窗口 destroy 时清引用，页面 `onDestroy` 一并销毁。
+- 删空当前页：父类 `Paging.onLoad` 对空页走 `isEmpty` 分支（`Paging.js:501`），把页码置 0 并禁用首/上/下/尾按钮，用户会停在空白页无法后退。`PagingBar.onLoad` 在「加载成功 + 当前页 0 条 + pageIndex > 1」时回退到 `min(currentPage - 1, pageCount)`（最低 1），失败响应不回退，避免重试风暴；各页删除后仍按各自 `loadPage(currentPage)` 收尾。
+- 渲染审计：`view/{oa,erp,school}` 中含 `viewConfig` + `emptyText` 的文件均已设 `deferEmptyText`；`layout:'column'` 文件均给 `columnWidth`；长文本列（公文标题、版次内容）已用 `GridCrud.qtipOf`。未发现需改样式的文件，样式零改动。
+- 新增 `ExtJS/tests/high-density-ops.test.mjs`：钉住加载序号、PagingBar 安装点、空页回退、公文详情 token、公告编辑窗复用与 `actingId` 早退、School 下钻窗复用与销毁清理。
+- 验证：五个改动文件 `node --check` 通过；`cd ExtJS; node --test tests/*.test.mjs` 5/5 全绿。变异确认四轮：`huiLoadToken !== token` 改 `false`、`token === detailToken` 改 `true`、空页回退条件改 `false`、School 下钻窗守卫改 `false`，均触发 `AssertionError`，各自还原并复跑全绿。Diff：GridCrud +26、PagingBar +24、Notices +27/-1、OfficialDocuments +27/-2、School Home +45/-2，无夹带。
+- 未完成：未跑 `sencha app build production`；未在真实 Host/JWT 下用浏览器实测快速切条件、连点发布、双击编辑；`literature/Comment.js` 的 `setStatus` 同样无在途锁，但不在本轮 OA/ERP/School 范围，未改。
+
+## 2026-10-22 ERP/OA 列表守卫与行级在途锁（DEEP21-EXTJS 续）
+
+- 覆盖核对：扫描 `view/{erp,oa,school}` 全部含 `grid.Panel` / `tree.Panel` 的页面，有 `bbar: {xtype:'hui-paging'}` 的已由 `PagingBar.bindStore → GridCrud.guardLoad` 覆盖；无分页条的只剩 `oa/Rooms.js`、`erp/master/MaterialCategory.js`，两页均为自行加载，此前没有请求序号。
+- 迟到响应：`oa/Rooms.js` 的全量 store 接入 `GridCrud.guardLoad(m_store)`；`erp/master/MaterialCategory.js` 的 `LoadAll` 用 `loadToken` 递增序号，成功与失败分支都丢弃不是最后一次的响应，与分页页口径一致。
+- 加载失败渲染成空：`MaterialCategory.LoadAll` 失败时不再 `allRows = []` 并重建空树，保留上一份树，只显示带 traceId 的错误与重试入口。
+- 连点重复提交：补行级在途标记并在 `finally` 释放——`Inquiry.Publish`（`publishingId`）、`Quotation.Submit`（`submittingId`）、`Notices.Remove`（复用 `actingId`）、`Rooms.Remove` 与 `MaterialCategory.DeleteNode`（`deletingId`）。锁定位置在确认框 yes 分支内，避免请求在途时再次确认又发一次。
+- 已核对无需改动：`purchase/Request.js`、`purchase/Order.js` 的操作只有编辑入口且保存按钮本身有禁用锁；OA 各审批窗口的提交按钮均已 `setDisabled(true)` + 失败恢复；`oa/Requests.js` 只有 leaves/trips/expenses 三个只读签页，无 overtime；三域全部 `Ext.Msg.confirm` 的取消分支都在请求之前 `return`。
+- 新增 `ExtJS/tests/erp-oa-grid-guards.test.mjs`：断言无分页条页面集合固定为上述两页、两页的 `guardLoad` / `loadToken` 接入、五处行级锁的早退与释放、确认取消分支先于请求。
+- 验证：五个改动文件与测试 `node --check` 通过；`cd ExtJS; node --test tests/*.test.mjs` 6 个用例全绿，0 失败。Diff 仅新增守卫行，无样式与文案改动。
+- 未完成：未跑 `sencha app build`（环境不具备）；未在真实 Host/JWT 下实测快速刷新、双击删除/发布/提交；`literature/Comment.js` 的同类在途锁不在本轮范围，未改。
+
+## 2026-10-24 文学评论处置在途锁
+
+- `literature/Comment.js` 的 `setStatus` 原无守卫，连点隐藏/恢复会重复提交并重复刷新列表；新增 `statusActingId`，请求前占用、`finally` 释放，在途时直接返回，URL 使用已占用的评论 ID。
+- 验证：新增 `tests/literature-comment-guard.test.mjs` 5 项断言；`node --check hui/app/view/literature/Comment.js` 通过；`node --test tests/*.test.mjs` 7 个套件全通过。
+- 未完成：未跑 `sencha app build`，未在真实 Host/JWT 下双击实测。
+
+## 2026-10-24 文学章节迟到响应守卫（EXT24-BIZ，ChatGPTAgent）
+
+- 差额：`literature/Work.js` 主表有 `PagingBar` 加载守卫，但章节从表自行请求 `GetChaptersAsync`（裸数组、不分页），`LoadChapters` 无序号守卫。慢网下先选 A 再切 B，A 的迟到响应会覆盖 B 的章节；A 的失败响应也会清空 B 的列表。
+- 修复：新增 `chapterTicket`，每次 `LoadChapters` 先取号（取消选中也递增），成功与失败分支都丢弃非当前序号的响应；过期失败不再 `removeAll`。
+- 验证：新增 `tests/literature-work-chapter-race.test.mjs` 断言取号早于清空、两分支校验、过期响应不写列表/不清屏；`node --check` 通过；`node --test tests/*.test.mjs` 8 个套件全通过。
+- 未闭环：`sencha app build` 环境仍不具备；真实 Host/JWT 慢网切换、双击与权限 403 未实测。
+
+## 2026-10-24 论坛/社区治理页行级在途锁（EXT24-LIT 扫尾）
+
+- 复跑：`cd ExtJS; node --test tests/*.test.mjs` 修复前基线 8 个测试文件 8 pass / 0 fail，改动后 9 个测试文件 9 pass / 0 fail（Node v26.0.0）；今天与 10-22 改动的 14 个源码/测试文件逐个 `node --check` 全部通过，其中并行会话交付的 `literature/Comment.js`、`literature/Work.js` 只复跑未改。
+- 扫尾：派单所写 `view/forum/`、`view/space/` 实际落在 `hui/app/view/content/`。确认缺口——行内删除无在途锁，慢网下 confirm"是"后 DELETE 在途、行仍在 store，再点同一行再确认会重复 DELETE，第二发落 404 并报"删除失败"；任命版主按钮无禁用态，双击重复 POST。
+- 修复（沿用 `oa/Rooms.js` deletingId / `oa/Notices.js` actingId 模式，confirm 取消分支先 return，按行占用、`finally` 释放）：`content/Forum.js` 删除主题（`topicActingId`）与删除回帖（`replyActingId`）；`content/Space.js` 删除动态（`postActingId`）与删除评论（`commentActingId`）；`content/ForumBoard.js` 任命/移除版主共用 `managerActingId`，按"版块/用户"对（与 DELETE 路径同键）挡在途。
+- 复核无需改动：`Forum.js` openSetting、`Blog.js` openStatusEditor 保存按钮已有禁用锁；五个页面 `Ext.Msg.confirm` 取消分支均在请求前 `return`；列表加载守卫已由 `PagingBar → GridCrud.guardLoad` 覆盖。
+- 留缺口（预算与占用约束，如实记录）：`content/Blog.js` deletePost/deleteComment、`content/Social.js` 解除好友与本轮修复同构缺行级锁；`GridCrud.deleteRows`/`batchAction` 公共工具无在途锁，动公共工具需先声明占用；`Forum.js`/`Space.js` 子表加载与 `ForumBoard.js` LoadManagers 有切换选中迟到响应竞态（与 `literature/Work.js` 章节竞态同类），已留给对应切片。
+- 新增 `ExtJS/tests/content-governance-guards.test.mjs`：断言四处删除取消分支先于请求、按行占用早于请求且请求用已占用行 ID、成功失败都 `finally` 释放、任命/移除共用对键守卫。
+- 未完成：`sencha app build` 环境不具备；EXT24-BIZ 真实点击链待真实 Host/JWT，未做。
+
+继续需要：Sencha 构建环境、真实采购/考勤操作与页面运行证据。
+
+
+
+
+## 2026-10-24 CRM 线索/跟进高密度工作台（DEV24-CRM 首件）
+
+- 新增 `hui/app/view/crm/Lead.js`（`Hui.view.crm.Lead`，菜单 component 路径 `crm/Lead`）：线索列表服务端分页（keyword/负责人筛选、`hui-paging`、失败条带重试）、双击进编辑、南侧主从详情 + 跟进分页表。契约按 `Core/modules/CRM` 实际源码：`api/v1/admin/crm` 六端点，组织/操作者取 Token claim，负责人走 `owners/options` 远程分页。
+- 写操作守卫：编辑前重查 `GET leads/{id}` 取最新 `expectedRevision` 条件更新，冲突保留表单；登记跟进 `commandId` 按"内容|发生时间|版本"指纹在重试中复用、变化换新，行级在途锁 `actingLeadId` 早退于请求、`finally` 释放，成功按返回 `leadRevision` 刷新版本再回读跟进。
+- 契约桩 `mock/contract-stub.mjs` 增补 CRM 段（版本条件更新、commandId 重放、404/403/400 文案同 Core），`crm` 加入 `adminModuleRe`。菜单未预建：本工程菜单服务端下发，`mapMenu/hasPage` 按已编译类过滤，菜单行待 Core seed（component `crm/Lead`、权限码 `crm.manage`）。
+- 验证：契约桩冒烟通过（分页/详情/404/跟进登记/命令重放/同命令冲突/版本冲突逐条与 Core 同口径）；`node --test tests/*.test.mjs` 10 套件 10 pass（新增 `tests/crm-workbench-guards.test.mjs` 锁定路由、行级锁、幂等命令、无未定业务入口）；三个改动文件 `node --check` 通过。
+- 未完成：`sencha app build` 环境不具备；真实浏览器点击链与 Host/JWT 下 403 一致性待集成验收；菜单 seed 待 Core。
+
+## 2026-10-24 QMS 检验基础维护页面（DEV24-QMS 消费端，ChatGPTAgent）
+
+- 新增 `hui/app/view/qms/InspectionItem.js`（`Hui.view.qms.InspectionItem`，菜单 component `qms/InspectionItem`）：检验项目分页、关键字/启用筛选、新建/编辑弹窗；类型只给 qualitative/quantitative，定量必填单位；编辑携带列表 `revision` 作 `expectedRevision`，保存有在途锁并在 `finally` 释放。Core 无项目删除端点，操作列只给"编辑"。
+- 新增 `hui/app/view/qms/InspectionPlan.js`（`Hui.view.qms.InspectionPlan`，菜单 component `qms/InspectionPlan`）：方案分页 + 弹窗头/行编辑；编辑先回查详情（列表投影无 lines），详情请求按递增序号丢弃迟到响应；行内项目候选走 `inspection-items?enabled=true` 远程搜索；保存前结束单元格编辑，逐行校验项目必选、验收标准非空 ≤1000 字、同项目不重复、最多 500 行，提交完整 `lines` 与详情 `revision`。
+- 契约逐字段对照 `Core/modules/QMS` 实际源码（`api/v1/admin/qms` 六端点，权限 `qms.inspection.manage`，组织/操作者取 Token claim）；不建 IQC 任务/结果/放行/ERP 回写入口，不借其他产品线接口兜底，未预建空菜单。
+- 验证：新增 `tests/qms-inspection-guards.test.mjs`（端点白名单、无 DELETE、`expectedRevision` 来源、完整行数组、500 行上限、重复项目/空标准先挡、迟到详情守卫）；`node --check` 三文件通过；`node --test tests/*.test.mjs` 11 个测试文件全 pass / 0 fail。
+- 未完成：`sencha app build` 环境不具备；真实 Host/JWT、菜单下发、PostgreSQL 与页面点击未验；137 迁移/seed126/Host 装配属 Core 集成人。未改 `view/crm/` 与本轮 `mock/contract-stub.mjs`。
+
+## 2026-10-24 服务台工单工作台（DEV24-SD 消费端，ChatGPTAgent）
+
+- 新增 `hui/app/view/servicedesk/ServiceRequest.js`（`Hui.view.servicedesk.ServiceRequest`，菜单 component `servicedesk/ServiceRequest`）：工单关键字/状态分页、选中行加载详情与处理记录分页、指派弹窗（`handlers/options` 在职员工远程搜索）、登记处理弹窗。
+- 契约对照 `ServiceDeskAdminController`/`ServiceDeskAdminService` 实际源码：状态仅 OPEN/ASSIGNED/PROCESSING；指派推 OPEN→ASSIGNED，登记处理要求非 OPEN 并推 PROCESSING；两命令均带弹窗打开时生成的 `commandId` 与详情实查 `expectedRevision`，失败重试复用命令 ID，重放结果如实提示 `replayed`。
+- 不建关闭/申请人确认/SLA/外部客户/OA 审批入口（后端未交付），不调用其他产品线接口；`servicedesk.manage` 已由 seed127 登记，菜单与 Host/DbInit 属 Core 集成人。
+- 验证：新增 `tests/servicedesk-workbench-guards.test.mjs`（端点白名单、无 DELETE/关闭入口、状态枚举、命令 ID 复用、版本来源、迟到详情守卫、切换工单重置 notes 代理）；`node --check` 通过；`node --test tests/*.test.mjs` 12 个测试文件全 pass / 0 fail。
+- 未完成：Sencha 构建、真实 Host/JWT、真实 PostgreSQL 与服务端 409/重放页面点击未验；本片未改 `Core/` 与 `mock/contract-stub.mjs`。

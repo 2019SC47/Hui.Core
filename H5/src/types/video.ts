@@ -1,6 +1,7 @@
 /** 与 Core/modules/Video 用户端 Controller（/api/v1/videos）一一对应；管理端上下架与治理走 /api/v1/admin/videos，H5 不调用 */
 
 import type { MentionDto, MentionInput } from './mention';
+import type { TopicBriefDto } from './topic';
 
 /** Core 只认三种排序：缺省（最新发布）、popular（播放量）、liked（点赞数） */
 export type VideoSort = 'latest' | 'popular' | 'liked';
@@ -49,6 +50,9 @@ export interface VideoDetailDto extends VideoDto {
   description: string | null;
   videoUrl: string;
   tags: string[];
+  /** 已绑定话题；保存时回传 topicIds 由 Core 的 TopicBinding 重算绑定 */
+  topicIds: string[];
+  topics: TopicBriefDto[];
   danmakuEnabled: boolean;
   liked: boolean;
   favorited: boolean;
@@ -77,6 +81,7 @@ export interface SaveVideoInput {
   durationSeconds: number;
   categoryId?: string | null;
   tags: string[];
+  topicIds: string[];
   status: number;
   danmakuEnabled: boolean;
 }

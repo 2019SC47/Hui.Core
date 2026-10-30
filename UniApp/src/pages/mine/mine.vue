@@ -572,7 +572,9 @@ function goMyTopics(): void {
 }
 
 function goCircles(): void {
-  navigateTo('/pages/circle/list?scope=joined');
+  if (requireLogin()) {
+    navigateTo('/pages/circle/list?scope=joined');
+  }
 }
 
 function goBlogFavorites(): void {

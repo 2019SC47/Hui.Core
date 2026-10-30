@@ -139,6 +139,7 @@
         <!-- 权限编码配置 -->
         <el-form-item label="分配权限编码">
           <div v-loading="catalogLoading" class="perm-selector-box">
+            <p class="perm-hint">页面和页面下的动作分开勾选。只授予页面时，没有该页的下架、恢复等动作。</p>
             <el-alert
               v-if="catalogError"
               type="warning"
@@ -403,6 +404,13 @@ onMounted(() => {
     padding: 10px 14px;
     background: var(--el-fill-color-light);
     width: 100%;
+
+    .perm-hint {
+      margin: 0 0 8px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--el-text-color-secondary);
+    }
 
     .perm-alert {
       margin-bottom: 8px;

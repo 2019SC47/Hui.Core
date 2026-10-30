@@ -31,7 +31,8 @@ Ext.define('Hui.view.erp.purchase.Request', {
             projectCandidates = [],
             deptCandidates = [],
             materialMap = {},
-            materialCandidates = [];
+            materialCandidates = [],
+            candidateError = {};
 
         var STATUS_TEXT = {
             DRAFT: '草稿',
@@ -217,37 +218,43 @@ Ext.define('Hui.view.erp.purchase.Request', {
             Search();
         };
 
-        // 下拉候选只在进页面时拉一次：项目 / 物料按当前组织过滤，部门是原样平铺
+        // 下拉候选只在进页面时拉一次：项目 / 物料按当前组织过滤，部门是原样平铺。
+        // 三份候选各自收失败：部门端点属 admin/system 域（权限码 system.department），它 403 时不能连带把本域的项目与物料候选一起打死。
         function loadSources() {
+            function failed(key) {
+                return function (error) {
+                    candidateError[key] = error;
+                };
+            }
+
             return Promise.all([
-                Hui.util.Api.request({url: 'admin/erp/projects?enabled=true&pageIndex=1&pageSize=500'}),
-                Hui.util.Api.request({url: 'admin/system/departments'}),
-                Hui.util.Api.request({url: 'admin/erp/materials?enabled=true&pageIndex=1&pageSize=500'})
-            ]).then(function (results) {
-                var projects = (results[0] && results[0].items) || [],
-                    departments = results[1] || [],
-                    materials = (results[2] && results[2].items) || [];
-
-                projectCandidates = [];
-                Ext.each(projects, function (item) {
-                    projectCandidates.push({value: item.id, text: item.name + '（' + item.projectNo + '）'});
-                });
-
-                deptCandidates = [{value: '', text: '（不选）'}];
-                Ext.each(departments, function (item) {
-                    deptCandidates.push({value: item.id, text: item.name + '（' + item.code + '）'});
-                });
-
-                materialMap = {};
-                materialCandidates = [];
-                Ext.each(materials, function (item) {
-                    materialMap[item.id] = item.name + '（' + item.code + '）';
-                    materialCandidates.push({value: item.id, text: materialMap[item.id]});
-                });
+                Hui.util.Api.request({url: 'admin/erp/projects?enabled=true&pageIndex=1&pageSize=500'}).then(function (page) {
+                    Ext.each((page && page.items) || [], function (item) {
+                        projectCandidates.push({value: item.id, text: item.name + '（' + item.projectNo + '）'});
+                    });
+                }, failed('project')),
+                Hui.util.Api.request({url: 'admin/system/departments'}).then(function (list) {
+                    deptCandidates.push({value: '', text: '（不选）'});
+                    Ext.each(list || [], function (item) {
+                        deptCandidates.push({value: item.id, text: item.name + '（' + item.code + '）'});
+                    });
+                }, failed('dept')),
+                Hui.util.Api.request({url: 'admin/erp/materials?enabled=true&pageIndex=1&pageSize=500'}).then(function (page) {
+                    Ext.each((page && page.items) || [], function (item) {
+                        materialMap[item.id] = item.name + '（' + item.code + '）';
+                        materialCandidates.push({value: item.id, text: materialMap[item.id]});
+                    });
+                }, failed('material'))
+            ]).then(function () {
                 m_grid.getView().refresh();
-            }, function () {
-                // 候选拉不到只影响明细行的选择与项目名回显，主表照常浏览
             });
+        }
+
+        // 候选拉失败时把 Core 原文写进下拉空态，不让用户对着空白下拉猜是没数据还是没权限
+        function candidateEmptyText(key, readyText) {
+            var error = candidateError[key];
+
+            return error ? '候选加载失败 (' + (error.title || error.status) + ')' : readyText;
         }
 
         // 弹窗内的控件随窗口建随窗口销毁，不做页面级复用，避免关窗后组件被 destroy
@@ -261,6 +268,7 @@ Ext.define('Hui.view.erp.purchase.Request', {
                     queryMode: 'local',
                     displayField: 'text',
                     valueField: 'value',
+                    emptyText: candidateEmptyText('project', '请选择项目'),
                     store: {fields: ['value', 'text'],
                         data: Ext.Array.merge([{value: '', text: '（不选）'}], projectCandidates)}
                 }),
@@ -269,6 +277,7 @@ Ext.define('Hui.view.erp.purchase.Request', {
                     queryMode: 'local',
                     displayField: 'text',
                     valueField: 'value',
+                    emptyText: candidateEmptyText('dept', '（不选）'),
                     store: {fields: ['value', 'text'], data: deptCandidates}
                 }),
                 materialCombo = Ext.create('Ext.form.field.ComboBox', {
@@ -276,6 +285,7 @@ Ext.define('Hui.view.erp.purchase.Request', {
                     queryMode: 'local',
                     displayField: 'text',
                     valueField: 'value',
+                    emptyText: candidateEmptyText('material', '请选择物料'),
                     store: {fields: ['value', 'text'], data: materialCandidates}
                 });
 

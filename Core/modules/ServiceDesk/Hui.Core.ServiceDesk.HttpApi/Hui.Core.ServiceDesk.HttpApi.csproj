@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../../framework/Hui.Core.HttpApi/Hui.Core.HttpApi.csproj" />
+    <ProjectReference Include="../Hui.Core.ServiceDesk.Application/Hui.Core.ServiceDesk.Application.csproj" />
+    <PackageReference Include="Volo.Abp.AspNetCore.Mvc" Version="10.6.1" />
+  </ItemGroup>
+</Project>

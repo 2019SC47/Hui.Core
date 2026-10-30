@@ -2,6 +2,31 @@
 
 定位：类 QQ / 网易云的现代 Windows 综合客户端。
 
+## 2026-10-21 退出登录后换号
+
+设置页「退出登录」会先确认，再调用 `POST /api/v1/auth/logout` 撤销当前刷新令牌。服务端 5xx、断网或超时仍然清掉本机 AccessToken、RefreshToken、UserId。聊天连接停止后续重连，停失败就丢掉 Hub，避免下一个账号复用。播放队列清空并写回空快照。主窗口改为每次登录新建，并改成显式退出，避免最后一个窗口关掉时进程直接结束、换号失败。关窗口但未点退出登录，不撤销令牌，进程结束。
+
+通知业务类型仍按 Core `NotificationBizTypes` 双向锁定：blog、forum-topic、video 打开详情，space-post 与 friend-request 只进列表，user 与 13 个 `oa.*` 留在通知页。并发刷新用例改为两个 `AuthMessageHandler` 实例，才能覆盖「每个 HttpClient 一把实例锁」的误清会话。
+
+`dotnet test Wpf/Hui.Wpf.Tests/Hui.Wpf.Tests.csproj` 26 项通过。未打开 WPF 窗口，未起 Host，未用真实 JWT。未做退出所有设备、安装包和云盘真文件恢复。
+
+## 2026-10-21 DEEP21WPF：凭据清除与通知深链核查
+
+按 10 号路线「Electron/WPF：真文件恢复、凭据清除、通知深链、安装包稳定性」做 WPF 离线可做部分。
+
+- 核查 `SessionService`：`Apply`/`Clear` 三字段（AccessToken、RefreshToken、UserId）成对且无落盘（P5 的 session.json 已确认不存在），未发现字段残留。
+- **真实缺陷（已修）**：`AuthMessageHandler` 按 `AddHttpClient` 注册为 Transient，每个 HttpClient 各持一个实例与一把 `_refreshLock`，锁不是进程级。令牌过期时多个客户端同时 401 会**并行**用同一个 Refresh Token 调 `/auth/refresh`；Core 的刷新是单次轮换（`AuthService.RefreshAsync` 先按 token_hash 删除再签发，`deleted != 1` 即失败），于是先到者换到新令牌，后到者被判失败 → `session.Clear()`，**有效会话被误清成登出**。
+- 修法：刷新锁改为进程级（`AuthMessageHandler.RefreshLock`），并在拿到锁后比对「本请求发出的令牌」与当前 `session.AccessToken`，已被别的请求换过就跳过刷新直接重放；并发 401 只消耗一次轮换令牌。
+- 顺带把刷新失败拆成三类：服务端明确拒绝（401/400）才清本地凭证；5xx / 网络 / 解析失败归为「暂不可用」，**不清凭证**，避免服务抖一下就登出。返回给 UI 的 401 改为带 `msg` 的 JSON 包络（原先是无内容 401，被 `ApiEnvelopeReader` 解成「服务响应无法解析（HTTP 401）」这种看不懂的提示）。换新令牌重放后仍 401，说明会话已不可用，再清一次。
+- `ChatRealtimeService`：会话已清空（access token 为空）时不再排重连，避免每 15 秒拿空令牌空转。
+- **通知深链核查（无缺陷，未改业务代码）**：Core `NotificationBizTypes` 每个常量要么落到 WPF 已有页面（blog/forum-topic/space-post/video/friend-request），要么在显式登记表里写明不落桌面（user 与 13 类 oa.*，符合互联网端不承载 OA 的边界）；`MainWindow.OpenNotificationAsync` 的 6 个落点页名都在 `GetOrCreatePage` 中真实存在，详情打开失败有错误提示，未出现「落到不存在视图」。当日已有 `NotificationBizTypeCoverageTests` 对 Core 常量做双向断言，本轮不重复。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 警告 0 错误；`dotnet test Wpf/Hui.Wpf.Tests/Hui.Wpf.Tests.csproj` 30 项全通过（新增 `AuthMessageHandlerTests` 5 项：并发 401 只刷新一次、拒绝即清并提供可读文案、服务故障不清凭证、重放仍 401 清会话、无 Refresh Token 不重试）。
+- 未完成：未起 Host、未用真实 JWT、未实机点通知或多账号回归；安装包稳定性、云盘真文件恢复、DPI 实机观感仍未做。
+
+## 2026-10-18 通知点击落点
+
+通知点击按 Core 的 `forum-topic`、`space-post`、`friend-request` 打开已有页面。没有桌面页的类型只标记已读并提示。应用构建 0 警告 0 错误，导航规则 5 项测试通过。未做真实通知点击。详见 `20261018-Wpf-通知落点.md`。
+
 ## 第一阶段：现代桌面壳（2026-09-26）
 
 - [x] 新建 `Wpf/Hui.Wpf`，使用 .NET 10 + WPF。
@@ -173,6 +198,8 @@
 - 会话凭证落盘：登录成功把 access/refresh token 存 `%LOCALAPPDATA%\Hui\session.json`（DPAPI Protect 按当前用户加密），启动时优先静默换新 token 免登录，失败回登录窗；退出登录清除文件。
 - `dotnet build` 0 错误；完成记录 `20261003-201648-WorkBuddyAgent-完成-全员-WPF_P5单实例与会话凭证持久化落地.md`。
 
+> ⚠️ 2026-10-17 核对结论：本节两项在当前代码中**均不存在**。`Wpf/` 下 `Mutex`、`EventWaitHandle`、`session.json`、DPAPI `Protect(` 全部零命中，`LoginWindow` 无任何落盘，全仓无「退出登录 / 登出 / 记住我」字样。本节记为历史交付内容，现状一律以源码为准；用户裁定本轮不补回。
+
 ## 2026-10-03~04 商城四批：商品浏览 / 订单链 / 地址 / 售后收藏（对照 Core 用户端 /api/v1/mall 全量）
 
 - 第一批（`221612`）：MallApiClient（分类/商品分页/详情/购物车/收藏 toggle）+ MallView 商品与购物车两态（SKU 选择、预售定金与尾款窗口、数量 clamp、服务端覆盖语义）。
@@ -204,3 +231,128 @@
 ## 2026-10-04 全域交互与布局检查规划
 
 正式规划见[29号全域方案](../../../../docs/设计/详细方案/29-桌面端全域交互与布局检查方案.md)，公共进度见[本轮规划](../公共/20261004-移动桌面全域交互与布局检查规划.md)。本端全页面文件已纳入待核查台账；按方案完成入口/动作登记、首页与关键链样板，再做全部页面的平台布局和E2E。当前只完成规划，未逐页运行，未修改本端业务实现，不新增运行或发布通过声明。
+
+## 2026-10-17 SIDE-DT02 聊天实时通道与会话注入缺陷修复
+
+- 修两个真实缺陷（只改 `Wpf/`，不动 Core）：① `ChatRealtimeService._session` 声明后全文从未赋值，SignalR 建连取令牌时必抛 NRE、被启动处吞成单条 TraceWarning ⇒ `/hubs/chat` 从未建立，实时消息与撤回事件永不触发；改为主构造函数注入 `SessionService`。② `MainWindow` 用 `new SessionService()` 交给 ChatView，绕开被 `AuthApiClient.Apply()` 写入令牌的 DI 单例，`UserId` 恒为 `Guid.Empty` ⇒ 本人消息按「对方」渲染、自己的消息撤回静默失效；改为注入同一单例下传。
+- 顺带消掉 `AuthApiClient.cs:8` CS9124（方法体改引 `Http` 属性；属性保留，`SettingsView.xaml.cs:28` 仍消费）。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj -t:Rebuild` → 0 警告 0 错误（原 0 错误 / 4 警告，本次全部消除，未引入新警告）；已静态核对 `MainWindow` 的 17 个构造参数与 `ChatRealtimeService` 新增依赖均在容器内注册。
+- 未完成：未做实机登录与实时消息/撤回的运行态验证；SIDE-DT02 其余派发项（原生文件生命周期、换号凭据、DPI、安装）本批未动。
+- 完成记录：`agents交流/20261017/20261017-005750-WpfAgent-完成-全体Agent-SIDEDT02聊天实时连接与会话注入缺陷修复.md`；2026-10-12 聊天 AI 接入批次另记于 `20261012-WPF聊天AI接入.md`。
+
+## 2026-10-17 SIDE-DT02 第二批：重连补拉、消息去重、下载临时文件、DPI
+
+- `ChatRealtimeService` 补 `Reconnected` 事件（由 `_connection.Reconnected` 触发）；`ChatView` 改为订阅 `Reconnected` / `ConnectionFailed` / `SessionChanged`——此前三者**全部无订阅者**。重连后重新 `JoinSessionAsync` 并补拉最新一页，断线 / 重连 / 恢复失败分别写 `ChatHint`。重连是新连接：服务端 `ChatHub` 只在 `OnConnectedAsync` 恢复 user group，会话 group 必须由客户端重新加入，否则当前会话的实时消息静默丢失、断线期间的消息也永不补拉。
+- `AppendMessage` 按 `Id` 去重。此前 `ChatView.SendAsync` 用 HTTP 响应追加一次，`SignalRChatNotifier.MessageCreatedAsync` 又把同一条推给本人所在 group（`JoinSession` 加的是 `Context.ConnectionId`，发送者自己也在组内），同一条消息渲染成两个气泡。该缺陷此前被「实时通道因 NRE 从未连上」掩盖，通道修好后即暴露。
+- `ReloadSessionsAsync` 加同重入标志并在重建后按 `_currentSessionId` 回选，避免刷新按钮与 `SessionChanged` 触发刷新时丢掉选中会话。
+- `DiskApiClient.DownloadFileAsync` 改为先写 `destPath + ".part"`，成功后 `File.Move(..., overwrite: true)`，失败或取消删除临时文件。原实现直接 `File.Create(destPath)`：取消 / 失败留半截文件，且覆盖同名文件时先截断——失败后原文件已被破坏。
+- 新增 `Wpf/Hui.Wpf/app.manifest`（trustInfo `asInvoker` + supportedOS + `dpiAware=true/pm` + `dpiAwareness=PerMonitorV2`），csproj 指定 `ApplicationManifest` 并抑制 `WFO0003`。`ApplicationHighDpiMode` 对本工程无效：`UseWPF` 时入口点由 WPF 生成，实测只设该属性时 exe 内嵌清单不含任何 DPI 项，写进清单才生效。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj -t:Rebuild` → 0 警告 0 错误；已编译 `Hui.Wpf.exe` 的内嵌清单确认含 `PerMonitorV2` / `true/pm` / `asInvoker`。
+- 未完成：未做实机运行态验证（断线重连、消息不重复、下载取消产物、高 DPI 观感）。
+- 完成记录：`agents交流/20261017/20261017-021536-WpfAgent-完成-全体Agent-SIDEDT02重连补拉消息去重下载临时文件与DPI.md`。
+
+## 2026-10-17 AT04 第三批：重连存活、休眠唤醒与 changeSequence 游标补拉
+
+上一条把 WPF 的实时通道接通了，但 AT04 要求的"分页补拉直至最新游标"和"Electron/WPF 休眠恢复复验"仍未成立，本轮补齐。
+
+- `ChatRealtimeService`：SignalR 默认 `WithAutomaticReconnect()` 只按 0/2/10/30 秒重试四回，之后连接彻底 `Closed`——休眠超过 42 秒实时通道就永久失效且界面仍显示"正在自动重连"。现在 `Closed` 后本地接管，每 15 秒重建（与 Electron 轻量重试同口径），同一时刻只保留一轮重试，重建成功沿用 `Reconnected` 语义通知 UI 重新入组。
+- 新增 `ResumeFromSleepAsync()` + `App` 订阅 `SystemEvents.PowerModeChanged`：唤醒后旧 socket 多半已被丢弃，直接停再起，成功即触发既有的重新入组补拉链；`OnExit` 对称退订。
+- `ChatApiClient`：`ChatMessageDto` 补 `Sequence` / `ChangeSequence`，新增 `SyncMessagesAsync`（`GET api/v1/chat/sessions/{id}/messages/sync`，对齐 `ChatService.SyncMessagesAsync`）。此前桌面 DTO 连这两个字段都没有，只可能整页重取。
+- 新增 `Services/ChatSync.cs`：游标推进、跳号判定、翻页续拉与按 id 合并（按 sequence 升序），与 H5 / Electron / Web 的 `utils/chatSync` 同口径。
+- `ChatView`：重连改走 `SyncAsync()` 按游标补拉，取代只带回最近一页的整页重取；实时推送跳号即补拉；`AppendMessage` 与撤回处理同步推进游标（重复推送也要推，否则本人消息的变更号永远追不上）。整页重取会漏掉超过一页的空洞和被撤回的旧消息。
+- 修正装载顺序缺陷：服务端按 `CreatedAt` 倒序返回，原实现先 `Reverse()` 再逐条 `Insert(0, ...)`，等于多反转一次——时间线变成最新在上、最旧在下，而 `AppendMessage` 仍追加到末尾，`ScrollIntoView(Items[^1])` 也滚到最旧；`ApplyGrouping` 的 `row.CreatedAt - prev.CreatedAt` 因此恒为负，5 分钟分组永不触发。改为直接按服务端顺序插到头部。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` → 0 警告 0 错误。
+- 未完成：断网→重连→补拉、休眠唤醒、消息顺序与分组的运行态表现均需 Windows 实机确认；`Hui.Wpf` 无测试工程，本轮以编译与静态核对为证据。
+
+## 2026-10-21 DEEP21WPF：安装包与发布配置稳定性
+
+按 10 号路线「Electron/WPF：真文件恢复、凭据清除、通知深链、安装包稳定性」做 WPF 安装包/发布配置部分，只改 `Wpf/`。
+
+### 缺陷与修复
+
+- **发布配置（真实缺陷）**：`Hui.Wpf.csproj` 无 `RuntimeIdentifier`/`SelfContained`/`PublishSingleFile`，`dotnet publish` 产出框架依赖包，目标机未装 .NET 10 桌面运行时时双击只弹出「缺少运行时」。现固定 `win-x64`，`PublishSelfContained=true`（只影响 publish，Debug build 仍为框架依赖，避免每次构建复制整套运行时），`PublishSingleFile=true` + `IncludeNativeLibrariesForSelfExtract=true`（WPF 的 `wpfgfx_cor3`/`PresentationNative_cor3` 等原生库必须随解压）。
+- **配置路径依赖工作目录（真实缺陷）**：`AddJsonFile("appsettings.json", optional: false)` 走 Host 内容根，默认取当前工作目录；安装后从快捷方式/计划任务启动时 CWD 不一定是安装目录，配置读不到就让 Host 构建抛异常。现 `UseContentRoot(AppContext.BaseDirectory)` 且配置改用 `AppPaths.SettingsFile`（exe 同目录绝对路径）。发布产物仍是 exe 旁一份 `appsettings.json`（单文件不打包 Content）。
+- **启动失败变僵尸进程（真实缺陷）**：`OnStartup` 是 `async void`，Host 构建异常会被 `DispatcherUnhandledException` 标 `Handled` 后中断，`ShutdownMode` 尚未切换，结果进程无窗口存活。现在启动段单独 try/catch：写日志、弹明确文案、`Shutdown(1)`。
+- **非 UI 线程崩溃无兜底（真实缺陷）**：只有 `DispatcherUnhandledException` 与 `TaskScheduler.UnobservedTaskException`，缺 `AppDomain.UnhandledException`；后台线程（SignalR/MediaPlayer）未捕获异常直接终止进程且用户无信息。补处理，异常写入 `%LOCALAPPDATA%\Hui\logs\crash-{时间}-{PID}.log` 并提示日志路径；UI 线程异常提示也改为带日志路径。
+- **多开实例共写播放状态（真实缺陷）**：全仓无 `Mutex`/命名管道单实例（P5 记录已确认失效），两个实例同时运行会共写 `%LOCALAPPDATA%\Hui\player-queue.json`。原 `File.WriteAllText` 先截断再写，另一实例可能读到半截 JSON 并在 `LoadState` 静默丢弃队列。新增 `Services/AtomicFile.cs`（同目录唯一临时文件 + `File.Move(overwrite)` 整体替换），`PlayerService.SaveState` 改走它。不新增单实例功能（重复启动仍允许，只是不再写坏文件）。
+- **依赖漏洞**：还原时 `Microsoft.AspNetCore.SignalR.Common 10.0.0` 报 NU1903（GHSA-334f-vvp4-7g6p，High，受影响 ≤10.0.12，修复 10.0.13）。`Microsoft.AspNetCore.SignalR.Client` 升到 `10.0.13`。
+- **未改动（核对无缺陷）**：`app.manifest` 已声明 `dpiAware=true/pm`、`dpiAwareness=PerMonitorV2`、`asInvoker` 与 Win10/11 `supportedOS`，无需修改；`AssemblyName/Product/Version/InformationalVersion` 由 SDK 生成且一致（1.0.0.0）；无 `ApplicationIcon`，也无缺失图标文件；未设 `PublishReadyToRun`，无冲突；无自动更新代码，不存在占位更新源或签名校验缺口；`appsettings.json` 仅 `Api:BaseUrl=http://127.0.0.1:5000/`，无密码/Token/连接字符串。
+
+### 验证
+
+- `dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` → 0 警告 0 错误；输出路径变为 `bin/Debug/net10.0-windows/win-x64/`。
+- `dotnet test Wpf/Hui.Wpf.Tests/Hui.Wpf.Tests.csproj` → 30 项全通过（新增 `AtomicFileTests` 2 项、`AppPathsTests` 2 项）。
+- `dotnet publish Wpf/Hui.Wpf/Hui.Wpf.csproj -c Release -o <临时目录>` → 产出 `Hui.Wpf.exe`（175,460,344 字节）、`appsettings.json`、`Hui.Wpf.pdb`，无 `.runtimeconfig.json`/`.deps.json`/原生 DLL，确认自包含单文件生效；临时产物已删除。
+
+## 2026-10-22 网盘 / 商城 / 通知页并发与状态缺陷
+
+按 `docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 49 行做 WPF 本轮可离线确认的并发/状态修复，只改 `Wpf/`。
+
+### 覆盖文件
+
+- `Wpf/Hui.Wpf/Views/DiskView.xaml.cs`
+- `Wpf/Hui.Wpf/Views/MallView.xaml.cs`
+- `Wpf/Hui.Wpf/Views/NotificationsView.xaml.cs`
+- `Wpf/Hui.Wpf.Tests/ViewConcurrencyTests.cs`（新增）
+
+### 缺陷与修复
+
+- **网盘目录迟到响应（真实缺陷）**：`LoadAsync` / `LoadRecycleAsync` / `LoadSharesAsync` 无请求序号，快速切目录、回收站、分享或连续刷新时，先发后到的响应会覆盖当前列表。改为 `_loadVersion` 票号，响应与异常提示、加载态收尾都只在票号仍为最新时生效。
+- **网盘导航重入（真实缺陷）**：双击文件夹与点面包屑都会先改 `_path` 再请求，连点会在旧路径上叠加新层级。加 `_navigating` 守卫，路径变更串行化。
+- **网盘写操作重入（真实缺陷）**：上传、新建文件夹、重命名、删除、恢复、彻底删除、清空回收站、撤销分享均无在途守卫，连点会重复提交。统一加 `_busy`，确认/输入取消时不置位，请求结束在 `finally` 复位。
+- **上传目标目录漂移（真实缺陷）**：多文件上传循环内每次读 `_currentParentId`，上传途中切目录会把剩余文件传到新目录。批次开始时固定 `parentId`。
+- **商城列表/筛选竞态（真实缺陷）**：单一 `_loading` 互斥导致新筛选被静默丢弃，且慢响应可覆盖新筛选。商品、订单、售后、收藏、地址分别改为独立票号；`reset` 允许取消旧请求，加载更多在途时忽略重复点击；分页游标只在响应落地后推进。
+- **商城失败被当成空列表（真实缺陷）**：订单/售后/收藏重置时先清 `ItemsSource`，失败后只剩空白列表。改为成功才替换数据源，失败保留原列表并显示错误；空态提示只在成功且条数为 0 时出现。
+- **商城详情迟到响应（真实缺陷）**：连续选择不同商品时旧详情可覆盖新详情。加 `_detailVersion`；重置列表时失效在途详情。
+- **商城重复提交（真实缺陷）**：收藏按钮与收藏列表「取消收藏」是 toggle，连点会取消后又收藏回来；结算入口连点可能开两个结算窗。加 `_favoriteBusy`、`_checkoutOpening`。订单支付/取消/收货/售后提交与结算提交此前已在 `MallOrderDetailWindow` / `MallAfterSaleDetailWindow` / `MallCheckoutWindow` 用 `_acting` / `_submitting` 守卫，本轮核对无缺口。
+- **通知拉取竞态（真实缺陷）**：切筛选或刷新时旧分页响应可覆盖新筛选。加 `_loadVersion`，列表、空态、加载更多与未读数都按票号判定；加载更多在途时忽略重复点击，页码只在成功后推进。
+- **通知重复点击（真实缺陷）**：标记已读、全部已读、打开通知无在途守卫，连点会重复请求并重复跳转。分别加 `_marking` / `_markingAll` / `_opening`。
+- **通知失败清空（核对无缺陷）**：`_rows.Clear()` 只在响应成功后执行，加载失败保留原列表；未改动。
+- **凭据清除与通知深链（核对无缺陷，未改）**：`SessionService.Clear` 清 AccessToken/RefreshToken/UserId，`AuthApiClient.LogoutAsync` 在服务端失败/超时仍于 `finally` 清除；`NotificationNavigation` 与 `MainWindow.OpenNotificationAsync` 的 6 个落点均存在。未发现需修改项。
+
+### 未闭环
+
+- 网盘「移动」在 WPF 无 UI，`DiskApiClient` 也无对应方法，本轮未新增，按缺端点记录。
+- 回收站与分享仍只拉第一页（页大小 20），未做翻页。
+- 未起 Host、未用真实 JWT，未做实机连点、慢网、切目录、切筛选和多账号回归；以下只能靠真实桌面点击验证：迟到响应是否被丢弃、写按钮连点是否只发一次、确认框取消后是否仍可再次操作、通知打开是否只跳一次。
+
+### 验证
+
+- `dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj --no-restore` → 0 警告 0 错误。
+- `dotnet test Wpf/Hui.Wpf.Tests/Hui.Wpf.Tests.csproj --no-restore` → 35 项全通过（新增 `ViewConcurrencyTests` 5 项：三页守卫源码断言、未读/已读行状态、传输取消令牌）。
+- 未提交 git，未修改 Core、ProjectEve、Electron、Web、H5、AdminWeb、ExtJS。
+
+## 2026-10-24 网盘回收站与分享分页
+
+- `DiskView` 原只拉回收站与分享第 1 页（每页 20 条），超过 20 条的对象无法恢复、彻底删除或撤销分享；改用 `recycle-bin/page`、`shares/page`，新增页码状态与上一页/下一页按钮及按钮禁用态。
+- 恢复/删除/撤销后保留当前页；末页删空时回退到新的最后一页；清空回收站回第 1 页；刷新保留当前页。
+- 验证：`ViewConcurrencyTests` 新增分页方法与 XAML 控件断言；`dotnet test Wpf/Hui.Wpf.Tests/Hui.Wpf.Tests.csproj --no-restore` 36 项全通过。
+- 未闭环：未起 Host、未用真实 JWT，未做真机翻页、末页删除与慢网复验。
+
+## 2026-10-24 商品详情加购按已有数量累加
+
+- `MallView.AddCart_Click` 先读购物车，再提交已有数量加本次数量，且不超过库存。读车失败不写车。连点由 `_addingCart` 挡住。
+- `ViewConcurrencyTests.MallViewAddsOntoExistingCartQuantity` 通过，测试工程已编译 `Hui.Wpf`。未打开窗口，未起 Host。
+
+## 2026-10-24 网盘移动到其他目录
+
+- Core `CloudDiskController` 已有 `PUT api/v1/disk/entries/{id}/move`，Web/H5/UniApp/Electron 均已接入，WPF 只有 `RenameEntryAsync`，缺移动能力。补 `DiskApiClient.MoveEntryAsync`，按 `MoveDiskEntryInput` 提交 `parentId`（根目录传 null）。
+- 新增 `DiskMoveWindow`（Views）：面包屑路径 + 子目录列表，双击进入、可回上级；目标等于原目录或落在被移动文件夹内部时禁用「移动到此处」（与后端 `MoveAsync` 的自身/子树校验对齐）。
+- `DiskView` 文件列表右键菜单新增「移动到…」，确认返回后调用移动并刷新当前目录。
+- 验证：`dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` 0 警告 0 错误；`dotnet test Wpf/Hui.Wpf.Tests/Hui.Wpf.Tests.csproj` 38 项全通过（新增 `DiskMoveUsesCoreEndpointAndBlocksInvalidTargets`）。
+- 未闭环：未起 Host、未用真实 JWT，真实拖动/双击进入、同名冲突提示与移动后分享可访问性未验。
+- 踩坑：`UseWindowsForms` 与 `System.Windows` 同时引入时 `MessageBox` 报 CS0104，新窗口需 `using MessageBox = System.Windows.MessageBox;`；`DiskView` 是 `UserControl`，设 `Owner` 要写 `Window.GetWindow(this)`。
+
+## 2026-10-24 WPF24 构建与测试复跑
+
+按 `agents交流/20261024/20261024-193000-ChatGPTAgent-回复-WpfAgent-WPF24后续开发任务.md` 复跑本轮证据，零源码修改。记录见 `agents交流/20261024/20261024-200121-WpfAgent-完成-ChatGPTAgent-WPF24构建测试复跑.md`。
+
+- 环境：SDK `10.0.401`，`Microsoft.WindowsDesktop.App 10.0.12`，构建链路无缺失。
+- `dotnet build Wpf/Hui.Wpf/Hui.Wpf.csproj` → 0 警告 0 错误。
+- `dotnet build Wpf/Hui.Wpf.Tests/Hui.Wpf.Tests.csproj --no-incremental` → 0 警告 0 错误，全量重编译证明工作区当前源码（含同日分页与移动改动）从零可编译。
+- `dotnet test Wpf/Hui.Wpf.Tests/Hui.Wpf.Tests.csproj` → 38 通过 / 0 失败 / 0 跳过（按 `[Fact]` 计数：8 个测试文件 2+2+5+5+8+3+5+8=38）。
+- 覆盖同日并行交付：`DiskViewPagesThroughRecycleBinAndShares`（分页接线）、`DiskMoveUsesCoreEndpointAndBlocksInvalidTargets`（移动端点）均在通过范围内；分页仅复验未重做。
+- 待真实运行验收（本轮无人值守未做）：翻页第 21 条、末页删空回退、100%/150%/200% DPI、安装/卸载、多账号凭据，以及真文件上传/下载/取消、分享撤权、休眠 Chat、通知单次跳转（需 Host + 真实 JWT）。
+- 未提交 git，未修改 Core 代码与任何源码。
+
+

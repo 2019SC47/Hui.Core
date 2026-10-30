@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { showToast } from 'vant';
 
 import { FEED_PAGE_SIZE, getFeedFollowing, getFeedHome } from '@/api/modules/feed';
+import { hideRecommendItem } from '@/api/modules/recommend';
 import * as notificationApi from '@/api/modules/notification';
 import * as videoApi from '@/api/modules/video';
 import RecommendCard from '@/components/RecommendCard.vue';
@@ -45,6 +47,38 @@ const recommend = useCursorList<RecommendItemDto>((cursor) => getFeedHome(cursor
 const following = useCursorList<RecommendItemDto>((cursor) => getFeedFollowing(cursor), FEED_PAGE_SIZE);
 
 const activeFeed = ref<string>('recommend');
+const hidingKeys = ref(new Set<string>());
+
+function itemKey(item: RecommendItemDto) {
+  return `${item.contentType}-${item.contentId}`;
+}
+
+function dropHidden(key: string) {
+  recommend.items.value = recommend.items.value.filter((row) => itemKey(row) !== key);
+  following.items.value = following.items.value.filter((row) => itemKey(row) !== key);
+}
+
+async function hideItem(item: RecommendItemDto) {
+  if (!requireLogin()) {
+    return;
+  }
+  const key = itemKey(item);
+  if (hidingKeys.value.has(key)) {
+    return;
+  }
+  hidingKeys.value = new Set(hidingKeys.value).add(key);
+  try {
+    await hideRecommendItem(item.contentType, item.contentId);
+    dropHidden(key);
+    showToast('已减少此类内容推荐');
+  } catch {
+    // 拦截器已提示；失败保留卡片，不伪报成功
+  } finally {
+    const next = new Set(hidingKeys.value);
+    next.delete(key);
+    hidingKeys.value = next;
+  }
+}
 
 /** 关注流要登录，首次切到才请求；匿名停在推荐页，不自作主张跳登录 */
 function onFeedTabChange(name: string | number) {
@@ -110,10 +144,23 @@ function openNotifications() {
   void router.push({ name: 'notifications' });
 }
 
+// 铃铛只是提醒：页面在后台被挂起期间收不到推送，回到前台补一次未读即可，
+// 不重放推荐流与视频列表，避免切回时整屏刷新。
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    void loadUnread();
+  }
+}
+
 onMounted(() => {
   void recommend.reload();
   void loadUnread();
   void loadVideos();
+  document.addEventListener('visibilitychange', onVisibilityChange);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange);
 });
 </script>
 
@@ -225,6 +272,9 @@ onMounted(() => {
                   v-for="item in recommend.items.value"
                   :key="`${item.contentType}-${item.contentId}`"
                   :item="item"
+                  hideable
+                  :hiding="hidingKeys.has(itemKey(item))"
+                  @hide="hideItem(item)"
                 />
               </van-list>
             </StateBlock>
@@ -261,6 +311,9 @@ onMounted(() => {
                   v-for="item in following.items.value"
                   :key="`${item.contentType}-${item.contentId}`"
                   :item="item"
+                  hideable
+                  :hiding="hidingKeys.has(itemKey(item))"
+                  @hide="hideItem(item)"
                 />
               </van-list>
             </StateBlock>

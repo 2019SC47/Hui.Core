@@ -7,6 +7,7 @@
         <p class="page-desc">审核、下架与删除平台视频内容，并查看播放、互动与弹幕数据</p>
       </div>
       <div class="header-actions">
+        <el-button type="primary" :icon="FolderOpened" @click="categoryDrawerVisible = true">分类管理</el-button>
         <el-button :icon="Refresh" @click="loadData">刷新</el-button>
       </div>
     </div>
@@ -32,7 +33,17 @@
           </el-select>
         </el-form-item>
         <el-form-item label="分类">
-          <el-input v-model="queryParam.category" placeholder="视频分类" clearable style="width: 140px" @keyup.enter="handleSearch" />
+          <el-select
+            v-model="queryParam.category"
+            placeholder="全部/选择分类"
+            clearable
+            filterable
+            allow-create
+            style="width: 160px"
+            @change="handleSearch"
+          >
+            <el-option v-for="c in categories" :key="c.id" :label="c.name" :value="c.name" />
+          </el-select>
         </el-form-item>
         <el-form-item>
           <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
@@ -141,21 +152,35 @@
         @refresh="loadData"
       />
     </el-card>
+
+    <MediaCategoryDrawer
+      v-model="categoryDrawerVisible"
+      title="视频分类管理"
+      :load-list="getVideoCategoriesApi"
+      :save-item="saveVideoCategoryApi"
+      :delete-item="deleteVideoCategoryApi"
+      @changed="loadCategories"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import MediaCategoryDrawer from '../components/MediaCategoryDrawer.vue'
 import { useRoute } from 'vue-router'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import { ref, reactive, onMounted } from 'vue'
-import { Search, Refresh } from '@element-plus/icons-vue'
+import { Search, Refresh, FolderOpened } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   getVideosApi,
   updateVideoStatusApi,
   deleteVideoApi,
+  getVideoCategoriesApi,
+  saveVideoCategoryApi,
+  deleteVideoCategoryApi,
   type VideoItem,
+  type VideoCategoryItem,
   type VideoQueryRequest,
   type VideoStatus
 } from '@/api/video'
@@ -164,6 +189,16 @@ const loading = ref(false)
 const loadError = ref(false)
 const tableData = ref<VideoItem[]>([])
 const total = ref(0)
+const categoryDrawerVisible = ref(false)
+const categories = ref<VideoCategoryItem[]>([])
+
+async function loadCategories() {
+  try {
+    categories.value = await getVideoCategoriesApi()
+  } catch {
+    categories.value = []
+  }
+}
 
 const route = useRoute()
 const queryParam = reactive<VideoQueryRequest>({
@@ -295,6 +330,7 @@ function isColVisible(prop: string): boolean {
 
 onMounted(() => {
   loadData()
+  loadCategories()
 })
 </script>
 

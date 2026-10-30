@@ -126,7 +126,7 @@
             <el-button link type="warning" size="small" @click="handleOpenAssignManager(row as any)">
               指派版主
             </el-button>
-            <el-button link type="danger" size="small" @click="handleDelete(row as any)">
+            <el-button link type="danger" size="small" :loading="deletingId === row.id" @click="handleDelete(row as any)">
               删除
             </el-button>
           </template>
@@ -185,14 +185,27 @@
       width="460px"
       append-to-body
     >
-      <el-form label-position="top">
-        <el-form-item label="版主用户 ID (GUID)" required>
-          <el-input
+      <el-form label-position="top" @submit.prevent>
+        <el-form-item label="版主" required>
+          <el-select
             v-model="assignUserId"
-            placeholder="请输入目标用户的唯一 GUID"
+            filterable
+            remote
+            reserve-keyword
             clearable
-          />
-          <div class="tip-text">提示：可在系统用户管理(/system/user)复制目标管理人员的用户ID。</div>
+            :remote-method="searchUsers"
+            :loading="userSearching"
+            placeholder="输入账号或姓名搜索"
+            no-data-text="没有匹配的启用用户"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="item in userOptions"
+              :key="item.id"
+              :label="userOptionLabel(item)"
+              :value="item.id"
+            />
+          </el-select>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -219,12 +232,14 @@ import {
   type ForumBoardManagerItem,
   type SaveForumBoardInput
 } from '@/api/forum'
+import { getUsersApi, type UserListItem } from '@/api/system'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import { exportToCsv } from '@/utils/export'
 
 const loading = ref(false)
 const loadError = ref(false)
 const submitting = ref(false)
+const deletingId = ref<string | null>(null)
 const boardList = ref<ForumBoardItem[]>([])
 const allManagers = ref<ForumBoardManagerItem[]>([])
 
@@ -281,6 +296,35 @@ const assignVisible = ref(false)
 const assigning = ref(false)
 const currentBoard = ref<ForumBoardItem | null>(null)
 const assignUserId = ref('')
+const userOptions = ref<UserListItem[]>([])
+const userSearching = ref(false)
+let userSearchSeq = 0
+
+function userOptionLabel(user: UserListItem): string {
+  const name = user.name?.trim() || user.nickname?.trim() || user.loginName || user.account
+  const account = user.loginName?.trim() || user.account
+  return account && account !== name ? `${name}（${account}）` : name
+}
+
+async function searchUsers(keyword: string) {
+  const seq = ++userSearchSeq
+  userSearching.value = true
+  try {
+    const result = await getUsersApi({
+      pageIndex: 1,
+      pageSize: 20,
+      keyword: keyword.trim() || undefined
+    })
+    if (seq !== userSearchSeq) return
+    // 停用账号不能新任版主。已停用的现任版主仍留在列表标签上，撤销不经过这个下拉。
+    userOptions.value = result.items.filter(item => item.state === 1)
+  } catch {
+    if (seq !== userSearchSeq) return
+    userOptions.value = []
+  } finally {
+    if (seq === userSearchSeq) userSearching.value = false
+  }
+}
 
 async function loadData() {
   loading.value = true
@@ -324,12 +368,14 @@ function handleEdit(row: ForumBoardItem) {
 }
 
 async function handleDelete(row: ForumBoardItem) {
+  if (deletingId.value) return
   try {
     await ElMessageBox.confirm(`确认删除版块「${row.name}」(${row.code}) 吗？删除后属于该版块的主题将失去分类！`, '删除确认', {
       type: 'warning',
       confirmButtonText: '确定删除',
       cancelButtonText: '取消'
     })
+    deletingId.value = row.id
     await deleteForumBoardApi(row.id)
     ElMessage.success('版块已成功删除')
     loadData()
@@ -337,6 +383,8 @@ async function handleDelete(row: ForumBoardItem) {
     if (err !== 'cancel') {
       console.error(err)
     }
+  } finally {
+    deletingId.value = null
   }
 }
 
@@ -357,19 +405,21 @@ async function handleSubmit() {
 function handleOpenAssignManager(row: ForumBoardItem) {
   currentBoard.value = row
   assignUserId.value = ''
+  userOptions.value = []
   assignVisible.value = true
+  void searchUsers('')
 }
 
 async function submitAssignManager() {
-  if (!currentBoard.value || !assignUserId.value.trim()) {
-    ElMessage.warning('请输入有效的用户 ID')
+  if (!currentBoard.value || !assignUserId.value) {
+    ElMessage.warning('请选择版主')
     return
   }
   assigning.value = true
   try {
     await saveForumBoardManagerApi({
       boardId: currentBoard.value.id,
-      userId: assignUserId.value.trim()
+      userId: assignUserId.value
     })
     ElMessage.success('版主委派成功')
     assignVisible.value = false

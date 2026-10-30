@@ -11,6 +11,8 @@ const props = defineProps<{
   avatar: string;
   initial: string;
   imageUrl?: string;
+  /** 图片字节取回失败且本轮自动重试用尽：气泡给出可点击重试，不能一直显示加载中 */
+  imageFailed?: boolean;
   /** 语音字节经 Chat 受权代理换取临时地址，voiceBusy 表示正在拉取 */
   voiceBusy?: boolean;
   voicePlaying?: boolean;
@@ -23,6 +25,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   download: [message: ChatMessageDto];
   playVoice: [message: ChatMessageDto];
+  retryImage: [message: ChatMessageDto];
   recall: [message: ChatMessageDto];
   quote: [message: ChatMessageDto];
 }>();
@@ -100,6 +103,16 @@ function onContextMenu(event: MouseEvent) {
           :src="imageUrl"
           :alt="message.content || '图片'"
         />
+        <button
+          v-else-if="message.messageType === 'image' && imageFailed"
+          type="button"
+          class="bubble-pending bubble-retry"
+          @click.capture="guardClick"
+          @click="$emit('retryImage', message)"
+        >
+          <van-icon name="replay" />
+          图片加载失败，点击重试
+        </button>
         <span v-else-if="message.messageType === 'image'" class="bubble-pending">
           <van-icon name="photo-o" />
           图片加载中…
@@ -318,6 +331,22 @@ function onContextMenu(event: MouseEvent) {
 
 .bubble-pending .van-icon {
   font-size: 16px;
+}
+
+/* 重试态是可点击按钮：吃掉浏览器默认按钮外观，保留气泡继承色 */
+button.bubble-pending {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+}
+
+.bubble-retry {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }
 
 .bubble-file {

@@ -32,6 +32,8 @@ Ext.define('Hui.view.school.Home', {
     // Core 的 SchoolStudentWarningQuery 把缺省定在 3 / 2，前端不预置数值：留空即由服务端定口径
     absenceThreshold: '',
     failedCourseThreshold: '',
+    // 下钻弹窗建在页面实例上，双击同一条目会拿到两个异步响应，只保留一个
+    detailWin: null,
 
     initComponent: function () {
         var me = this;
@@ -948,7 +950,21 @@ Ext.define('Hui.view.school.Home', {
     // ============================== 弹窗内构件 ==============================
 
     openDetailWindow: function (title, height, items) {
-        return Ext.create('Ext.window.Window', {
+        var me = this,
+            win = me.detailWin;
+
+        // 下钻都是先异步取详情再建窗，双击同一条目会拿到两个响应；
+        // 已开窗时释放这次多建的构件，只把现有窗提到前面
+        if (win && !win.destroyed) {
+            Ext.each(items, function (item) {
+                if (item && item.destroy) {
+                    item.destroy();
+                }
+            });
+            win.toFront();
+            return win;
+        }
+        win = Ext.create('Ext.window.Window', {
             // 弹窗标题走 panel/Title.js:460 的 setHtml，名称是库里的自由文本
             title: Ext.String.htmlEncode(title),
             width: 900,
@@ -959,7 +975,12 @@ Ext.define('Hui.view.school.Home', {
             layout: {type: 'vbox', align: 'stretch'},
             scrollable: true,
             items: items
-        }).show();
+        });
+        me.detailWin = win;
+        win.on('destroy', function () {
+            me.detailWin = null;
+        });
+        return win.show();
     },
 
     readGrid: function (config) {
@@ -1015,5 +1036,25 @@ Ext.define('Hui.view.school.Home', {
 
         return label ? Ext.String.htmlEncode(label) + '<span class="hui-cell-sub"> ' +
             Ext.String.htmlEncode(String(value)) + '</span>' : this.textOrDash(value);
+    },
+
+    // 教学班弹窗、下钻弹窗与 store 常驻在页面实例上，页签关闭后它们不在组件树里，不会被 Ext 自动销毁
+    onDestroy: function () {
+        var me = this;
+
+        if (me.detailWin) {
+            me.detailWin.destroy();
+            me.detailWin = null;
+        }
+        if (me.tcWindow) {
+            me.tcWindow.destroy();
+            me.tcWindow = null;
+        }
+        if (me.tcStore) {
+            me.tcStore.destroy();
+            me.tcStore = null;
+        }
+        me.tcGrid = null;
+        me.callParent(arguments);
     }
 });

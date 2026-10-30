@@ -7,8 +7,10 @@ import * as spaceApi from '@/api/modules/space';
 import * as storageApi from '@/api/modules/storage';
 import { bindSpacePostPoll, createAndBindPoll } from '@/api/modules/poll';
 import { useNavBack } from '@/composables/useNavBack';
+import HashtagPicker from '@/components/HashtagPicker.vue';
 import MentionField from '@/components/MentionField.vue';
 import PollComposer from '@/components/PollComposer.vue';
+import type { TopicBriefDto } from '@/types/topic';
 import {
   MENTION_LIMIT_MESSAGE,
   MENTION_MAX_POSITIONS,
@@ -29,6 +31,8 @@ const visibility = ref(VISIBILITY_PUBLIC);
 const submitting = ref(false);
 /** null 表示本次发动态不带投票 */
 const pollDraft = ref<PollDraft | null>(null);
+/** 绑定的话题；只提交 Id，标题编码由 Core 按绑定关系回填 */
+const topics = ref<TopicBriefDto[]>([]);
 
 type PostImage = UploaderFileListItem & { uploadedUrl?: string };
 
@@ -101,6 +105,7 @@ async function submit() {
       content: body,
       visibility: visibility.value,
       images: images.value.map((item) => item.uploadedUrl!),
+      topicIds: topics.value.map((item) => item.id),
       mentions,
     });
 
@@ -164,6 +169,8 @@ async function submit() {
     </main>
 
     <PollComposer v-model="pollDraft" />
+
+    <HashtagPicker v-model="topics" />
 
     <section class="publish-visibility card">
       <div class="publish-visibility-head">

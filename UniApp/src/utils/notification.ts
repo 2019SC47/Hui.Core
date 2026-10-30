@@ -5,9 +5,14 @@ import type { NotificationUnreadSummary } from '@/api/notification';
 const BIZ_ROUTES: Record<string, (bizId: string) => string> = {
   [NOTIFICATION_BIZ_TYPE.blog]: (bizId) => `/pages/blog/detail?id=${bizId}`,
   [NOTIFICATION_BIZ_TYPE.forumTopic]: (bizId) => `/pages/forum/detail?id=${bizId}`,
+  topic: (bizId) => `/pages/forum/detail?id=${bizId}`,
+  forum: (bizId) => `/pages/forum/detail?id=${bizId}`,
   [NOTIFICATION_BIZ_TYPE.spacePost]: (bizId) => `/pages/space/detail?id=${bizId}`,
+  feed: (bizId) => `/pages/space/detail?id=${bizId}`,
+  post: (bizId) => `/pages/space/detail?id=${bizId}`,
   [NOTIFICATION_BIZ_TYPE.video]: (bizId) => `/pages/video/detail?id=${bizId}`,
   [NOTIFICATION_BIZ_TYPE.user]: (bizId) => `/pages/space/user?userId=${bizId}`,
+  space: (bizId) => `/pages/space/user?userId=${bizId}`,
   [NOTIFICATION_BIZ_TYPE.friendRequest]: () => '/pages/social/requests',
 };
 
@@ -17,9 +22,15 @@ export function notificationRouteOf(item: { bizType?: string; bizId?: string }):
     return '';
   }
 
-  const buildRoute = BIZ_ROUTES[item.bizType];
+  const bt = item.bizType.trim().toLowerCase();
+  const id = item.bizId.trim();
+  if (!bt || !id) {
+    return '';
+  }
 
-  return buildRoute ? buildRoute(item.bizId) : '';
+  const buildRoute = BIZ_ROUTES[bt];
+
+  return buildRoute ? buildRoute(id) : '';
 }
 
 /** 单个 type 的未读数；summary 未到达或该 type 缺席都按 0，不显示假数字。 */

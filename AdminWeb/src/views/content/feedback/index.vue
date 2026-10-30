@@ -65,11 +65,28 @@
             <el-tag size="small" :type="statusTag(row.status)">{{ feedbackStatusLabel(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right" align="center">
+        <el-table-column v-if="isColVisible('isPublic')" label="建议榜" width="110" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.isPublic" size="small" type="success" effect="plain">
+              公开 ({{ row.voteCount ?? 0 }})
+            </el-tag>
+            <span v-else style="color: var(--el-text-color-secondary); font-size: 12px;">私有</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="220" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openDetail(row.id)">详情</el-button>
             <el-button v-permission="'feedback.manage'" link type="primary" size="small" @click="openAssign(row as FeedbackListItem)">分配</el-button>
             <el-button v-permission="'feedback.manage'" link type="primary" size="small" @click="openProcess(row.id)">处理</el-button>
+            <el-button
+              v-if="row.isPublic"
+              v-permission="'feedback.manage'"
+              link
+              type="warning"
+              size="small"
+              :loading="unpublishingId === row.id"
+              @click="handleUnpublish(row as FeedbackListItem)"
+            >撤销公开</el-button>
           </template>
         </el-table-column>
         <template #empty>
@@ -97,6 +114,22 @@
             <el-descriptions-item label="类型">{{ feedbackTypeLabel(detail.type) }}</el-descriptions-item>
             <el-descriptions-item label="状态">
               <el-tag size="small" :type="statusTag(detail.status)">{{ feedbackStatusLabel(detail.status) }}</el-tag>
+            </el-descriptions-item>
+            <el-descriptions-item label="建议榜公开">
+              <template v-if="detail.isPublic">
+                <el-tag size="small" type="success">已公开 · {{ detail.voteCount ?? 0 }} 票</el-tag>
+                <el-button
+                  v-permission="'feedback.manage'"
+                  type="warning"
+                  size="small"
+                  style="margin-left: 12px;"
+                  :loading="unpublishingId === detail.id"
+                  @click="handleUnpublish(detail)"
+                >
+                  撤销公开
+                </el-button>
+              </template>
+              <span v-else style="color: var(--el-text-color-secondary);">未公开（私有反馈）</span>
             </el-descriptions-item>
             <el-descriptions-item label="提交人">{{ personName(detail.submitterName, detail.submitterUsername) }}</el-descriptions-item>
             <el-descriptions-item label="处理人">{{ detail.assigneeName || '—' }}</el-descriptions-item>
@@ -194,7 +227,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { Refresh, Search } from '@element-plus/icons-vue'
-import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
@@ -206,6 +239,7 @@ import {
   getFeedbackDetailApi,
   getFeedbacksApi,
   processFeedbackApi,
+  unpublishFeedbackApi,
   type FeedbackAttachment,
   type FeedbackDetail,
   type FeedbackListItem,
@@ -247,9 +281,11 @@ const columns = ref<GridColumnItem[]>([
   { prop: 'title', label: '标题', visible: true },
   { prop: 'submitterName', label: '提交人', visible: true },
   { prop: 'assigneeName', label: '处理人', visible: true },
-  { prop: 'status', label: '状态', visible: true }
+  { prop: 'status', label: '状态', visible: true },
+  { prop: 'isPublic', label: '建议榜', visible: true }
 ])
 
+const unpublishingId = ref('')
 const detailVisible = ref(false)
 const detailLoading = ref(false)
 const detail = ref<FeedbackDetail | null>(null)
@@ -437,6 +473,32 @@ async function submitProcess() {
     await openDetail(detail.value.id)
   } finally {
     submitting.value = false
+  }
+}
+
+async function handleUnpublish(row: FeedbackListItem | FeedbackDetail) {
+  try {
+    await ElMessageBox.confirm(
+      `确认将「${row.title}」从公开建议榜撤回吗？撤回后社区用户将无法在建议榜中查看或继续投票。`,
+      '撤销公开确认',
+      { confirmButtonText: '确定撤销', cancelButtonText: '取消', type: 'warning' }
+    )
+  } catch {
+    return
+  }
+
+  unpublishingId.value = row.id
+  try {
+    await unpublishFeedbackApi(row.id)
+    ElMessage.success('已从公开建议榜撤回')
+    await loadData()
+    if (detail.value?.id === row.id) {
+      detail.value = await getFeedbackDetailApi(row.id)
+    }
+  } catch (err: any) {
+    ElMessage.error(err?.response?.data?.message || '撤销公开失败')
+  } finally {
+    unpublishingId.value = ''
   }
 }
 

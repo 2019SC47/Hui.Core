@@ -42,9 +42,34 @@ export interface FileRelationQuery extends PagedRequest {
 }
 
 
+export interface RegisterPhysicalFileInput {
+  originalName: string
+  storedName: string
+  extension?: string
+  contentType?: string
+  fileSize: number
+  fileHash?: string
+  ftpServerCode: string
+  ftpPath: string
+  isPublic: boolean
+}
+
+export interface AttachFileInput {
+  fileId: string
+  bizType: string
+  bizId: string
+  bizSubId?: string | null
+  displayName?: string
+  sort?: number
+}
+
 // 接口方法
 export async function getStorageFilesApi(params: StorageFileQuery): Promise<PagedResult<StorageFileItem>> {
   return get<PagedResult<StorageFileItem>>('/admin/storage/files', params as Record<string, unknown>)
+}
+
+export async function registerStorageFileApi(input: RegisterPhysicalFileInput): Promise<string> {
+  return post<string>('/admin/storage/files/register', input)
 }
 
 export async function deleteStorageFileApi(id: string): Promise<void> {
@@ -53,6 +78,10 @@ export async function deleteStorageFileApi(id: string): Promise<void> {
 
 export async function getFileRelationsApi(params: FileRelationQuery): Promise<PagedResult<FileRelationItem>> {
   return get<PagedResult<FileRelationItem>>('/admin/storage/relations', params as Record<string, unknown>)
+}
+
+export async function attachFileRelationApi(input: AttachFileInput): Promise<string> {
+  return post<string>('/admin/storage/relations/attach', input)
 }
 
 export async function deleteFileRelationApi(id: string): Promise<void> {

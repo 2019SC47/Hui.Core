@@ -125,3 +125,31 @@ export async function toggleDanmakuEnabledApi(id: string, enabled: boolean): Pro
 export async function deleteDanmakuApi(id: string): Promise<void> {
   return del<void>(`/admin/video/danmaku/${id}`)
 }
+
+// 4. 视频分类 VideoCategory (/api/v1/admin/video/categories)
+export interface VideoCategoryItem {
+  id: string
+  name: string
+  sort: number
+  enabled: boolean
+}
+
+export interface SaveVideoCategoryInput {
+  id?: string | null
+  name: string
+  sort: number
+  enabled: boolean
+}
+
+export async function getVideoCategoriesApi(): Promise<VideoCategoryItem[]> {
+  return get<VideoCategoryItem[]>('/admin/video/categories')
+}
+
+export async function saveVideoCategoryApi(input: SaveVideoCategoryInput): Promise<string> {
+  return post<string>('/admin/video/categories/save', input)
+}
+
+export async function deleteVideoCategoryApi(id: string): Promise<void> {
+  return del<void>(`/admin/video/categories/${id}`)
+}
+

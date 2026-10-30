@@ -1,6 +1,7 @@
 /** 与 Core/modules/Space 用户端 Controller（/api/v1/space）一一对应 */
 
 import type { MentionDto, MentionInput } from './mention';
+import type { TopicBriefDto } from './topic';
 
 export interface SpacePostQueryInput {
   pageIndex?: number;
@@ -27,6 +28,9 @@ export interface SpacePostDto {
 }
 
 export interface SpacePostDetailDto extends SpacePostDto {
+  /** 已绑定的话题 Id 与摘要；保存时回传 topicIds 由 Core 的 TopicBinding 重算绑定 */
+  topicIds: string[];
+  topics: TopicBriefDto[];
   liked: boolean;
   favorited: boolean;
 }
@@ -36,6 +40,7 @@ export interface SaveSpacePostInput {
   content: string;
   visibility: number;
   images: string[];
+  topicIds: string[];
   mentions: MentionInput[];
 }
 

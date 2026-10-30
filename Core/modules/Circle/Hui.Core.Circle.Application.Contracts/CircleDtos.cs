@@ -129,3 +129,8 @@ public sealed class ReviewCircleJoinRequestInput
 {
     public bool Approve { get; set; }
 }
+
+public sealed class CircleRecountInput
+{
+    [Required, StringLength(500)] public string Reason { get; set; } = string.Empty;
+}

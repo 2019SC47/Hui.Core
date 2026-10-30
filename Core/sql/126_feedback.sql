@@ -1,6 +1,6 @@
 -- 126_feedback.sql: 用户反馈与建议平台数据表结构定义
 
-create table if not null fb_feedback (
+create table if not exists fb_feedback (
     id uuid primary key,
     product_code varchar(64) not null,
     type varchar(32) not null,
@@ -18,7 +18,7 @@ create index if not exists ix_fb_feedback_submitter on fb_feedback(submitter_use
 create index if not exists ix_fb_feedback_status on fb_feedback(status, created_at desc);
 create index if not exists ix_fb_feedback_product_status on fb_feedback(product_code, status, created_at desc);
 
-create table if not null fb_feedback_attachment (
+create table if not exists fb_feedback_attachment (
     id uuid primary key,
     feedback_id uuid not null,
     file_id uuid not null,
@@ -28,7 +28,7 @@ create table if not null fb_feedback_attachment (
 
 create index if not exists ix_fb_feedback_attachment_feedback on fb_feedback_attachment(feedback_id, sort_order);
 
-create table if not null fb_feedback_event (
+create table if not exists fb_feedback_event (
     id uuid primary key,
     feedback_id uuid not null,
     from_status varchar(32) null,

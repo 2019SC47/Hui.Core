@@ -1751,7 +1751,7 @@
       <div class="modal-title" id="modalTitle">效果预览</div>
       <button class="modal-close" onclick="closePreview()">✕ 关闭</button>
     </div>
-    <iframe class="modal-iframe" id="modalIframe" src="about:blank"></iframe>
+    <iframe class="modal-iframe" id="modalIframe" title="风格效果实时预览" src="about:blank"></iframe>
   </div>
 
   <!-- 分屏对比模态框 (Split Modal) -->
@@ -1760,17 +1760,17 @@
       <div style="font-weight:800; font-size:16px;">⚡ 双风格并排即时对比工作台</div>
       <div class="split-controls">
         <span>当前项目:</span>
-        <select class="split-select" id="splitProj" onchange="updateSplitFrames()">
+        <select class="split-select" id="splitProj" aria-label="当前项目" onchange="updateSplitFrames()">
           <option value="Web">Web 互联网社区</option><option value="AdminWeb">AdminWeb 生产运营</option><option value="ExtJS">ExtJS 高密ERP</option><option value="PartnerPortal">Partner 外部协同</option><option value="BigScreen">BigScreen 工业态势大屏</option><option value="H5">H5 移动触控端</option><option value="UniApp">UniApp 移动社区</option><option value="UniAppWork">UniAppWork 现场工单</option><option value="Electron">Electron 桌面终端</option><option value="Wpf">WPF 桌面网盘</option>
         </select>
 
         <span>左侧风格:</span>
-        <select class="split-select" id="splitStyleA" onchange="updateSplitFrames()">
+        <select class="split-select" id="splitStyleA" aria-label="左侧风格" onchange="updateSplitFrames()">
           <option value="s01-swiss" selected>01. 瑞士理性主义</option><option value="s02-brutalism" >02. 新野兽派波普</option><option value="s03-geek-dark" >03. 极客曜石暗黑</option><option value="s04-glass" >04. 柔光磨砂玻璃</option><option value="s05-cyber" >05. 赛博科幻数智</option><option value="s06-editorial" >06. 复古纸质报刊</option><option value="s07-fintech" >07. 金融极密终端</option><option value="s08-organic" >08. 北欧自然有机</option><option value="s09-vaporwave" >09. 梦幻蒸汽波流</option><option value="s10-borderless" >10. 未来无界悬浮</option>
         </select>
 
         <span>右侧风格:</span>
-        <select class="split-select" id="splitStyleB" onchange="updateSplitFrames()">
+        <select class="split-select" id="splitStyleB" aria-label="右侧风格" onchange="updateSplitFrames()">
           <option value="s01-swiss" >01. 瑞士理性主义</option><option value="s02-brutalism" selected>02. 新野兽派波普</option><option value="s03-geek-dark" >03. 极客曜石暗黑</option><option value="s04-glass" >04. 柔光磨砂玻璃</option><option value="s05-cyber" >05. 赛博科幻数智</option><option value="s06-editorial" >06. 复古纸质报刊</option><option value="s07-fintech" >07. 金融极密终端</option><option value="s08-organic" >08. 北欧自然有机</option><option value="s09-vaporwave" >09. 梦幻蒸汽波流</option><option value="s10-borderless" >10. 未来无界悬浮</option>
         </select>
         <div style="display:flex; gap:6px; margin-left:6px;">
@@ -1784,11 +1784,11 @@
     <div class="split-frames">
       <div class="split-frame-wrap">
         <div class="split-frame-title" id="splitTitleA">左屏效果</div>
-        <iframe class="split-iframe" id="splitFrameA" src="about:blank"></iframe>
+        <iframe class="split-iframe" id="splitFrameA" title="左侧风格预览" src="about:blank"></iframe>
       </div>
       <div class="split-frame-wrap">
         <div class="split-frame-title" id="splitTitleB">右屏效果</div>
-        <iframe class="split-iframe" id="splitFrameB" src="about:blank"></iframe>
+        <iframe class="split-iframe" id="splitFrameB" title="右侧风格预览" src="about:blank"></iframe>
       </div>
     </div>
   </div>

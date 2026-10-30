@@ -1,6 +1,7 @@
 import { API_PATHS } from '@/config';
 import { del, get, post } from '@/utils/request';
 import type { MentionDto, MentionInput, PageResult } from '@/api/types';
+import type { TopicBrief } from '@/api/topic';
 
 /** 0 草稿、1 已发布、2 隐藏（仅管理端可设置）。 */
 export const BLOG_STATUS = {
@@ -43,6 +44,9 @@ export interface BlogPost {
 
 export interface BlogPostDetail extends BlogPost {
   content: string;
+  /** 已绑定话题；保存时回传 topicIds 由 Core 的 TopicBinding 重算绑定。 */
+  topicIds: string[];
+  topics: TopicBrief[];
   liked: boolean;
   favorited: boolean;
 }
@@ -55,6 +59,7 @@ export interface SaveBlogPostInput {
   cover?: string;
   status: number;
   tagIds: string[];
+  topicIds: string[];
 }
 
 export interface BlogComment {

@@ -53,22 +53,25 @@
           >
             清空选择
           </el-button>
-          <el-tooltip
-            content="批量启用与批量删除接口尚未上线，待 Core 发布后开放"
-            placement="top"
+          <el-button
+            v-permission="'system.user.batch-enable'"
+            plain
+            :disabled="!selectedRows.length"
+            :loading="batchOperating"
+            @click="handleBatchEnable"
           >
-            <span class="batch-slot">
-              <el-button plain disabled>批量启用</el-button>
-            </span>
-          </el-tooltip>
-          <el-tooltip
-            content="批量启用与批量删除接口尚未上线，待 Core 发布后开放"
-            placement="top"
+            批量启用
+          </el-button>
+          <el-button
+            v-permission="'system.user.batch-delete'"
+            plain
+            type="danger"
+            :disabled="!selectedRows.length"
+            :loading="batchOperating"
+            @click="handleBatchDelete"
           >
-            <span class="batch-slot">
-              <el-button plain type="danger" disabled>批量删除</el-button>
-            </span>
-          </el-tooltip>
+            批量删除
+          </el-button>
         </div>
         <div class="toolbar-right">
           <el-tooltip
@@ -430,6 +433,9 @@ import {
   deleteUserApi,
   resetUserPasswordApi,
   exportUsersApi,
+  getUserExportSchemaApi,
+  batchEnableUsersApi,
+  batchDeleteUsersApi,
   getRolesApi,
   getOrgsApi,
   type UserDetail,
@@ -448,6 +454,7 @@ const tableData = ref<UserListItem[]>([])
 const total = ref<number>(0)
 const gridRef = ref<InstanceType<typeof GridTable>>()
 const selectedRows = ref<UserListItem[]>([])
+const batchOperating = ref(false)
 
 // 表格动态列设置
 const tableColumns = ref<GridColumnItem[]>([
@@ -576,6 +583,7 @@ async function handleExport() {
   exporting.value = true
   exportAbort = new AbortController()
   try {
+    await getUserExportSchemaApi().catch(() => null)
     const response = await exportUsersApi(body, exportAbort.signal)
     const url = URL.createObjectURL(response.data)
     const link = document.createElement('a')
@@ -589,6 +597,52 @@ async function handleExport() {
   } finally {
     exporting.value = false
     exportAbort = null
+  }
+}
+
+async function handleBatchEnable() {
+  if (!selectedRows.value.length) return
+  const ids = selectedRows.value.map(r => r.id)
+  try {
+    await ElMessageBox.confirm(`确定要批量启用选中的 ${ids.length} 个用户吗？`, '批量启用确认', {
+      type: 'info',
+      confirmButtonText: '确定启用',
+      cancelButtonText: '取消'
+    })
+    batchOperating.value = true
+    const res = await batchEnableUsersApi({ ids })
+    ElMessage.success(`批量启用已完成：成功 ${res.successCount} 个，无需变更 ${res.unchangedCount} 个`)
+    clearSelection()
+    await loadData()
+  } catch (err) {
+    if (err !== 'cancel') {
+      ElMessage.error('批量启用失败')
+    }
+  } finally {
+    batchOperating.value = false
+  }
+}
+
+async function handleBatchDelete() {
+  if (!selectedRows.value.length) return
+  const ids = selectedRows.value.map(r => r.id)
+  try {
+    await ElMessageBox.confirm(`确定要彻底批量删除选中的 ${ids.length} 个用户吗？此操作不可恢复。`, '批量删除确认', {
+      type: 'warning',
+      confirmButtonText: '确定删除',
+      cancelButtonText: '取消'
+    })
+    batchOperating.value = true
+    const res = await batchDeleteUsersApi({ ids })
+    ElMessage.success(`批量删除已完成：成功删除 ${res.successCount} 个用户`)
+    clearSelection()
+    await loadData()
+  } catch (err) {
+    if (err !== 'cancel') {
+      ElMessage.error('批量删除失败')
+    }
+  } finally {
+    batchOperating.value = false
   }
 }
 

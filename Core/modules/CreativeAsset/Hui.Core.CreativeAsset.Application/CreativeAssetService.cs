@@ -309,6 +309,9 @@ public class CreativeAssetService(
         if (asset.Visibility == CreativeAssetVisibilities.Private && !isOwner)
             throw new UserFriendlyException("无权下载私有素材。");
 
+        if (asset.Status == CreativeAssetStatuses.Draft && !isOwner)
+            throw new UserFriendlyException("素材尚未发布，无法下载。");
+
         var version = await db.Queryable<AssetVersion>()
             .FirstAsync(x => x.Id == versionId && x.AssetId == assetId)
             ?? throw new UserFriendlyException("指定的素材版本不存在。");

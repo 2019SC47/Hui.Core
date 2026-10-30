@@ -20,6 +20,16 @@
           <view class="hui-icon is-xs hui-icon--close" />
         </view>
       </view>
+      <!-- #ifdef MP-WEIXIN -->
+      <view class="bar__scan" hover-class="hui-press" @tap="scanCode">
+        <view class="hui-icon is-xs hui-icon--scan" />
+      </view>
+      <!-- #endif -->
+    </view>
+
+    <view v-if="warehousesLoadError" class="retry" hover-class="hui-press" @tap="loadWarehouses">
+      <view class="hui-icon is-xs hui-icon--refresh" />
+      <text class="retry__text">仓库列表加载失败，点击重试</text>
     </view>
 
     <state-block
@@ -70,6 +80,7 @@ import stateBlock from '@/components/state-block/state-block.vue';
 import { usePagedList } from '@/composables/use-paged-list';
 import { formatTime } from '@/utils/format';
 import { listInventory, listWarehouses, type ErpWarehouse } from '@/api/erp';
+import { toastError, showToast } from '@/utils/ui';
 
 /** 库存查询：仓库维度由服务端按 manager_user_id 裁剪，无仓库时给明确提示不报错。 */
 
@@ -77,15 +88,20 @@ const warehouses = ref<ErpWarehouse[]>([]);
 const warehouseId = ref('');
 const keyword = ref('');
 const warehousesLoaded = ref(false);
+const warehousesLoadError = ref(false);
 
 const warehouseLabels = computed(() => warehouses.value.map((item) => `${item.code} ${item.name}`));
 const currentWarehouseLabel = computed(() => {
   const found = warehouses.value.find((item) => item.id === warehouseId.value);
   return found ? `${found.code} ${found.name}` : '选择仓库';
 });
-const emptyHint = computed(() =>
-  warehouses.value.length ? '换个关键词试试' : '当前账号没有被授权管理的 ERP 仓库'
-);
+const emptyHint = computed(() => {
+  // 仓库列表拉取失败时列表本就为空，不能把网络失败说成"没有被授权管理的仓库"。
+  if (warehousesLoadError.value) {
+    return '仓库列表加载失败，点击上方重试';
+  }
+  return warehouses.value.length ? '换个关键词试试' : '当前账号没有被授权管理的 ERP 仓库';
+});
 
 const list = usePagedList((pageIndex, pageSize) => {
   if (!warehouseId.value) {
@@ -100,11 +116,18 @@ const list = usePagedList((pageIndex, pageSize) => {
 });
 
 async function loadWarehouses(): Promise<void> {
-  const rows = await listWarehouses().catch(() => []);
-  warehouses.value = rows;
-  warehousesLoaded.value = true;
-  if (rows.length && !rows.some((item) => item.id === warehouseId.value)) {
-    warehouseId.value = rows[0].id;
+  try {
+    const rows = await listWarehouses();
+    warehouses.value = rows;
+    warehousesLoadError.value = false;
+    if (rows.length && !rows.some((item) => item.id === warehouseId.value)) {
+      warehouseId.value = rows[0].id;
+    }
+  } catch (error) {
+    warehousesLoadError.value = true;
+    toastError(error, '仓库列表加载失败');
+  } finally {
+    warehousesLoaded.value = true;
   }
 }
 
@@ -122,8 +145,25 @@ function clearKeyword(): void {
   void reload();
 }
 
+// #ifdef MP-WEIXIN
+/** 现场扫码：Core 无独立条码字段，按物料编码精确查询库存。 */
+function scanCode(): void {
+  uni.scanCode({
+    success: ({ result }) => {
+      const value = (result ?? '').trim();
+      if (!value) {
+        showToast('二维码内容为空');
+        return;
+      }
+      keyword.value = value;
+      void reload();
+    },
+  });
+}
+// #endif
+
 function reload(): Promise<void> {
-  return list.load(true);
+  return list.loadQuiet(true);
 }
 
 watch(warehouseId, () => {
@@ -158,6 +198,20 @@ onReachBottom(() => {
   min-height: 100vh;
   padding-bottom: calc($hui-spacing-xl + env(safe-area-inset-bottom));
   background: $hui-bg-color-page;
+}
+
+.retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  padding: $hui-spacing-sm $hui-gap-page-x;
+  background: $hui-color-warning-light;
+
+  &__text {
+    font-size: $hui-font-size-sm;
+    color: $hui-color-warning;
+  }
 }
 
 .bar {
@@ -218,6 +272,17 @@ onReachBottom(() => {
     justify-content: center;
     width: 48rpx;
     height: 48rpx;
+  }
+
+  &__scan {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: $hui-tap-height;
+    height: $hui-tap-height;
+    background: $hui-bg-color-page;
+    border-radius: $hui-radius-lg;
   }
 }
 

@@ -240,6 +240,49 @@ public sealed class SaveSchoolAttendanceInput
     public Guid? RecordedByTeacherId { get; set; }
 }
 
+// 考勤更正与撤销：变更流水按 session + student 追溯，撤销删除当前记录行但保留流水。
+public sealed class SchoolAttendanceChangeQuery : SchoolAdminQuery
+{
+    public Guid SessionId { get; set; }
+    public Guid? StudentId { get; set; }
+}
+
+public sealed class SchoolAttendanceChangeLogDto
+{
+    public Guid Id { get; set; }
+    public Guid SessionId { get; set; }
+    public Guid StudentId { get; set; }
+    public string StudentNo { get; set; } = string.Empty;
+    public string StudentName { get; set; } = string.Empty;
+    public string Action { get; set; } = string.Empty;
+    public string OldStatus { get; set; } = string.Empty;
+    public string NewStatus { get; set; } = string.Empty;
+    public string? OldRemark { get; set; }
+    public string? NewRemark { get; set; }
+    public string Reason { get; set; } = string.Empty;
+    public Guid ChangedByTeacherId { get; set; }
+    public string ChangedByTeacherName { get; set; } = string.Empty;
+    public DateTime ChangedAt { get; set; }
+}
+
+public sealed class CorrectSchoolAttendanceInput
+{
+    public Guid SessionId { get; set; }
+    public Guid StudentId { get; set; }
+    [Required, StringLength(20)] public string Status { get; set; } = "NORMAL";
+    [StringLength(300)] public string? Remark { get; set; }
+    public Guid ChangedByTeacherId { get; set; }
+    [Required, StringLength(500)] public string Reason { get; set; } = string.Empty;
+}
+
+public sealed class RevokeSchoolAttendanceInput
+{
+    public Guid SessionId { get; set; }
+    public Guid StudentId { get; set; }
+    public Guid ChangedByTeacherId { get; set; }
+    [Required, StringLength(500)] public string Reason { get; set; } = string.Empty;
+}
+
 public sealed class SaveSchoolLeaveInput
 {
     public Guid SchoolId { get; set; }

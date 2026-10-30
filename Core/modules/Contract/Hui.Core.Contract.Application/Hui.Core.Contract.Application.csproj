@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../Hui.Core.Contract.Application.Contracts/Hui.Core.Contract.Application.Contracts.csproj" />
+    <ProjectReference Include="../Hui.Core.Contract.Domain/Hui.Core.Contract.Domain.csproj" />
+    <ProjectReference Include="../../ERP/Hui.Core.ERP.Domain/Hui.Core.ERP.Domain.csproj" />
+    <ProjectReference Include="../../Partner/Hui.Core.Partner.Domain/Hui.Core.Partner.Domain.csproj" />
+    <PackageReference Include="Volo.Abp.Ddd.Application" Version="10.6.1" />
+  </ItemGroup>
+</Project>

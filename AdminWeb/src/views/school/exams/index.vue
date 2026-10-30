@@ -36,7 +36,7 @@
         <template #default="{ row }">{{ EXAM_TYPE[row.examType] || row.examType }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('教学班')" label="教学班" min-width="160">
-        <template #default="{ row }">{{ row.teachingClassName || row.teachingClassCode || row.teachingClassId }}</template>
+        <template #default="{ row }">{{ row.teachingClassName || row.teachingClassCode || '—' }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('考试时间')" label="考试时间" width="320">
         <template #default="{ row }">{{ fmtDateTime(row.startTime) }} ~ {{ fmtDateTime(row.endTime) }}</template>

@@ -105,6 +105,12 @@ const detailRoutes = [
     meta: { title: '售后记录', nav: 'mall' },
   },
   {
+    path: 'mall/after-sales/:id',
+    name: 'mall-after-sale-detail',
+    component: () => import('@/views/MallAfterSaleDetailView.vue'),
+    meta: { title: '售后详情', nav: 'mall' },
+  },
+  {
     path: 'game/:id',
     name: 'game-detail',
     component: () => import('@/views/GameDetailView.vue'),

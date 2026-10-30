@@ -31,6 +31,7 @@ Ext.define('Hui.view.literature.Work', {
     initComponent: function () {
         var me = this,
             currentWork = null,
+            chapterTicket = 0,
             statusMap = {
                 0: { text: '草稿', cls: 'hui-tag-off' },
                 1: { text: '已发布', cls: 'hui-tag-ok' },
@@ -348,6 +349,8 @@ Ext.define('Hui.view.literature.Work', {
 
         // 章节是裸数组（Core 的 GetChaptersAsync 不分页），卷行被删掉的章节读不出来
         function LoadChapters(workId) {
+            var ticket = ++chapterTicket;
+
             if (!workId) {
                 s_store.removeAll();
                 return;
@@ -356,8 +359,15 @@ Ext.define('Hui.view.literature.Work', {
                 url: 'admin/literature/works/' + encodeURIComponent(workId) + '/chapters',
                 method: 'GET'
             }).then(function (list) {
+                // 慢网下快速切换作品时，早先作品的响应不能顶掉当前选中作品的章节
+                if (ticket !== chapterTicket) {
+                    return;
+                }
                 s_store.loadData(list || []);
             }).catch(function (error) {
+                if (ticket !== chapterTicket) {
+                    return;
+                }
                 s_store.removeAll();
                 Ext.toast(error.title || '章节加载失败 (' + error.status + ')');
             });

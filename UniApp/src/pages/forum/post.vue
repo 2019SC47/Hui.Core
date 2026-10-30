@@ -70,6 +70,8 @@
       <poll-composer v-model="pollDraft" />
     </view>
 
+    <hashtag-picker v-model="topics" inset />
+
     <view class="post__bar">
       <view
         class="post__ghost"
@@ -95,6 +97,8 @@
 import { reactive, ref, watch } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { flattenBoards, getBoardTree, getTopic, saveTopic, type FlatForumBoard } from '@/api/forum';
+import type { TopicBrief } from '@/api/topic';
+import HashtagPicker from '@/components/hashtag-picker/hashtag-picker.vue';
 import { bindForumTopicPoll, createAndBindPoll } from '@/api/poll';
 import { toastError, showToast, showConfirm } from '@/utils/ui';
 import { navigateBack } from '@/utils/navigate';
@@ -111,6 +115,8 @@ const titleError = ref('');
 const contentError = ref('');
 /** null 表示本次发帖不带投票 */
 const pollDraft = ref<PollDraft | null>(null);
+/** 绑定的话题；只提交 Id，名称编码由 Core 按绑定关系回填。 */
+const topics = ref<TopicBrief[]>([]);
 /** 只做视觉焦点态：小程序 input/textarea 伪类拿不到，用 focus/blur 记当前字段。 */
 const focused = ref('');
 
@@ -176,6 +182,7 @@ async function submit(): Promise<void> {
       boardId: boardId.value,
       title: form.title.trim(),
       content: form.content.trim(),
+      topicIds: topics.value.map((topic) => topic.id),
     });
 
     topicId.value = id;
@@ -234,6 +241,7 @@ onLoad(async (query) => {
     boardId.value = detail.boardId;
     form.title = detail.title;
     form.content = detail.content;
+    topics.value = detail.topics;
   } catch (error) {
     toastError(error, '主题加载失败');
   }

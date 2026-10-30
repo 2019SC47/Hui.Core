@@ -8,6 +8,7 @@ export const useCompanyStore = defineStore('company', () => {
   const currentCompanyId = ref<string | null>(localStorage.getItem('partner_company_id'))
   const context = ref<PartnerContextDto | null>(null)
   const loading = ref(false)
+  const loaded = ref(false)
 
   // Initialize http activeCompanyId from stored value
   if (currentCompanyId.value) {
@@ -24,11 +25,25 @@ export const useCompanyStore = defineStore('company', () => {
 
   const allowedModules = computed(() => context.value?.allowedModules ?? ['workbench', 'company'])
 
+  const hasSupplierAccess = computed(() => {
+    return (
+      allowedModules.value.includes('rfq') ||
+      allowedModules.value.includes('quotation') ||
+      (context.value?.bindings.some((b) => b.bindingType === 'supplier') ?? false)
+    )
+  })
+
+  // 采购订单入口按服务端下发的 purchase_order 模块授权，不按前端角色推断
+  const hasPurchaseOrderAccess = computed(() => allowedModules.value.includes('purchase_order'))
+
+  let contextRequestId = 0
+
   async function loadMyCompanies() {
     loading.value = true
     try {
       const list = await getMyCompaniesApi()
       companies.value = list
+      loaded.value = true
 
       if (list.length > 0) {
         // If current selection is invalid or null, select first company
@@ -39,10 +54,7 @@ export const useCompanyStore = defineStore('company', () => {
           await refreshContext()
         }
       } else {
-        currentCompanyId.value = null
-        context.value = null
-        setActiveCompanyId(null)
-        localStorage.removeItem('partner_company_id')
+        clear()
       }
       return list
     } finally {
@@ -58,18 +70,27 @@ export const useCompanyStore = defineStore('company', () => {
   }
 
   async function refreshContext() {
-    if (!currentCompanyId.value) {
+    const reqId = ++contextRequestId
+    const targetCompanyId = currentCompanyId.value
+    if (!targetCompanyId) {
       context.value = null
       return
     }
     try {
-      context.value = await getContextApi()
+      const res = await getContextApi()
+      if (reqId === contextRequestId && currentCompanyId.value === targetCompanyId) {
+        context.value = res
+      }
     } catch (e) {
-      context.value = null
+      if (reqId === contextRequestId && currentCompanyId.value === targetCompanyId) {
+        context.value = null
+      }
     }
   }
 
   function clear() {
+    contextRequestId++
+    loaded.value = false
     companies.value = []
     currentCompanyId.value = null
     context.value = null
@@ -83,10 +104,13 @@ export const useCompanyStore = defineStore('company', () => {
     currentCompany,
     context,
     loading,
+    loaded,
     isOwner,
     isAdmin,
     isCommercial,
     allowedModules,
+    hasSupplierAccess,
+    hasPurchaseOrderAccess,
     loadMyCompanies,
     selectCompany,
     refreshContext,

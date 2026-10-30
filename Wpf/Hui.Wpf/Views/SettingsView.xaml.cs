@@ -13,12 +13,25 @@ public partial class SettingsView : UserControl
     private readonly ThemeService _theme;
     private readonly AuthApiClient _auth;
 
+    public event Func<Task>? SignOutRequested;
+
     public SettingsView(ThemeService theme, AuthApiClient auth)
     {
         _theme = theme;
         _auth = auth;
         InitializeComponent();
         Loaded += async (_, _) => await LoadAsync();
+    }
+
+    private async void SignOut_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show(
+            "退出登录吗？本机登录状态会清掉，需要重新登录。",
+            "退出登录",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Information);
+        if (answer != MessageBoxResult.OK || SignOutRequested == null) return;
+        await SignOutRequested();
     }
 
     private async Task LoadAsync()

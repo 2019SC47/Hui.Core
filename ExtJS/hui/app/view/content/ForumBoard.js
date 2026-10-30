@@ -25,7 +25,10 @@ Ext.define('Hui.view.content.ForumBoard', {
     initComponent: function () {
         var me = this,
             requiredMark = ' <span class="hui-required">*</span>',
-            boards = [];
+            boards = [],
+            // 任命按钮没有禁用态，双击会对同一"版块/用户"重复 POST；移除同理重复 DELETE，
+            // 两类操作按同一对键挡在途
+            managerActingId = null;
 
         //#region 版块候选
         function boardText(parentId) {
@@ -322,6 +325,12 @@ Ext.define('Hui.view.content.ForumBoard', {
                 Ext.toast('先在上方选中一个版块');
                 return;
             }
+            var actingKey = board.get('id') + '/' + Manager_User.getValue();
+
+            if (managerActingId === actingKey) {
+                return;
+            }
+            managerActingId = actingKey;
             Hui.util.Api.request({
                 url: 'admin/forum/board-managers',
                 method: 'POST',
@@ -331,6 +340,8 @@ Ext.define('Hui.view.content.ForumBoard', {
                 LoadManagers(board.get('id'));
             }).catch(function (error) {
                 Ext.toast(error.title || '任命失败 (' + error.status + ')');
+            }).finally(function () {
+                managerActingId = null;
             });
         }
 
@@ -341,6 +352,12 @@ Ext.define('Hui.view.content.ForumBoard', {
                     if (choice !== 'yes') {
                         return;
                     }
+                    var actingKey = record.get('boardId') + '/' + record.get('userId');
+
+                    if (managerActingId === actingKey) {
+                        return;
+                    }
+                    managerActingId = actingKey;
                     Hui.util.Api.request({
                         url: 'admin/forum/board-managers/' + record.get('boardId') + '/' + record.get('userId'),
                         method: 'DELETE'
@@ -349,6 +366,8 @@ Ext.define('Hui.view.content.ForumBoard', {
                         LoadManagers(record.get('boardId'));
                     }).catch(function (error) {
                         Ext.toast(error.title || '移除失败 (' + error.status + ')');
+                    }).finally(function () {
+                        managerActingId = null;
                     });
                 });
         }

@@ -54,6 +54,11 @@ const bridge: DesktopBridge = {
   },
   system: {
     setAutoStart: (enabled: boolean) => ipcRenderer.invoke(IPC.loginItemSet, enabled) as Promise<void>,
+    onResume: (handler: () => void) => {
+      const listener = () => handler();
+      ipcRenderer.on(IPC.systemResume, listener);
+      return () => ipcRenderer.removeListener(IPC.systemResume, listener);
+    },
   },
   shell: {
     openExternal: (url: string) => ipcRenderer.invoke(IPC.shellOpenExternal, url) as Promise<boolean>,

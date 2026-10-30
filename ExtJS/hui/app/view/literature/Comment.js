@@ -272,10 +272,17 @@ Ext.define('Hui.view.literature.Comment', {
             Search();
         }
 
+        // 处置在途时忽略重复点击；隐藏/恢复是幂等状态写，连点会多发请求并重复刷新列表
+        var statusActingId = null;
+
         // Core 的成功是 200 + data:null，成功只以 Promise resolve 为准
         function setStatus(record, status) {
+            if (statusActingId) {
+                return;
+            }
+            statusActingId = record.get('id');
             Hui.util.Api.request({
-                url: 'admin/literature/comments/' + record.get('id') + '/status',
+                url: 'admin/literature/comments/' + statusActingId + '/status',
                 method: 'POST',
                 data: { status: status }
             }).then(function () {
@@ -283,6 +290,8 @@ Ext.define('Hui.view.literature.Comment', {
                 ReloadGrid();
             }).catch(function (error) {
                 Ext.toast(error.title || '处置失败 (' + error.status + ')');
+            }).finally(function () {
+                statusActingId = null;
             });
         }
 

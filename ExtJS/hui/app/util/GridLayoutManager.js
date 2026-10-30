@@ -1,6 +1,6 @@
 /**
  * 列布局引擎：列身份解析、方案采集与套用。移植自 ERP_A `ext7/app/util/GridLayoutManager.js` 的引擎段，
- * 语义保持一致，方案 schema 不变（schemaVersion:1），后续接入服务端上下文与方案集复用同一套算法。
+ * 语义保持一致，方案 schema 不变（schemaVersion:1），已接入 Core 布局接口，不包含列权限控制。
  *
  * 列身份优先级：layoutKey > layoutId > itemId > dataIndex > $text_<hash>，前面三个必须全局唯一，
  * 兜底标识撞车时让位方转为不受管列；标题原文永不直接落库。
@@ -9,9 +9,16 @@ Ext.define('Hui.util.GridLayoutManager', {
     alternateClassName: 'GridLayoutManager',
     singleton: true,
 
-    requires: ['Hui.util.UserNames'],
+    requires: ['Hui.util.Api', 'Hui.util.Session', 'Hui.util.UserNames'],
 
     columnKeys: ['columns', 'items', 'children', 'data'],
+
+    startEditByDataIndex: function (grid, record, dataIndex) {
+        var column = grid.getColumnManager().getHeaderByDataIndex(dataIndex);
+        if (column) {
+            grid.findPlugin('cellediting').startEdit(record, column);
+        }
+    },
 
     cloneColumns: function (columns) {
         return Ext.Array.map(columns, function (column) {
@@ -698,8 +705,7 @@ Ext.define('Hui.util.GridLayoutManager', {
                 return true;
             }),
             preferredLayoutCode: preferred ? preferred.layoutCode : null,
-            publicDefaultLayoutCode: publicDefault ? publicDefault.layoutCode : null,
-            columnPerms: Ext.Array.filter(data.columnPerms, inScope)
+            publicDefaultLayoutCode: publicDefault ? publicDefault.layoutCode : null
         };
     },
 
@@ -752,11 +758,7 @@ Ext.define('Hui.util.GridLayoutManager', {
                 layoutMeta = Ext.Array.findBy(scope.layouts, function (item) {
                     return item.layoutCode === me.pickLayoutCode(scope, options.layoutCode);
                 }),
-                plugin = grid.findPlugin('pLayout'),
                 layout = null;
-
-            //开关是列权限的总闸：关掉即不加载权限，计数归零后过滤与编辑拦截自然失效，服务端旧配置留着也不生效
-            me.buildPermMaps(context, plugin && plugin.allowColumnPermission ? scope.columnPerms : []);
 
             if (layoutMeta) {
                 try {
@@ -764,7 +766,7 @@ Ext.define('Hui.util.GridLayoutManager', {
                 } catch (error) {
                     me.fallbackToBaseColumns(grid, context, scope,
                         '布局「' + layoutMeta.layoutName + '」数据损坏：' + error.message,
-                        context.layoutAppliedOnce === true || context.permViewCount > 0);
+                        context.layoutAppliedOnce === true);
                     return;
                 }
             }
@@ -776,8 +778,7 @@ Ext.define('Hui.util.GridLayoutManager', {
         this.updateLoadedContext(context, layout, layoutMeta, layoutList, requestedLayoutCode);
 
         //纯代码默认且从未应用过方案时原样呈现，避免无谓 reconfigure 造成列宽闪动与运行期列状态被回退
-        //有列被禁止查看时必须重配，否则被禁列会残留在页面上
-        var isPureCodeDefault = !layout && !context.permViewCount && !context.layoutAppliedOnce;
+        var isPureCodeDefault = !layout && !context.layoutAppliedOnce;
         if (!isPureCodeDefault) {
             context.status = 'applying';
             var columns = null;
@@ -787,9 +788,9 @@ Ext.define('Hui.util.GridLayoutManager', {
                 this.fallbackToBaseColumns(grid, context, layoutList, '布局应用失败：' + error.message, true);
                 return;
             }
-            //方案的可见列可能恰好全被列权限过滤掉，组合后零列可见，只回退本次渲染不改写方案
+            //无可见列时回退代码布局，不改写方案
             if (layout && !this.hasVisibleLeafColumn(columns)) {
-                this.fallbackToBaseColumns(grid, context, layoutList, '布局与当前列显示配置冲突', true);
+                this.fallbackToBaseColumns(grid, context, layoutList, '布局中没有可显示的列', true);
                 return;
             }
             context.layoutAppliedOnce = true;
@@ -1700,7 +1701,6 @@ Ext.define('Hui.util.GridLayoutManager', {
                 requestToken: 0,
                 layoutAppliedOnce: false
             };
-            this.buildPermMaps(context, []);
         } else if (context.menuCode !== menuCode || context.layoutKey !== layoutKey || context.sceneKey !== sceneKey) {
             context.menuCode = menuCode;
             context.layoutKey = layoutKey;
@@ -1718,7 +1718,6 @@ Ext.define('Hui.util.GridLayoutManager', {
             context.isLayoutAdmin = false;
             //作用域已换，在途的旧场景 apply 回调必须作废，否则它会拿新 context 继续跑完整个应用流程
             context.requestToken++;
-            this.buildPermMaps(context, []);
         }
 
         if (Ext.isFunction(baseColumns)) {
@@ -1742,10 +1741,10 @@ Ext.define('Hui.util.GridLayoutManager', {
         if (context.baseColumnsProvider) {
             this.applyResolvedColumns(context, this.resolveColumns(context.baseColumnsProvider(context.sceneKey)));
         }
-        return this.filterPermColumns(this.cloneColumns(context.baseColumns), context);
+        return this.cloneColumns(context.baseColumns);
     },
 
-    //锁定表格的编辑插件可能只挂在 locked/normal 子 Grid 上，与插件 bindEditGuards 同口径遍历
+    //锁定表格的编辑插件可能只挂在 locked/normal 子 Grid 上
     isEditing: function (grid) {
         var grids = grid.lockedGrid ? [grid, grid.lockedGrid, grid.normalGrid] : [grid];
 
@@ -1918,539 +1917,6 @@ Ext.define('Hui.util.GridLayoutManager', {
                 value: Ext.encode(layout)
             }]
         }).show();
-    },
-
-    //#endregion
-
-    //#region 列权限
-
-
-    //权限标识不含 text：列标题可随意改名，作落库主键会导致配置静默失效
-    permIdentity: function (column) {
-        var initialConfig = column.initialConfig || column;
-        return column.layoutKey || initialConfig.layoutKey ||
-            column.layoutId || initialConfig.layoutId ||
-            initialConfig.itemId || column.dataIndex || initialConfig.dataIndex || null;
-    },
-
-    //代码本身是否支持编辑：checkcolumn 不声明 editor 也能改值，必须单独认列型
-    permColumnEditable: function (column) {
-        var initialConfig = column.initialConfig || column;
-        return !!(column.editor || initialConfig.editor) ||
-            column.xtype === 'checkcolumn' || initialConfig.xtype === 'checkcolumn';
-    },
-
-    //服务端只回传禁止项，多条记录同列即多组交集结果，缺省即不限制
-    buildPermMaps: function (context, perms) {
-        var viewDenied = {},
-            editDenied = {},
-            viewCount = 0,
-            editCount = 0;
-
-        Ext.Array.each(perms, function (item) {
-            if (item.canView === false && !viewDenied[item.columnId]) {
-                viewDenied[item.columnId] = true;
-                viewCount++;
-            }
-            if (item.canEdit === false && !editDenied[item.columnId]) {
-                editDenied[item.columnId] = true;
-                editCount++;
-            }
-        });
-
-        context.permViewDenied = viewDenied;
-        context.permEditDenied = editDenied;
-        context.permViewCount = viewCount;
-        context.permEditCount = editCount;
-    },
-
-    filterPermColumns: function (columns, context) {
-        if (!context.permViewCount) {
-            return columns;
-        }
-        var result = [];
-        Ext.Array.each(columns, function (column) {
-            var columnId = GridLayoutManager.permIdentity(column);
-            if (columnId && context.permViewDenied[columnId]) {
-                return;
-            }
-            var childRef = GridLayoutManager.pickColumnItems(column);
-            if (childRef.key && childRef.items.length) {
-                var children = GridLayoutManager.filterPermColumns(childRef.items, context);
-                childRef.owner[childRef.key] = children;
-                //子列全部禁止查看的分组头整组丢弃
-                if (children.length === 0) {
-                    return;
-                }
-            }
-            result.push(column);
-        });
-        return result;
-    },
-
-    resolvePermColumnId: function (column) {
-        if (Ext.isString(column)) {
-            return column;
-        }
-        return GridLayoutManager.permIdentity(column);
-    },
-
-    canViewColumn: function (grid, column) {
-        var context = grid.__gridLayoutV2;
-        if (!context || !context.permViewCount) {
-            return true;
-        }
-        var columnId = GridLayoutManager.resolvePermColumnId(column);
-        return !columnId || !context.permViewDenied[columnId];
-    },
-
-    canEditColumn: function (grid, column) {
-        var context = grid.__gridLayoutV2;
-        if (!context || !context.permEditCount) {
-            return true;
-        }
-        var columnId = GridLayoutManager.resolvePermColumnId(column);
-        return !columnId || !context.permEditDenied[columnId];
-    },
-
-    //全局那一层用保留角色 id 表示，避免为"列显示配置"再开一套端点
-    allRoleId: '*',
-
-    //配置弹窗的数据源：展开全部代码列，不受当前用户布局显隐与本人权限影响
-    collectPermLeaves: function (context, leaves) {
-        var normalized = GridLayoutManager.normalizeBaseColumns(GridLayoutManager.cloneColumns(context.baseColumns));
-
-        function build(parentId) {
-            var result = [];
-            Ext.Array.each(normalized.defaultChildrenMap[parentId === null ? '$root' : parentId] || [], function (node) {
-                if (node.isGroup) {
-                    var children = build(node.id);
-                    if (children.length === 0) {
-                        return;
-                    }
-                    result.push({ isGroup: true, text: node.config.text, children: children });
-                    return;
-                }
-                var columnId = GridLayoutManager.permIdentity(node.config),
-                    leaf = {
-                        isGroup: false,
-                        columnId: columnId,
-                        text: node.config.text,
-                        //只靠标题兜底标识的列无法落库，灰显为"待补标识"
-                        configurable: !!columnId,
-                        hasEditor: GridLayoutManager.permColumnEditable(node.config)
-                    };
-                leaves.push(leaf);
-                result.push(leaf);
-            });
-            return result;
-        }
-
-        return build(null);
-    },
-
-    loadPermConfig: function (grid, callback) {
-        var context = this.prepareContext(grid);
-
-        Hui.util.Api.request({
-            url: 'admin/system/grid-layouts/column-perms?menuCode=' + encodeURIComponent(context.menuCode) +
-                '&gridKey=' + encodeURIComponent(context.layoutKey) +
-                '&sceneKey=' + encodeURIComponent(context.sceneKey) + GridLayoutManager.scopeQuery()
-        }).then(function (data) {
-            callback(data);
-        }).catch(function (error) {
-            Ext.Msg.alert('提示', error.title || '列权限配置加载失败');
-            callback(null);
-        });
-    },
-
-    savePermConfig: function (grid, rows, callback) {
-        var me = this,
-            context = me.prepareContext(grid);
-
-        grid.mask('请稍等...');
-        Hui.util.Api.request({
-            url: 'admin/system/grid-layouts/column-perms',
-            method: 'POST',
-            data: Ext.apply({
-                menuCode: context.menuCode,
-                gridKey: context.layoutKey,
-                sceneKey: context.sceneKey,
-                rows: rows
-            }, GridLayoutManager.scopeParams())
-        }).then(function () {
-            grid.unmask();
-            me.invalidateContext(context.menuCode);
-            Ext.toast('列权限配置已保存');
-            if (callback) {
-                callback();
-            }
-        }).catch(function (error) {
-            grid.unmask();
-            Ext.Msg.alert('提示', error.title || '列权限配置保存失败');
-        });
-    },
-
-    //角色 × 列的禁止矩阵；'全部' 那一层封顶，角色不能重新开放被全局禁止的列
-    openPermDialog: function (grid) {
-        var me = this;
-
-        me.loadPermConfig(grid, function (data) {
-            if (!data) {
-                return;
-            }
-            if (!data.roles || data.roles.length === 0) {
-                Ext.Msg.alert('提示', '暂无可配置的角色');
-                return;
-            }
-            me.buildPermDialog(grid, data);
-        });
-    },
-
-    buildPermDialog: function (grid, data) {
-        var me = this,
-            context = me.prepareContext(grid),
-            roles = data.roles,
-            rulesByRole = {},
-            currentRoleId = roles[0].roleId,
-            leaves = [],
-            headerNodes = me.collectPermLeaves(context, leaves);
-
-        Ext.Array.each(data.perms, function (item) {
-            var map = rulesByRole[item.roleId] || (rulesByRole[item.roleId] = {});
-            map[item.columnId] = item;
-        });
-        Ext.Array.each(leaves, function (leaf, index) {
-            leaf.field = 'C' + index;
-        });
-
-        var rowStore = Ext.create('Ext.data.Store', {
-            fields: ['label'].concat(Ext.Array.map(leaves, function (leaf) {
-                return { name: leaf.field, type: 'bool' };
-            })),
-            data: [{ label: '是否查看' }, { label: '是否编辑' }]
-        });
-        var viewRecord = rowStore.getAt(0),
-            editRecord = rowStore.getAt(1);
-
-        function buildColumns(nodes) {
-            var result = [];
-            Ext.Array.each(nodes, function (node) {
-                if (node.isGroup) {
-                    result.push({ text: node.text, align: 'center', columns: buildColumns(node.children) });
-                    return;
-                }
-                if (!node.configurable) {
-                    result.push({
-                        text: node.text,
-                        width: 110,
-                        align: 'center',
-                        renderer: function () {
-                            return '<span style="color:#bbb">待补标识</span>';
-                        }
-                    });
-                    return;
-                }
-                result.push({
-                    xtype: 'checkcolumn',
-                    text: node.text,
-                    dataIndex: node.field,
-                    width: 110,
-                    align: 'center',
-                    listeners: {
-                        beforecheckchange: function (column, rowIndex) {
-                            if (node.lockedByAll) {
-                                return false;
-                            }
-                            //代码列本身没有编辑器时不开放编辑权限
-                            return !(rowIndex === 1 && !node.hasEditor);
-                        },
-                        checkchange: function (column, rowIndex, checked) {
-                            if (rowIndex === 0) {
-                                editRecord.set(node.field, checked && node.hasEditor);
-                            }
-                        }
-                    }
-                });
-            });
-            return result;
-        }
-
-        function fillRows(roleId) {
-            var own = rulesByRole[roleId] || {},
-                all = rulesByRole[me.allRoleId] || {};
-
-            Ext.Array.each(leaves, function (leaf) {
-                var ownRule = own[leaf.columnId],
-                    allRule = all[leaf.columnId],
-                    viewForced = roleId !== me.allRoleId && !!allRule && allRule.canView === false,
-                    viewOn = !viewForced && !(ownRule && ownRule.canView === false);
-
-                leaf.lockedByAll = viewForced;
-                viewRecord.set(leaf.field, viewOn);
-                editRecord.set(leaf.field, viewOn && leaf.hasEditor &&
-                    !(ownRule && ownRule.canEdit === false) && !(allRule && allRule.canEdit === false));
-            });
-        }
-
-        //保存时只写本角色规则，不固化继承结果
-        function stashCurrent() {
-            var map = rulesByRole[currentRoleId] || (rulesByRole[currentRoleId] = {}),
-                all = currentRoleId === me.allRoleId ? {} : rulesByRole[me.allRoleId] || {};
-
-            Ext.Array.each(leaves, function (leaf) {
-                if (!leaf.configurable) {
-                    return;
-                }
-                var own = map[leaf.columnId],
-                    inherit = all[leaf.columnId],
-                    viewForced = !!inherit && inherit.canView === false,
-                    editForced = viewForced || (!!inherit && inherit.canEdit === false) || !leaf.hasEditor;
-
-                map[leaf.columnId] = {
-                    canView: viewForced ? (own ? own.canView : true) : !!viewRecord.get(leaf.field),
-                    canEdit: editForced ? (own ? own.canEdit : true) : !!editRecord.get(leaf.field)
-                };
-            });
-        }
-
-        function collectAllRows() {
-            var rows = [];
-            Ext.Array.each(roles, function (role) {
-                var map = rulesByRole[role.roleId] || {};
-                Ext.Array.each(leaves, function (leaf) {
-                    if (!leaf.configurable) {
-                        return;
-                    }
-                    var rule = map[leaf.columnId];
-                    rows.push({
-                        roleId: role.roleId,
-                        columnId: leaf.columnId,
-                        canView: rule ? rule.canView : true,
-                        canEdit: rule ? rule.canEdit : true
-                    });
-                });
-            });
-            return rows;
-        }
-
-        var roleStore = Ext.create('Ext.data.Store', { fields: ['roleId', 'roleName'], data: roles }),
-            roleGrid = Ext.create('Ext.grid.Panel', {
-                border: false,
-                selModel: { mode: 'SINGLE' },
-                store: roleStore,
-                columns: [{ xtype: 'rownumberer', width: 40 }, { text: '角色', dataIndex: 'roleName' }, { text: '', flex: 1 }],
-                viewConfig: { forceFit: true, enableTextSelection: true }
-            }),
-            permGrid = Ext.create('Ext.grid.Panel', {
-                border: false,
-                viewConfig: { forceFit: true, enableTextSelection: true },
-                store: rowStore,
-                columns: [{ text: '权限项', dataIndex: 'label', width: 90 }]
-            });
-
-        roleGrid.on('selectionchange', function (selModel, selected) {
-            if (!selected.length) {
-                return;
-            }
-            stashCurrent();
-            currentRoleId = selected[0].get('roleId');
-            fillRows(currentRoleId);
-        });
-
-        var win = Ext.create('Ext.window.Window', {
-            title: '列权限配置',
-            modal: true,
-            width: '80%',
-            height: '70%',
-            layout: 'fit',
-            items: [{
-                xtype: 'container',
-                layout: { type: 'hbox', pack: 'start', align: 'stretch' },
-                items: [
-                    Ext.apply(roleGrid, { width: 220, margin: '0 5 0 0' }),
-                    Ext.apply(permGrid, { flex: 1 })
-                ]
-            }],
-            buttons: [
-                {
-                    text: '恢复本角色默认',
-                    handler: function () {
-                        rulesByRole[currentRoleId] = {};
-                        fillRows(currentRoleId);
-                    }
-                },
-                '->',
-                {
-                    text: '保存',
-                    handler: function (button) {
-                        stashCurrent();
-                        //逐角色校验，避免某个角色零可见列
-                        var empty = Ext.Array.findBy(roles, function (role) {
-                            var map = rulesByRole[role.roleId] || {},
-                                all = role.roleId === me.allRoleId ? {} : rulesByRole[me.allRoleId] || {};
-                            return !Ext.Array.some(leaves, function (leaf) {
-                                if (!leaf.configurable) {
-                                    return false;
-                                }
-                                var inherit = all[leaf.columnId];
-                                if (inherit && inherit.canView === false) {
-                                    return false;
-                                }
-                                var own = map[leaf.columnId];
-                                return !own || own.canView !== false;
-                            });
-                        });
-                        if (empty) {
-                            Ext.Msg.alert('提示', '角色「' + empty.roleName + '」没有可查看的列，至少需要保留一个');
-                            return;
-                        }
-                        //多角色取交集，至少保留一列共同可见，否则挂多个角色时整表无列
-                        var hasCommon = Ext.Array.some(leaves, function (leaf) {
-                            if (!leaf.configurable) {
-                                return false;
-                            }
-                            return !Ext.Array.some(roles, function (role) {
-                                var rule = (rulesByRole[role.roleId] || {})[leaf.columnId];
-                                return rule && rule.canView === false;
-                            });
-                        });
-                        if (!hasCommon) {
-                            Ext.Msg.alert('提示', '各角色必须共同保留至少一个可查看的列，否则多角色交集后将无列可显示');
-                            return;
-                        }
-                        button.setDisabled(true);
-                        me.savePermConfig(grid, collectAllRows(), function () {
-                            //保存后保持当前布局
-                            me.apply(grid, null, { layoutCode: context.selectedLayoutCode, force: true });
-                        });
-                    }
-                }
-            ]
-        });
-
-        win.show();
-        permGrid.reconfigure(rowStore, [{ text: '权限项', dataIndex: 'label', width: 90 }].concat(buildColumns(headerNodes)));
-        fillRows(currentRoleId);
-        roleGrid.getSelectionModel().select(roleStore.getAt(0));
-    },
-
-    //只维护"全部"那一层的可见性，是给非细分场景用的轻量入口
-    openGlobalCfgDialog: function (grid) {
-        var me = this,
-            context = me.prepareContext(grid);
-
-        me.loadPermConfig(grid, function (data) {
-            if (!data) {
-                return;
-            }
-
-            var leaves = [],
-                headerNodes = me.collectPermLeaves(context, leaves),
-                allRules = {};
-
-            Ext.Array.each(data.perms, function (item) {
-                if (item.roleId === me.allRoleId) {
-                    allRules[item.columnId] = item;
-                }
-            });
-            Ext.Array.each(leaves, function (leaf, index) {
-                leaf.field = 'C' + index;
-            });
-
-            var rowStore = Ext.create('Ext.data.Store', {
-                fields: ['label'].concat(Ext.Array.map(leaves, function (leaf) {
-                    return { name: leaf.field, type: 'bool' };
-                })),
-                data: [{ label: '是否查看' }]
-            });
-            var viewRecord = rowStore.getAt(0);
-
-            Ext.Array.each(leaves, function (leaf) {
-                var rule = allRules[leaf.columnId];
-                viewRecord.set(leaf.field, !(rule && rule.canView === false));
-            });
-
-            function buildColumns(nodes) {
-                var result = [];
-                Ext.Array.each(nodes, function (node) {
-                    if (node.isGroup) {
-                        result.push({ text: node.text, align: 'center', columns: buildColumns(node.children) });
-                        return;
-                    }
-                    if (!node.configurable) {
-                        result.push({
-                            text: node.text,
-                            width: 110,
-                            align: 'center',
-                            renderer: function () {
-                                return '<span style="color:#bbb">待补标识</span>';
-                            }
-                        });
-                        return;
-                    }
-                    result.push({ xtype: 'checkcolumn', text: node.text, dataIndex: node.field, width: 110, align: 'center' });
-                });
-                return result;
-            }
-
-            var win = Ext.create('Ext.window.Window', {
-                title: '列显示配置 - ' + context.layoutKey + ' / ' + context.sceneKey,
-                modal: true,
-                width: 900,
-                height: 380,
-                layout: 'fit',
-                items: [{
-                    xtype: 'gridpanel',
-                    border: false,
-                    store: rowStore,
-                    viewConfig: { forceFit: true, enableTextSelection: true },
-                    columns: [{ text: '权限项', dataIndex: 'label', width: 90 }].concat(buildColumns(headerNodes))
-                }],
-                buttons: [
-                    {
-                        text: '恢复默认',
-                        handler: function () {
-                            Ext.Array.each(leaves, function (leaf) {
-                                viewRecord.set(leaf.field, true);
-                            });
-                        }
-                    },
-                    '->',
-                    {
-                        text: '保存',
-                        handler: function (button) {
-                            var rows = Ext.Array.filter(Ext.Array.map(leaves, function (leaf) {
-                                if (!leaf.configurable) {
-                                    return null;
-                                }
-                                return {
-                                    roleId: me.allRoleId,
-                                    columnId: leaf.columnId,
-                                    canView: !!viewRecord.get(leaf.field),
-                                    // 这个入口只维护可见性，编辑权沿用全局层既有配置，否则一次保存会静默解开全部编辑禁止
-                                    canEdit: allRules[leaf.columnId] ? allRules[leaf.columnId].canEdit !== false : true
-                                };
-                            }), function (row) {
-                                return !!row;
-                            });
-                            if (!Ext.Array.some(rows, function (row) {
-                                return row.canView;
-                            })) {
-                                Ext.Msg.alert('提示', '至少需要保留一个可查看的列');
-                                return;
-                            }
-                            button.setDisabled(true);
-                            me.savePermConfig(grid, rows, function () {
-                                me.apply(grid, null, { layoutCode: context.selectedLayoutCode, force: true });
-                            });
-                        }
-                    }
-                ]
-            });
-
-            win.show();
-        });
     }
 
     //#endregion

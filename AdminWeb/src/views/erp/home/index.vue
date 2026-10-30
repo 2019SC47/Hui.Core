@@ -4,6 +4,7 @@
     description="供应链与经营异常优先：先处理审批、收发货与付款待办"
     :todos="todos"
     :loading="loading"
+    :error="partialError"
     @refresh="loadAll"
   >
     <template #insights>
@@ -47,6 +48,8 @@ const counts = reactive<Record<string, HomeCountItem>>({
   order_completed: newHomeCount(),
   order_closed: newHomeCount()
 })
+
+const partialError = computed(() => Object.values(counts).some(item => item.denied))
 
 const todos = computed<HomeTodo[]>(() => [
   { label: '待审批请购', to: '/erp/purchase/request?status=PENDING_APPROVAL', ...metric(counts.requestApproval) },

@@ -29,7 +29,8 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
     initComponent: function () {
         var me = this,
             projectCandidates = [],
-            materialMap = {};
+            materialMap = {},
+            publishingId = null;
 
         var STATUS_TEXT = {
             DRAFT: '草稿',
@@ -923,6 +924,10 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                     if (choice !== 'yes') {
                         return;
                     }
+                    if (publishingId === record.get('id')) {
+                        return;
+                    }
+                    publishingId = record.get('id');
                     Hui.util.Api.request({
                         url: 'admin/erp/inquiries/' + record.get('id') + '/publish',
                         method: 'POST',
@@ -932,6 +937,8 @@ Ext.define('Hui.view.erp.purchase.Inquiry', {
                         ReloadGrid();
                     }).catch(function (error) {
                         Ext.toast(error.title || '发布失败 (' + error.status + ')');
+                    }).finally(function () {
+                        publishingId = null;
                     });
                 });
         }

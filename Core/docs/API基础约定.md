@@ -1,5 +1,7 @@
 # 查询参数空值约定
 
+> 2026-10-24新增源码接口：[CRM与QMS首期接入](CRM与QMS首期接入.md)、[Partner供应商PO读侧](Partner供应商采购订单接口.md)。宿主装配/编译和目标库、真实JWT、客户端页面验收分开记录。
+
 - 可选查询参数不参与筛选时，客户端应直接省略该参数。
 - `?groupId=`、`?status=` 这类空字符串不作为合法的 `Guid?`、`bool?`、数值或枚举输入；客户端不要依赖框架把空串自动解释为 `null`。
 - 字符串搜索参数可以省略；服务端收到空白字符串时是否忽略，以具体接口实现为准。
@@ -73,6 +75,17 @@ Assignment 第一批支持：
 “必须行动才能结束”的事项进入 WorkItem；已阅、抄送、普通提醒进入 Notification，不混入待办数量。
 
 # API 基础约定
+
+2026-10-20 用户端会议增量：`GET /api/v1/oa/meetings`和详情增加 `organizerName`，详情members增加 `userName`。按用户端 `ForPublic` 昵称优先口径一次批查；停用账号保留历史回显，已删除账号返回null，不扩大会议可见性。UniAppWork成员直接使用内联字段，不额外调用users/batch。日程 `scheduleType` 为必填自由分类文本，最多30字符，默认WORK，保存Trim并转大写，不是固定枚举；`attendanceStatus`目前为预留字段，没有签到接口。见[会议与日程进度](开发进度/公共/20261020-用户端会议姓名与日程类型.md)。
+
+2026-10-20 公文传阅通知：管理端发起传阅时，在同一数据库事务内批量写入点对点系统通知，`bizType=oa.circulation`、`bizId=传阅ID`，标题为「公文待签收」、content为传阅标题，不复制公文正文；沿NotificationService现有规则跳过操作者本人。UniAppWork落点为 `/pages/oa/circulation?id={传阅ID}`，详情仍仅当前组织接收人可读。通知已读与公文签收互不替代。完成通知及逾期提醒未实现；发起接口没有commandId，本次不新增请求级幂等语义。见[本批进度](开发进度/公共/20261020-公文传阅发起通知.md)。
+
+
+2026-10-20 OA 办理人增量：管理端用印申请列表与详情增加 `usedByName`；访客列表增加 `arrivedByUserId / arrivedByName / leftByUserId / leftByName`。名称按 `ForAdmin` 链批量回填，停用用户仍可回显，用户已删除或未办理时名称为 null，不改变原员工关联和分页规则。同组织跨用印申请复用 `commandId` 返回业务错误，数据库唯一索引竞争也使用相同语义；同申请重复命令仍可重放。seed124仅恢复AdminWeb六个已落地ERP基础资料菜单的可见/启用状态，沿用原权限，不增加角色授权。详见[本批进度](开发进度/公共/20261020-OA办理人与ERP基础资料菜单.md)。
+
+2026-10-18 管理菜单权限对齐：AdminWeb使用`system_code=admin`，ExtJS使用`extjs`；相同逻辑菜单码可拥有各端独立component。OA公文页权限为`oa.official-document`，印章/用品/证照/资产/车辆/访客分别为`oa.seal.manage / oa.supply.manage / oa.certificate.manage / oa.asset.manage / oa.vehicle.manage / oa.visitor.manage`，菜单短码不等于接口权限。公文签发/归档、用印执行、用品补库/发放、车辆调度继续独立动作授权。seed122对齐菜单、按钮和旧缺省API映射，保留自定义API权限；运行时同步为新端点提供对应默认值。seed123为商城物流页复用`mall.manage`。脚本存在不代表目标库已应用，见[任务与验证](开发进度/公共/20261018-Core待开发任务与推进.md)。
+
+2026-10-18 OA 台账增量：`GET /api/v1/admin/oa/assets` 与 `GET /api/v1/admin/oa/certificates` 的每条列表记录增加布尔 `isOnLoan`，表示当前组织内该资源存在 `execution_status=BORROWED` 借用事实。无记录、待办理或仅有归还历史返回 false；不改变现有分页与权限码。客户端可据此限制借出期间停用/更换保管人的交互，保存时仍由服务端重新校验。见[本轮任务与验证](开发进度/公共/20261018-Core待开发任务与推进.md)。
 
 AI采购业务增量：`POST /api/v1/admin/erp/purchase-orders/{id}/assistant`，当前采购权限和组织员工身份实时复验，仅本地模型；返回参考解释与裁剪事实/来源Revision。固定只读工具，不接受客户端业务上下文，不保存会话。输入、错误、日志和验收范围见[采购助手接口](AI采购助手接口.md)。运行Host尚未部署。
 
@@ -1323,7 +1336,7 @@ InternalPlatformMiddleware先判断认证身份：未认证返回401/code1100001
 - `GET /api/v1/feedback/mine`：我的反馈列表，标准 PageResult 分页，按创建时间倒序。
 - `GET /api/v1/feedback/{id}`：反馈详情，**仅本人或有权管理员可见**；出参 Attachments 列表包含 `fileName`、`fileSize`、`contentType` 与预计算的 `downloadUrl`；轨迹 Events 严格剔除 `internalNote`，只返回 `publicMessage`。
 - `POST /api/v1/feedback/{id}/supplement`：用户追加补充说明与附件（已关闭状态禁止追加）。
-- `GET /api/v1/feedback/{id}/attachments/{fileId}/download`：用户端安全附件下载与预览流（强校验归属本人）。
+- `GET /api/v1/feedback/{id}/attachments/{fileId}/download`：用户端安全附件下载与预览流。反馈必须属于当前用户，且文件的上传人必须是当前用户。提交和补充也不能挂上别人的文件。
 - `GET /api/v1/feedback/products`、`GET /api/v1/feedback/types`：公开读取可选产品目录与反馈类型。
 - `GET /api/v1/feedback/board`、`GET /api/v1/feedback/board/{id}`：公开建议榜。只含提交人主动公开、类型为 `feature`、且状态不是 `rejected` / `closed` 的建议。列表按票数、公开时间倒序。不返回附件、处理轨迹和内部备注。登录时 `votedByMe` 表示当前用户是否已投。
 - `POST /api/v1/feedback/{id}/publish`、`POST /api/v1/feedback/{id}/unpublish`：提交人公开或撤回自己的建议。Bug 与体验反馈不能公开。已驳回或已关闭不能公开。不改变 `revision`。
@@ -1349,7 +1362,7 @@ InternalPlatformMiddleware先判断认证身份：未认证返回401/code1100001
 - `POST /api/v1/literature/works/{workId}/chapters`：创建章节草稿。
 - `PUT /api/v1/literature/chapters/{id}/draft`：保存章节草稿（带 ExpectedRevision 乐观并发控制）。
 - `GET /api/v1/literature/chapters/{id}/draft`：作者读取章节草稿。登录且必须是作品作者。不论章节是草稿、已发布还是下架，都返回 `title`、`sortOrder`、`draftContent`、`revision`。不返回已发布正文，不增加阅读量。
-- `POST /api/v1/literature/chapters/{id}/publish`：发布章节，将草稿快照推至发布版，重算全书字数与章节数，并在同一事务写入 Search 投影。投影失败则发布、字数和更新通知一起回滚。
+- `POST /api/v1/literature/chapters/{id}/publish`：发布章节，将草稿快照推至发布版，重算全书字数与章节数，并在同一事务写入 Search 投影。投影失败则发布、字数和更新通知一起回滚。作品已下架，或该章节已被管理端下架时，作者不能靠这个接口恢复公开；章节恢复走管理端状态接口。
 - `GET /api/v1/literature/chapters/{id}`：章节正文阅读（未发布章节仅作者可看；已发布公开可看；带 PrevChapterId 与 NextChapterId）。已发布章节对作者也返回已发布正文，不返回未发布草稿。
 
 ### 2. 书架与阅读进度
@@ -1385,7 +1398,7 @@ InternalPlatformMiddleware先判断认证身份：未认证返回401/code1100001
 - `GET /api/v1/creative-assets`：公开素材列表（仅已发布且公开的素材，支持 Category/LicenseType/Keyword 筛选与分页）。
 - `GET /api/v1/creative-assets/mine`：我的素材列表（包含草稿与全部状态）。
 - `GET /api/v1/creative-assets/{id}`：素材详情（私有仅本人可见，包含全部版本历史清单与下载地址 `downloadUrl`）。
-- `GET /api/v1/creative-assets/{id}/versions/{versionId}/download`：素材版本安全文件流下载与预览（强校验私有权限与下架拦截，自动累加下载量，支持 Range 断点续传）。
+- `GET /api/v1/creative-assets/{id}/versions/{versionId}/download`：素材版本安全文件流下载与预览。非作者不能下载草稿、私有或已下架素材。公开已发布版本自动累加下载量，支持 Range 断点续传。
 - `GET /api/v1/creative-assets/categories`、`GET /api/v1/creative-assets/licenses`：公开读取可选分类与开源/原创授权许可字典。
 
 ### 2. 创作项目与版本引用（/api/v1/creative-asset-projects）
@@ -1398,7 +1411,7 @@ InternalPlatformMiddleware先判断认证身份：未认证返回401/code1100001
 ### 3. 管理端治理（/api/v1/admin/creative-assets，权限码 creative_asset.manage）
 - `GET /api/v1/admin/creative-assets`：全量素材审核治理列表（支持分类、状态、许可、关键词多维检索）。
 - `GET /api/v1/admin/creative-assets/{id}`：素材治理详情（含所有版本历史与违规处理审计流，版本内直接下发管理端安全取证下载地址）。
-- `GET /api/v1/admin/creative-assets/{id}/versions/{versionId}/download`：管理端素材版本安全取证下载与预览（支持下架与私有素材取证，不污染公开下载量计数，支持 Range 分段处理）。
+- `GET /api/v1/admin/creative-assets/{id}/versions/{versionId}/download`：管理端素材版本安全取证下载与预览。支持草稿、下架与私有素材取证，不累加公开下载量，支持 Range 分段处理。
 - `POST /api/v1/admin/creative-assets/{id}/status`：违规下架与恢复上架（强校验必填处理原因，记录审计流并触发站内系统通知）。
 
 ## 2026-10-14 Workshop 游戏模组社区（MOD-01）接口约定

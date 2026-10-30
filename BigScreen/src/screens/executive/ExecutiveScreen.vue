@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { getExecutiveSnapshot } from '@/api/dashboard'
+import { formatMoney } from '@/app/format'
 import { useSnapshot } from '@/composables/useSnapshot'
 import MetricCard from '@/components/MetricCard.vue'
 import ScreenShell from '@/components/ScreenShell.vue'
@@ -8,9 +9,8 @@ import StatePanel from '@/components/StatePanel.vue'
 import StatusChart from '@/components/StatusChart.vue'
 
 const { data, loading, error, stale, refresh } = useSnapshot(getExecutiveSnapshot, 'executive')
-const money = (value: number) => new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
-const currencyAmounts = (items: { currencyCode: string; amount: number }[]) => items.map(x => `${x.currencyCode} ${money(x.amount)}`).join(' · ') || '—'
-const payable = computed(() => data.value?.finance.outstandingPayables.map(x => `${x.currencyCode} ${money(x.amount)}`).join(' · ') || '—')
+const currencyAmounts = (items: { currencyCode: string; amount: number }[]) => items.map(x => `${x.currencyCode} ${formatMoney(x.amount)}`).join(' · ') || '—'
+const payable = computed(() => data.value?.finance.outstandingPayables.map(x => `${x.currencyCode} ${formatMoney(x.amount)}`).join(' · ') || '—')
 const purchaseStatusLabels: Record<string, string> = {
   DRAFT: '草稿', PENDING_APPROVAL: '审批中', RETURNED: '已退回', REJECTED: '已驳回', TERMINATED: '已终止',
   OPEN: '执行中', PARTIALLY_RECEIVED: '部分收货', RECEIVED: '已收货', CLOSED: '已关闭', CANCELED: '已取消'
@@ -21,7 +21,7 @@ const salesStatusLabels: Record<string, string> = {
 </script>
 
 <template>
-  <ScreenShell title="经营总览" subtitle="订单、库存、合同、项目与资金压力的统一经营视角" :data-as-of="data?.meta.dataAsOf" :stale="stale" :demo="data?.meta.isDemo">
+  <ScreenShell title="经营总览" subtitle="订单、库存、合同、项目与资金压力的统一经营视角" :data-as-of="data?.meta.dataAsOf" :timezone="data?.meta.timezone" :stale="stale" :error="error" :demo="data?.meta.isDemo">
     <StatePanel v-if="loading && !data" title="正在建立经营快照" message="正在读取当前组织的业务聚合数据。" />
     <StatePanel v-else-if="error && !data" title="经营快照读取失败" :message="error" kind="error" @retry="refresh" />
     <template v-else-if="data">
@@ -48,7 +48,7 @@ const salesStatusLabels: Record<string, string> = {
           <header><div><span class="panel-kicker">FINANCE</span><h2>资金压力</h2></div></header>
           <div v-if="data.finance.canView" class="finance-stack">
             <div><span>未结应付</span><strong>{{ payable }}</strong></div>
-            <div><span>累计付款</span><strong>{{ data.finance.paidAmounts.map(x => `${x.currencyCode} ${money(x.amount)}`).join(' · ') || '—' }}</strong></div>
+            <div><span>累计付款</span><strong>{{ data.finance.paidAmounts.map(x => `${x.currencyCode} ${formatMoney(x.amount)}`).join(' · ') || '—' }}</strong></div>
           </div>
           <StatePanel v-else title="财务指标已隐藏" :message="data.finance.unavailableReason || '无权限'" />
         </article>
@@ -63,13 +63,14 @@ const salesStatusLabels: Record<string, string> = {
         </article>
         <article class="panel panel--events">
           <header><div><span class="panel-kicker">ACTIVITY</span><h2>最新业务事件</h2></div></header>
-          <div class="event-list">
+          <div v-if="data.recentEvents.length" class="event-list">
             <div v-for="item in data.recentEvents" :key="`${item.type}-${item.title}-${item.occurredAt}`" class="event-row">
               <span>{{ item.type === 'purchase-order' ? '采' : item.type === 'sales-order' ? '销' : '收' }}</span>
               <div><strong>{{ item.title }}</strong><p>{{ item.description }}</p></div>
               <time>{{ new Date(item.occurredAt).toLocaleString('zh-CN', { hour12: false }) }}</time>
             </div>
           </div>
+          <p v-else class="panel-empty">暂无业务事件</p>
         </article>
         <article class="panel panel--coverage">
           <header><div><span class="panel-kicker">COVERAGE</span><h2>经营数据覆盖</h2></div></header>

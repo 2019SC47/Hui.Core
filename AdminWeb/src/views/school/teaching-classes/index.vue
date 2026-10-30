@@ -36,13 +36,13 @@
       <el-table-column v-if="isColVisible('code')" prop="code" label="教学班编码" width="140" />
       <el-table-column v-if="isColVisible('name')" prop="name" label="名称" min-width="170" />
       <el-table-column v-if="isColVisible('开课计划')" label="开课计划" min-width="170">
-        <template #default="{ row }">{{ row.offeringName || row.offeringId }}</template>
+        <template #default="{ row }">{{ row.offeringName || '—' }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('学期')" label="学期" min-width="140">
-        <template #default="{ row }">{{ row.termName || row.termId }}</template>
+        <template #default="{ row }">{{ row.termName || '—' }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('任课教师')" label="任课教师" width="110">
-        <template #default="{ row }">{{ row.teacherName || row.teacherId }}</template>
+        <template #default="{ row }">{{ row.teacherName || '—' }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('capacity')" prop="capacity" label="容量" width="75" align="right" />
       <el-table-column v-if="isColVisible('status')" prop="status" label="状态" width="100" />

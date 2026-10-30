@@ -34,3 +34,15 @@ export interface PublicDiskShareDto {
   entries: DiskEntryDto[];
   expiresAt?: string | null;
 }
+
+export interface DiskRecycleQuery {
+  pageIndex?: number;
+  pageSize?: number;
+  keyword?: string;
+}
+
+export interface DiskShareQuery {
+  pageIndex?: number;
+  pageSize?: number;
+  keyword?: string;
+}

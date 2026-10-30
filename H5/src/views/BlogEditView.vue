@@ -5,8 +5,10 @@ import { showToast, type UploaderFileListItem } from 'vant';
 
 import * as blogApi from '@/api/modules/blog';
 import * as storageApi from '@/api/modules/storage';
+import HashtagPicker from '@/components/HashtagPicker.vue';
 import { useNavBack } from '@/composables/useNavBack';
 import type { BlogTagDto } from '@/types/blog';
+import type { TopicBriefDto } from '@/types/topic';
 
 const route = useRoute();
 const router = useRouter();
@@ -19,6 +21,8 @@ const content = ref('');
 const cover = ref('');
 const tags = ref<BlogTagDto[]>([]);
 const picked = ref<string[]>([]);
+/** 绑定的话题；只提交 Id，标题编码由 Core 按绑定关系回填 */
+const topics = ref<TopicBriefDto[]>([]);
 const saving = ref(false);
 const loading = ref(false);
 
@@ -35,6 +39,7 @@ onMounted(async () => {
       content.value = post.content;
       cover.value = post.cover ?? '';
       picked.value = post.tags.map((tag) => tag.id);
+      topics.value = post.topics;
       if (cover.value) {
         coverItems.value = [{ url: cover.value, status: 'done', message: '' }];
       }
@@ -98,6 +103,7 @@ async function save(status: number) {
       cover: cover.value || null,
       status,
       tagIds: picked.value,
+      topicIds: topics.value.map((item) => item.id),
     });
     showToast(status === 1 ? '已发布' : '已存进草稿');
     void router.replace({ name: 'blog', query: status === 1 ? {} : { scope: 'mine' } });
@@ -157,6 +163,8 @@ async function save(status: number) {
           </button>
         </div>
       </div>
+
+      <HashtagPicker v-model="topics" />
 
       <div class="write-actions">
         <van-button round type="default" :loading="saving" @click="save(0)">存草稿</van-button>

@@ -130,7 +130,8 @@
         </el-table-column>
 
         <template #empty>
-          <EmptyState description="暂无符合条件的动态内容" />
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无符合条件的动态内容" />
         </template>
       </el-table>
 
@@ -207,6 +208,7 @@ import {
 import defaultAvatar from '@/assets/default-avatar.svg'
 
 const loading = ref<boolean>(false)
+const loadError = ref<boolean>(false)
 const tableData = ref<SpacePostItem[]>([])
 const total = ref<number>(0)
 
@@ -225,10 +227,15 @@ const comments = ref<SpaceCommentItem[]>([])
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getAdminSpacePostsApi(queryParam)
     tableData.value = res.items
     total.value = res.totalCount
+  } catch {
+    loadError.value = true
+    tableData.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }

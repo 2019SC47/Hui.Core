@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { showConfirmDialog, showToast } from 'vant';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import * as activityApi from '@/api/modules/activity';
@@ -140,7 +140,33 @@ async function load() {
   }
 }
 
-onMounted(load);
+/**
+ * 页面在后台停留期间收不到通知推送，回到前台补一次未读数即可；
+ * 其余入口的计数变化慢，不为它们重放整页 11 个请求。
+ */
+async function refreshUnreadCount() {
+  if (!auth.isLogin) return;
+  try {
+    unreadCount.value = await notificationApi.getUnreadCount();
+  } catch {
+    // 失败保留上一次数字，不把角标误清成 0
+  }
+}
+
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    void refreshUnreadCount();
+  }
+}
+
+onMounted(() => {
+  void load();
+  document.addEventListener('visibilitychange', onVisibilityChange);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+});
 
 async function onLogout() {
   try {
@@ -154,7 +180,6 @@ async function onLogout() {
     return;
   }
   await auth.logout();
-  profileStore.clear();
   showToast('已退出登录');
   await router.replace({ name: 'login' });
 }

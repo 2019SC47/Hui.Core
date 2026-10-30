@@ -55,17 +55,27 @@ public sealed class DiskApiClient(HttpClient http)
             await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
         }
         var total = response.Content.Headers.ContentLength ?? -1;
-        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
-        await using var target = File.Create(destPath);
-        var buffer = new byte[81920];
+        var tempPath = destPath + ".part";
         long received = 0;
-        int read;
-        while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+        try
         {
-            await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
-            received += read;
-            if (total > 0) progress?.Report(Math.Min(1d, (double)received / total));
+            await using var source = await response.Content.ReadAsStreamAsync(cancellationToken);
+            await using var target = File.Create(tempPath);
+            var buffer = new byte[81920];
+            int read;
+            while ((read = await source.ReadAsync(buffer, cancellationToken)) > 0)
+            {
+                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
+                received += read;
+                if (total > 0) progress?.Report(Math.Min(1d, (double)received / total));
+            }
         }
+        catch
+        {
+            File.Delete(tempPath);
+            throw;
+        }
+        File.Move(tempPath, destPath, overwrite: true);
         progress?.Report(1d);
         return received;
     }
@@ -74,6 +84,13 @@ public sealed class DiskApiClient(HttpClient http)
     {
         using var response = await http.PutAsJsonAsync($"api/v1/disk/entries/{id}/rename",
             new { name }, cancellationToken);
+        await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
+    }
+
+    public async Task MoveEntryAsync(Guid id, Guid? parentId, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.PutAsJsonAsync($"api/v1/disk/entries/{id}/move",
+            new { parentId }, cancellationToken);
         await ApiEnvelopeReader.ReadVoidAsync(response, cancellationToken);
     }
 

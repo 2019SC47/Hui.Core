@@ -18,6 +18,7 @@ import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import {
+  getCart,
   getProduct,
   saveCart,
   toggleFavorite,
@@ -95,7 +96,16 @@ async function handleAddToCart() {
 
   addingCart.value = true;
   try {
-    await saveCart(selectedSku.value.id, quantity.value);
+    const next = await mergedCartQuantity(
+      selectedSku.value.id,
+      quantity.value,
+      selectedSku.value.availableStock,
+    );
+    if (next < 1) {
+      ElMessage.warning('该规格当前库存不足');
+      return;
+    }
+    await saveCart(selectedSku.value.id, next);
     ElMessage.success('已成功加入购物车');
   } catch {
     ElMessage.error('加入购物车失败');
@@ -104,7 +114,14 @@ async function handleAddToCart() {
   }
 }
 
-function handleBuyNow() {
+/** POST /v1/mall/cart 按绝对数量覆盖。读车失败必须中止，不能按空车把已有数量写掉。 */
+async function mergedCartQuantity(skuId: string, add: number, stock: number): Promise<number> {
+  const cart = await getCart();
+  const current = cart.find((row) => row.skuId === skuId)?.quantity ?? 0;
+  return Math.min(current + add, Math.max(stock, 0));
+}
+
+async function handleBuyNow() {
   if (!auth.isLogin) {
     ElMessage.info('请先登录后购买');
     return;
@@ -118,10 +135,22 @@ function handleBuyNow() {
     return;
   }
 
-  // Add to cart and navigate directly to cart view
-  void saveCart(selectedSku.value.id, quantity.value).then(() => {
-    router.push('/mall/cart');
-  });
+  // 立即购买同样走绝对数量覆盖，先累加再进入购物车；读车失败不跳转
+  try {
+    const next = await mergedCartQuantity(
+      selectedSku.value.id,
+      quantity.value,
+      selectedSku.value.availableStock,
+    );
+    if (next < 1) {
+      ElMessage.warning('该规格当前库存不足');
+      return;
+    }
+    await saveCart(selectedSku.value.id, next);
+    await router.push('/mall/cart');
+  } catch {
+    ElMessage.error('加入购物车失败');
+  }
 }
 
 async function handleToggleFav() {

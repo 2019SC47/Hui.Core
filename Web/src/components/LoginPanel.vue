@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import { ArrowDown, Hide, Lock, Phone, User, View } from '@element-plus/icons-vue';
@@ -30,8 +30,6 @@ const mode = ref<LoginMode>('password');
 
 const formRef = ref<FormInstance>();
 const submitting = ref(false);
-const smsTimer = ref(0);
-let timerId: ReturnType<typeof setInterval> | null = null;
 
 // 密码框明文/密文与聚焦状态（用于小人闭眼彩蛋联动）
 const showPassword = ref(false);
@@ -107,21 +105,12 @@ function switchMode(target: LoginMode) {
 }
 
 function handleGetSmsCode() {
-  if (smsTimer.value > 0) return;
   if (!form.phone || !/^1[3-9]\d{9}$/.test(form.phone)) {
     ElMessage.warning('请先输入正确的11位手机号');
     return;
   }
-  smsTimer.value = 60;
-  form.smsCode = '666888';
-  ElMessage.success('验证码 666888 已自动填入');
-  timerId = setInterval(() => {
-    smsTimer.value--;
-    if (smsTimer.value <= 0) {
-      if (timerId) clearInterval(timerId);
-      timerId = null;
-    }
-  }, 1000);
+  // Core 没有短信端点（AuthController 只有 login/register/refresh/qr 等），不发假码也不跑假倒计时
+  ElMessage.warning('短信登录网关未接入，请使用账号密码登录');
 }
 
 function handleForget() {
@@ -150,10 +139,8 @@ async function handleSubmit() {
       ElMessage.success('注册成功，已自动登录');
       emit('success');
     } else if (mode.value === 'sms') {
-      // 演示环境：若为演示码或填入手机号，引导快捷切换或提示
-      ElMessage.info('短信登录网关未接入，已自动填入账号切至密码登录');
-      mode.value = 'password';
-      form.account = form.phone;
+      // 不静默切到密码模式：那会让人以为短信登录成功过，实际什么都没发生
+      ElMessage.warning('短信登录网关未接入，请使用账号密码登录');
     } else {
       await auth.login(form.account, form.password);
       ElMessage.success('欢迎回来');
@@ -188,17 +175,8 @@ function resetToLogin() {
   showRegConfirmPassword.value = false;
   isRegPasswordFocused.value = false;
   isRegConfirmPasswordFocused.value = false;
-  if (timerId) {
-    clearInterval(timerId);
-    timerId = null;
-  }
-  smsTimer.value = 0;
   formRef.value?.clearValidate();
 }
-
-onBeforeUnmount(() => {
-  if (timerId) clearInterval(timerId);
-});
 
 defineExpose({
   resetToLogin,
@@ -336,11 +314,9 @@ defineExpose({
             <button
               type="button"
               class="sms-code-btn"
-              :class="{ disabled: smsTimer > 0 }"
-              :disabled="smsTimer > 0"
               @click="handleGetSmsCode"
             >
-              {{ smsTimer > 0 ? `${smsTimer}s 后重发` : '获取验证码' }}
+              获取验证码
             </button>
           </div>
         </el-form-item>
@@ -720,13 +696,8 @@ defineExpose({
   transition: color 0.2s;
 }
 
-.sms-code-btn:hover:not(.disabled) {
+.sms-code-btn:hover {
   color: #33bdec;
-}
-
-.sms-code-btn.disabled {
-  color: #9499a0;
-  cursor: not-allowed;
 }
 
 /* 辅助跳转行 */

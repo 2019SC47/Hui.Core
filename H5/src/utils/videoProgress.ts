@@ -13,14 +13,17 @@ export function shouldReportProgress(current: number, lastReported: number): boo
 
 /**
  * 断点恢复：进度太短（片头）或太接近结尾的没有恢复价值，直接当新片播。
- * 与 Core 无关的纯展示策略；Core 侧只负责钳制 seconds <= duration。
+ * 时长未知时不续播：服务端进度可能来自换片前的长视频，直接 seek 会跳到片尾。
  */
 export function resolveResumeSeconds(progressSeconds: number | null, durationSeconds: number): number | null {
-  if (progressSeconds == null || progressSeconds <= 5) {
+  if (progressSeconds == null || !Number.isFinite(progressSeconds) || progressSeconds <= 5) {
     return null;
   }
-  if (durationSeconds > 0 && progressSeconds >= durationSeconds - 10) {
+  if (!(durationSeconds > 0) || !Number.isFinite(durationSeconds)) {
     return null;
   }
-  return progressSeconds;
+  if (progressSeconds >= durationSeconds - 10) {
+    return null;
+  }
+  return Math.min(progressSeconds, durationSeconds);
 }

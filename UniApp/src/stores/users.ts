@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { listUsersByIds, USER_BATCH_SIZE, type PublicUser } from '@/api/user';
 import type { InlinedAuthorFields } from '@/api/types';
 import { toFileUrl } from '@/utils/format';
+import { registerSessionCacheReset } from '@/utils/token';
 
 /**
  * 作者 / 评论人昵称头像缓存。
@@ -84,5 +85,13 @@ export const useUsersStore = defineStore('users', () => {
     requested.add(user.id);
   }
 
-  return { profiles, seedAuthors, ensure, merge, nameOf, avatarOf };
+  /** requested 留着会让下一个账号认为这些 ID 已查过，既不重查也继续显示上一个账号的昵称。 */
+  function reset(): void {
+    profiles.value = {};
+    requested.clear();
+  }
+
+  return { profiles, seedAuthors, ensure, merge, nameOf, avatarOf, reset };
 });
+
+registerSessionCacheReset(() => useUsersStore().reset());

@@ -144,6 +144,9 @@ public class ModService(
         if (mod.Status == ModStatuses.Hidden && mod.AuthorId != currentUserId)
             throw new UserFriendlyException("该模组因违规已被处置下架，暂时无法查看。");
 
+        if (mod.Status == ModStatuses.Draft && mod.AuthorId != currentUserId)
+            throw new UserFriendlyException("该模组尚未发布，暂时无法查看。");
+
         var game = await db.Queryable<GameInfo>().InSingleAsync(mod.GameId);
 
         var author = await db.Queryable<SUser, SUserInfo>((u, info) => new JoinQueryInfos(
@@ -317,8 +320,17 @@ public class ModService(
         if (mod.AuthorId != authorId)
             throw new UserFriendlyException("只有模组作者本人才可发布新版本。");
 
+        if (mod.Status == ModStatuses.Hidden)
+            throw new UserFriendlyException("该模组已被违规下架，创作者不可自行追加版本，请联系平台申诉。");
+
         var file = await db.Queryable<FileStorage>().InSingleAsync(input.StorageFileId)
             ?? throw new UserFriendlyException("指定的素材文件不存在。");
+
+        if (file.CreatedBy != authorId)
+            throw new UserFriendlyException("只能引用本人上传的素材文件。");
+
+        if (file.IsPublic)
+            throw new UserFriendlyException("模组包文件不得为公开文件，请以私有方式重新上传。");
 
         if (!ModSecurityRules.IsAllowedPackageExtension(file.OriginalName))
             throw new UserFriendlyException($"文件扩展名不受支持。安全白名单仅允许：{string.Join(", ", ModSecurityRules.AllowedExtensions)}，严禁上传可执行代码与脚本。");

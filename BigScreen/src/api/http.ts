@@ -30,7 +30,7 @@ http.interceptors.request.use((config: InternalAxiosRequestConfig) => {
 function unwrapResponse<T>(data: T | ApiResponse<T>): T {
   if (data && typeof data === 'object' && 'success' in data && 'data' in data) {
     const envelope = data as ApiResponse<T>
-    if (!envelope.success) throw new Error(envelope.msg)
+    if (!envelope.success) throw new Error(envelope.msg || '数据读取失败')
     return envelope.data
   }
   return data
@@ -38,24 +38,43 @@ function unwrapResponse<T>(data: T | ApiResponse<T>): T {
 
 http.interceptors.response.use(response => unwrapResponse(response.data), async (error: AxiosError<unknown>) => {
   const config = error.config as (InternalAxiosRequestConfig & { _isRetry?: boolean }) | undefined
-  if (error.response?.status === 401 && config && !config._isRetry && !isAuthRequest(config.url)) {
-    const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY)
-    if (refreshToken) {
+  if (error.response?.status === 401 && config && !isAuthRequest(config.url)) {
+    if (!config._isRetry) {
       config._isRetry = true
-      try {
-        const accessToken = await beginRefresh(refreshToken)
+      const accessToken = await refreshAccessToken()
+      if (accessToken) {
         config.headers.Authorization = `Bearer ${accessToken}`
         return http(config)
-      } catch {
-        redirectToLogin()
       }
+      redirectToLogin()
     } else {
+      // 刷新后仍 401：凭据已彻底失效，继续报错只会让大屏停在失败态
       redirectToLogin()
     }
   }
-  const message = extractErrorMessage(error.response?.data) || error.message
+  const message = extractErrorMessage(error.response?.data) || describeFailure(error)
   return Promise.reject(new Error(message))
 })
+
+async function refreshAccessToken(): Promise<string | null> {
+  const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY)
+  if (!refreshToken) return null
+  try {
+    return await beginRefresh(refreshToken)
+  } catch {
+    return null
+  }
+}
+
+/** 服务端没给可读消息时的兜底，区分断网/无权限/服务端错误，不能都落到「暂无数据」 */
+function describeFailure(error: AxiosError<unknown>): string {
+  if (!error.response) return '网络连接中断，将按轮询间隔自动重试'
+  const status = error.response.status
+  if (status === 401) return '登录已过期，请重新登录'
+  if (status === 403) return '当前账号无权限查看该数据'
+  if (status >= 500) return '服务暂时不可用，将自动重试'
+  return `数据读取失败（HTTP ${status}）`
+}
 
 function extractErrorMessage(data: unknown): string {
   if (!data || typeof data !== 'object') return ''
@@ -95,7 +114,7 @@ function redirectToLogin() {
   clearTokens()
   if (window.location.pathname === '/login') return
   const redirect = encodeURIComponent(window.location.pathname + window.location.search)
-  window.location.href = `/login?redirect=${redirect}`
+  window.location.href = `/login?redirect=${redirect}&reason=expired`
 }
 
 export function setTokens(accessToken: string, refreshToken?: string) {

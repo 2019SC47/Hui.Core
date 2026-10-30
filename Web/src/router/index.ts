@@ -53,6 +53,18 @@ const router = createRouter({
           meta: { title: '意见反馈', requiresAuth: true },
         },
         {
+          path: 'feedback/board',
+          name: 'feedback-board',
+          component: () => import('@/views/FeedbackBoardView.vue'),
+          meta: { title: '产品建议榜' },
+        },
+        {
+          path: 'feedback/board/:id',
+          name: 'feedback-board-detail',
+          component: () => import('@/views/FeedbackBoardDetailView.vue'),
+          meta: { title: '建议详情' },
+        },
+        {
           path: 'feedback/:id',
           name: 'feedback-detail',
           component: () => import('@/views/FeedbackDetailView.vue'),
@@ -154,6 +166,48 @@ const router = createRouter({
           meta: { title: '小说详情' },
         },
         {
+          path: 'creative-assets',
+          name: 'creative-assets',
+          component: () => import('@/views/creative-assets/AssetListView.vue'),
+          meta: { title: '创作素材' },
+        },
+        {
+          path: 'creative-assets/projects',
+          name: 'creative-assets-projects',
+          component: () => import('@/views/creative-assets/AssetProjectsView.vue'),
+          meta: { title: '创作项目', requiresAuth: true },
+        },
+        {
+          path: 'creative-assets/studio/:id?',
+          name: 'creative-assets-studio',
+          component: () => import('@/views/creative-assets/AssetStudioView.vue'),
+          meta: { title: '素材工作区', requiresAuth: true },
+        },
+        {
+          path: 'creative-assets/:id',
+          name: 'creative-assets-detail',
+          component: () => import('@/views/creative-assets/AssetDetailView.vue'),
+          meta: { title: '素材详情' },
+        },
+        {
+          path: 'mods',
+          name: 'mods',
+          component: () => import('@/views/mods/ModsListView.vue'),
+          meta: { title: '模组社区' },
+        },
+        {
+          path: 'mods/studio/:id?',
+          name: 'mods-studio',
+          component: () => import('@/views/mods/ModStudioView.vue'),
+          meta: { title: '模组创作台', requiresAuth: true },
+        },
+        {
+          path: 'mods/:id',
+          name: 'mods-detail',
+          component: () => import('@/views/mods/ModDetailView.vue'),
+          meta: { title: '模组详情' },
+        },
+        {
           path: 'blog/edit/:id?',
           name: 'blog-edit',
           component: () => import('@/views/blog/BlogEditView.vue'),
@@ -228,6 +282,12 @@ const router = createRouter({
           name: 'disk',
           component: () => import('@/views/disk/DiskView.vue'),
           meta: { title: '网盘', requiresAuth: true },
+        },
+        {
+          path: 'download',
+          name: 'download',
+          component: () => import('@/views/download/DownloadCenterView.vue'),
+          meta: { title: '下载中心', requiresAuth: true },
         },
         {
           path: 'disk/share/:token?',

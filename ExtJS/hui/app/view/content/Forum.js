@@ -29,7 +29,11 @@ Ext.define('Hui.view.content.Forum', {
             // ForumTopicStatus：Published 1 / Hidden 2 / Closed 3
             statusText = { 1: '已发布', 2: '已隐藏', 3: '已关闭' },
             boards = [],
-            currentTopic = null;
+            currentTopic = null,
+            // 行内删除没有按钮禁用，confirm 确认后在途期间再点同一行会重复 DELETE，
+            // 第二发只会收到 404 并报"删除失败"，按行挡住在途请求
+            topicActingId = null,
+            replyActingId = null;
 
         //#region 依赖候选
         function boardText(boardId) {
@@ -157,7 +161,7 @@ Ext.define('Hui.view.content.Forum', {
             border: false,
             margin: '0 0 6 0',
             sortableColumns: false,
-            plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid', allowColumnPermission: true }],
+            plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             selModel: { mode: 'SINGLE' },
             viewConfig: {
@@ -436,6 +440,10 @@ Ext.define('Hui.view.content.Forum', {
                     if (choice !== 'yes') {
                         return;
                     }
+                    if (topicActingId === record.get('id')) {
+                        return;
+                    }
+                    topicActingId = record.get('id');
                     Hui.util.Api.request({
                         url: 'admin/forum/topics/' + record.get('id'),
                         method: 'DELETE'
@@ -445,6 +453,8 @@ Ext.define('Hui.view.content.Forum', {
                         ReloadGrid();
                     }).catch(function (error) {
                         Ext.toast(error.title || '删除失败 (' + error.status + ')');
+                    }).finally(function () {
+                        topicActingId = null;
                     });
                 });
         }
@@ -456,6 +466,10 @@ Ext.define('Hui.view.content.Forum', {
                     if (choice !== 'yes') {
                         return;
                     }
+                    if (replyActingId === record.get('id')) {
+                        return;
+                    }
+                    replyActingId = record.get('id');
                     Hui.util.Api.request({
                         url: 'admin/forum/replies/' + record.get('id'),
                         method: 'DELETE'
@@ -465,6 +479,8 @@ Ext.define('Hui.view.content.Forum', {
                         ReloadGrid();
                     }).catch(function (error) {
                         Ext.toast(error.title || '删除失败 (' + error.status + ')');
+                    }).finally(function () {
+                        replyActingId = null;
                     });
                 });
         }

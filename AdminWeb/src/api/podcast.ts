@@ -1,4 +1,4 @@
-import { get, put, del } from '@/utils/request'
+import { get, post, put, del } from '@/utils/request'
 import type { PagedResult } from '@/types/api'
 
 export type PodcastStatus = 'published' | 'auditing' | 'rejected' | 'offline'
@@ -40,3 +40,31 @@ export async function updatePodcastStatusApi(id: string, status: PodcastStatus):
 export async function deletePodcastApi(id: string): Promise<void> {
   return del<void>(`/admin/podcast/podcasts/${id}`)
 }
+
+// 播客分类 PodcastCategory (/api/v1/admin/podcast/categories)
+export interface PodcastCategoryItem {
+  id: string
+  name: string
+  sort: number
+  enabled: boolean
+}
+
+export interface SavePodcastCategoryInput {
+  id?: string | null
+  name: string
+  sort: number
+  enabled: boolean
+}
+
+export async function getPodcastCategoriesApi(): Promise<PodcastCategoryItem[]> {
+  return get<PodcastCategoryItem[]>('/admin/podcast/categories')
+}
+
+export async function savePodcastCategoryApi(input: SavePodcastCategoryInput): Promise<string> {
+  return post<string>('/admin/podcast/categories/save', input)
+}
+
+export async function deletePodcastCategoryApi(id: string): Promise<void> {
+  return del<void>(`/admin/podcast/categories/${id}`)
+}
+

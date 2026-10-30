@@ -133,7 +133,7 @@
           <el-table v-loading="loadingHistory" :data="historyList" border stripe style="width: 100%">
             <el-table-column label="接收人" width="160">
               <template #default="{ row }">
-                <span>{{ row.userName || row.userId || '全体广播' }}</span>
+                <span>{{ row.userName || (row.isBroadcast ? '全体广播' : '未知用户') }}</span>
               </template>
             </el-table-column>
             <el-table-column prop="title" label="通知标题" min-width="180" show-overflow-tooltip>

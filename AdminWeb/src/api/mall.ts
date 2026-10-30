@@ -146,6 +146,7 @@ export interface MallOrderItemProduct {
 }
 
 export interface MallDeliveryInfo {
+  deliveryCompanyId?: string | null
   company: string
   trackingNo: string
   shippedAt: string
@@ -197,8 +198,84 @@ export interface ConfirmPaymentInput {
 }
 
 export interface ShipOrderInput {
-  company: string
+  /** 传主数据 ID 时服务端按承运商建档；只有线下临时承运商才退化为 company 文本 */
+  deliveryCompanyId?: string | null
+  company?: string | null
   trackingNo: string
+}
+
+export interface MallCountryItem {
+  id: string
+  code: string
+  name: string
+  phoneCode?: string | null
+  sort: number
+  enabled: boolean
+}
+
+export interface SaveMallCountryInput {
+  id?: string | null
+  code: string
+  name: string
+  phoneCode?: string | null
+  sort: number
+  enabled: boolean
+}
+
+export interface MallRegionItem {
+  id: string
+  countryId: string
+  parentId?: string | null
+  code: string
+  name: string
+  level: number
+  sort: number
+  enabled: boolean
+}
+
+export interface SaveMallRegionInput {
+  id?: string | null
+  countryId: string
+  parentId?: string | null
+  code: string
+  name: string
+  sort: number
+  enabled: boolean
+}
+
+export interface MallRegionImportItem {
+  code: string
+  name: string
+  parentCode?: string | null
+  level: number
+  sort: number
+  enabled: boolean
+}
+
+export interface ImportMallRegionsResult {
+  total: number
+  inserted: number
+  updated: number
+}
+
+export interface MallDeliveryCompanyItem {
+  id: string
+  code: string
+  name: string
+  website?: string | null
+  trackingUrlTemplate?: string | null
+  sort: number
+  enabled: boolean
+}
+
+export interface SaveMallDeliveryCompanyInput {
+  id?: string | null
+  code: string
+  name: string
+  website?: string | null
+  trackingUrlTemplate?: string | null
+  sort: number
+  enabled: boolean
 }
 
 
@@ -228,6 +305,47 @@ export function saveMallIpApi(data: SaveMallIpInput): Promise<string> {
 
 export function deleteMallIpApi(id: string): Promise<void> {
   return del<void>(`/admin/mall/ips/${id}`)
+}
+
+// 物流与地区主数据
+export function getMallCountriesApi(): Promise<MallCountryItem[]> {
+  return get<MallCountryItem[]>('/admin/mall/countries')
+}
+
+export function saveMallCountryApi(data: SaveMallCountryInput): Promise<string> {
+  return post<string>('/admin/mall/countries/save', data)
+}
+
+export function deleteMallCountryApi(id: string): Promise<void> {
+  return del<void>(`/admin/mall/countries/${id}`)
+}
+
+export function getMallRegionsApi(countryId: string): Promise<MallRegionItem[]> {
+  return get<MallRegionItem[]>('/admin/mall/regions', { countryId })
+}
+
+export function saveMallRegionApi(data: SaveMallRegionInput): Promise<string> {
+  return post<string>('/admin/mall/regions/save', data)
+}
+
+export function importMallRegionsApi(countryId: string, items: MallRegionImportItem[]): Promise<ImportMallRegionsResult> {
+  return post<ImportMallRegionsResult>('/admin/mall/regions/import', { countryId, items })
+}
+
+export function deleteMallRegionApi(id: string): Promise<void> {
+  return del<void>(`/admin/mall/regions/${id}`)
+}
+
+export function getMallDeliveryCompaniesApi(): Promise<MallDeliveryCompanyItem[]> {
+  return get<MallDeliveryCompanyItem[]>('/admin/mall/delivery-companies')
+}
+
+export function saveMallDeliveryCompanyApi(data: SaveMallDeliveryCompanyInput): Promise<string> {
+  return post<string>('/admin/mall/delivery-companies/save', data)
+}
+
+export function deleteMallDeliveryCompanyApi(id: string): Promise<void> {
+  return del<void>(`/admin/mall/delivery-companies/${id}`)
 }
 
 // 商品与 SKU

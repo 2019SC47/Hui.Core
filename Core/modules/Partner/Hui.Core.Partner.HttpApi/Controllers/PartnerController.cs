@@ -1,4 +1,5 @@
 using Hui.Core.HttpApi;
+using Hui.Core.Paging;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Volo.Abp;
@@ -11,6 +12,14 @@ namespace Hui.Core.Partner.Controllers;
 [Route("api/v1/partner")]
 public class PartnerController(IPartnerService partnerService) : BaseApiController
 {
+    [HttpGet("supplier/purchase-orders")]
+    public Task<ApiResponse<PageResult<PartnerPurchaseOrderListDto>>> GetPurchaseOrdersAsync([FromQuery] PartnerPurchaseOrderQueryInput input) =>
+        SuccessAsync(partnerService.GetPurchaseOrdersAsync(CurrentUser.GetId(), GetCompanyId(), input));
+
+    [HttpGet("supplier/purchase-orders/{id:guid}")]
+    public Task<ApiResponse<PartnerPurchaseOrderDetailDto>> GetPurchaseOrderDetailAsync(Guid id) =>
+        SuccessAsync(partnerService.GetPurchaseOrderDetailAsync(CurrentUser.GetId(), GetCompanyId(), id));
+
     [HttpGet("me/companies")]
     public Task<ApiResponse<List<MyCompanyDto>>> GetMyCompaniesAsync() =>
         SuccessAsync(partnerService.GetMyCompaniesAsync(CurrentUser.GetId()));

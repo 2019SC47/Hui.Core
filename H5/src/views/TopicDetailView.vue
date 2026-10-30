@@ -41,6 +41,7 @@ const draft = ref('');
 const knownMentions = ref<KnownMention[]>([]);
 const submitting = ref(false);
 const liking = ref(false);
+const favoriting = ref(false);
 const replyTarget = ref<ForumReplyDto | null>(null);
 const folderPickerOpen = ref(false);
 
@@ -87,6 +88,8 @@ async function load() {
   try {
     topic.value = await forumApi.getTopic(topicId);
     track(RECOMMEND_CONTENT_TYPE.forum, topicId, 'view');
+    // 绑定查询随页面加载一起走：只挂在 mounted 时瞬时失败会让投票区消失且重试也无法找回
+    void loadPollBinding();
     await reloadReplies();
   } catch {
     error.value = true;
@@ -104,7 +107,6 @@ async function loadPollBinding() {
 
 onMounted(() => {
   void load();
-  void loadPollBinding();
 });
 
 useDwellTrack(RECOMMEND_CONTENT_TYPE.forum, () => (topic.value ? topicId : null));
@@ -127,6 +129,9 @@ function cancelReply() {
 }
 
 async function submitReply() {
+  if (submitting.value) {
+    return;
+  }
   const content = draft.value.trim();
   if (!requireLogin()) {
     return;
@@ -179,16 +184,21 @@ async function toggleLike() {
 }
 
 async function toggleFavorite() {
-  if (!topic.value || !requireLogin()) {
+  if (!topic.value || favoriting.value || !requireLogin()) {
     return;
   }
-  const result = await forumApi.toggleFavorite(topicId);
-  topic.value.favorited = result.active;
-  topic.value.favoriteCount = result.count;
-  if (result.active) {
-    track(RECOMMEND_CONTENT_TYPE.forum, topicId, 'favorite');
+  favoriting.value = true;
+  try {
+    const result = await forumApi.toggleFavorite(topicId);
+    topic.value.favorited = result.active;
+    topic.value.favoriteCount = result.count;
+    if (result.active) {
+      track(RECOMMEND_CONTENT_TYPE.forum, topicId, 'favorite');
+    }
+    showToast(result.active ? '已收藏' : '已取消收藏');
+  } finally {
+    favoriting.value = false;
   }
-  showToast(result.active ? '已收藏' : '已取消收藏');
 }
 
 function openFolderPicker() {

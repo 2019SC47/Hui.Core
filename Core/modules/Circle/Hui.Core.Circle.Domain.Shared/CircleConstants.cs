@@ -56,3 +56,8 @@ public static class CircleLimits
     public const int MaxNameLength = 100;
     public const int MaxDescriptionLength = 1000;
 }
+
+public static class CircleGovernanceActions
+{
+    public const string Recount = "recount";
+}

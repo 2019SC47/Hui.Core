@@ -135,6 +135,10 @@ export const API_PATHS = {
     review: (id: string, requestId: string) => `/api/v2/circles/${id}/join-requests/${requestId}/review`,
     memberRole: (id: string, userId: string) => `/api/v2/circles/${id}/members/${userId}/role`,
     memberRemove: (id: string, userId: string) => `/api/v2/circles/${id}/members/${userId}`,
+    close: (id: string) => `/api/v2/circles/${id}/close`,
+    transferOwner: (id: string) => `/api/v2/circles/${id}/owner/transfer`,
+    latestPoll: (id: string) => `/api/v2/circles/${id}/polls/latest`,
+    bindPoll: (id: string, pollId: string) => `/api/v2/circles/${id}/polls/${pollId}`,
   },
   /**
    * Core PollController（`api/v2/polls`）。Poll 挂在论坛主题与空间帖子下：
@@ -266,6 +270,7 @@ export const API_PATHS = {
     ips: '/api/v1/mall/ips',
     /** 国家与行政区划字典，公开数据、无 Authorize；regions 支持 countryId / parentId 过滤。 */
     countries: '/api/v1/mall/countries',
+    deliveryCompanies: '/api/v1/mall/delivery-companies',
     regions: '/api/v1/mall/regions',
     products: '/api/v1/mall/products',
     product: (id: string) => `/api/v1/mall/products/${id}`,

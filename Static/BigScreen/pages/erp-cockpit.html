@@ -420,21 +420,21 @@
   <div class="query-bar">
     <div class="filter-group">
       <span class="filter-label">生产厂区:</span>
-      <select class="filter-select" id="plantSelect" onchange="handlePlantChange(this.value)">
+      <select aria-label="生产厂区" class="filter-select" id="plantSelect" onchange="handlePlantChange(this.value)">
         <option value="cnc">一号核心数控基地 (CNC Center)</option>
         <option value="assembly">二号智能装配车间 (Assembly Line)</option>
         <option value="sheet">三号精密钣金与表面处理 (Sheet Metal)</option>
       </select>
 
       <span class="filter-label" style="margin-left:8px;">时间周期:</span>
-      <select class="filter-select" id="timePeriod" onchange="refreshData()">
+      <select aria-label="时间周期" class="filter-select" id="timePeriod" onchange="refreshData()">
         <option>今日白班实时 (08:00 - 20:00)</option>
         <option>本周滚动排产 (W41)</option>
         <option>10月份整月累计</option>
       </select>
 
       <span class="filter-label" style="margin-left:8px;">产品族型号:</span>
-      <select class="filter-select" onchange="refreshData()">
+      <select aria-label="产品族型号" class="filter-select" onchange="refreshData()">
         <option>全部产品 (PEMS-X80, M500, T90)</option>
         <option>五轴加工中心主轴总成</option>
         <option>工业高精度旋转伺服模组</option>
@@ -1152,7 +1152,7 @@
           <div style="font-size:16px; font-weight:800; color:#00f2fe; display:flex; align-items:center; gap:8px;">
             <span>❖</span> 机台边缘遥测诊断卡 · ${code}
           </div>
-          <button id="closeHudBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
+          <button aria-label="关闭" id="closeHudBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12px; margin-bottom:14px; background:rgba(0,242,254,0.05); padding:10px; border-radius:6px; border:1px solid rgba(0,242,254,0.15);">
           <div>机台类型: <b style="color:#fff;">${name}</b></div>
@@ -1210,7 +1210,7 @@
           <div style="font-size:16px; font-weight:800; color:#f87171; display:flex; align-items:center; gap:8px;">
             <span>🚨</span> 安灯呼叫阻断处置 · ${id}
           </div>
-          <button id="closeAndonBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
+          <button aria-label="关闭" id="closeAndonBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
         </div>
         <div style="font-size:13px; line-height:1.6; margin-bottom:14px;">
           <div><b>异常项目:</b> ${title}</div>
@@ -1253,7 +1253,7 @@
           <div style="font-size:16px; font-weight:800; color:#00f2fe; display:flex; align-items:center; gap:8px;">
             <span>📦</span> 供应链关键物料在途跟踪 · ${code}
           </div>
-          <button id="closeMatBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
+          <button aria-label="关闭" id="closeMatBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
         </div>
         <div style="font-size:12px; line-height:1.7; margin-bottom:14px; background:rgba(0,242,254,0.05); padding:12px; border-radius:6px; border:1px solid rgba(0,242,254,0.15);">
           <div><b>物料品名:</b> ${name}</div>
@@ -1296,7 +1296,7 @@
           <div style="font-size:16px; font-weight:800; color:#00f2fe; display:flex; align-items:center; gap:8px;">
             <span>❖</span> 产线工单工艺流转卡 · ${orderId}
           </div>
-          <button id="closeWoBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
+          <button aria-label="关闭" id="closeWoBtn" style="background:none; border:none; color:#64748b; font-size:20px; cursor:pointer;">✕</button>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; font-size:12px; margin-bottom:14px; background:rgba(0,242,254,0.05); padding:12px; border-radius:6px; border:1px solid rgba(0,242,254,0.15);">
           <div>产品型号: <b style="color:#fff;">${prod}</b></div>

@@ -136,7 +136,7 @@
   </nav>
   <form class="searchbar" onsubmit="event.preventDefault(); window.AsterStatic.toast('已检索商品库并筛选匹配项');">
     <i class="iconfont icon-sousuo"></i>
-    <input placeholder="搜索周边商品、定制礼品、数字权益" id="mallSearchInput" />
+    <input aria-label="搜索周边商品、定制礼品、数字权益" placeholder="搜索周边商品、定制礼品、数字权益" id="mallSearchInput" />
     <button type="submit">搜索</button>
   </form>
   <div class="top-actions">
@@ -217,12 +217,12 @@
     </article>
 
     <article class="product-card" data-cat="clothing">
-      <div class="product-thumb" onclick="quickViewProduct('Aster 重磅精梳棉刺绣连帽卫衣', '¥189', '420g 重磅精梳棉，胸前哑光微刺绣 Logo，双层防风连帽', '../../assets/images/cover-01.png')">
-        <img src="../../assets/images/cover-01.png" alt="卫衣" />
+      <div class="product-thumb" onclick="quickViewProduct('Aster 重磅精梳棉刺绣连帽卫衣', '¥189', '420g 重磅精梳棉，胸前哑光微刺绣 Logo，双层防风连帽', '../../assets/images/cover-03.png')">
+        <img src="../../assets/images/cover-03.png" alt="卫衣" />
         <span class="badge-tag" style="position:absolute; top:8px; left:8px; background:#10b981;">会员专享</span>
       </div>
       <div class="product-body">
-        <h3 class="product-title" onclick="quickViewProduct('Aster 重磅精梳棉刺绣连帽卫衣', '¥189', '420g 重磅精梳棉，胸前哑光微刺绣 Logo，双层防风连帽', '../../assets/images/cover-01.png')">Aster 重磅精梳棉刺绣连帽卫衣</h3>
+        <h3 class="product-title" onclick="quickViewProduct('Aster 重磅精梳棉刺绣连帽卫衣', '¥189', '420g 重磅精梳棉，胸前哑光微刺绣 Logo，双层防风连帽', '../../assets/images/cover-03.png')">Aster 重磅精梳棉刺绣连帽卫衣</h3>
         <p class="product-desc">曜石黑 / 极客灰 · S 至 XXL · 保暖透气立体剪裁。</p>
         <div class="price-action-row">
           <div>
@@ -287,12 +287,12 @@
     </article>
 
     <article class="product-card" data-cat="vip">
-      <div class="product-thumb" onclick="quickViewProduct('Aster 动态全息架构师专属徽章与头像框 (年度)', '¥49', '支持论坛、视频、个人空间全端全息流光动效展示', '../../assets/images/cover-01.png')">
-        <img src="../../assets/images/cover-01.png" alt="数字徽章" />
+      <div class="product-thumb" onclick="quickViewProduct('Aster 动态全息架构师专属徽章与头像框 (年度)', '¥49', '支持论坛、视频、个人空间全端全息流光动效展示', '../../assets/images/cover-02.png')">
+        <img src="../../assets/images/cover-02.png" alt="数字徽章" />
         <span class="badge-tag" style="position:absolute; top:8px; left:8px; background:#e11d48;">数字权益</span>
       </div>
       <div class="product-body">
-        <h3 class="product-title" onclick="quickViewProduct('Aster 动态全息架构师专属徽章与头像框 (年度)', '¥49', '支持论坛、视频、个人空间全端全息流光动效展示', '../../assets/images/cover-01.png')">全息架构师专属动态头像框 (年卡)</h3>
+        <h3 class="product-title" onclick="quickViewProduct('Aster 动态全息架构师专属徽章与头像框 (年度)', '¥49', '支持论坛、视频、个人空间全端全息流光动效展示', '../../assets/images/cover-02.png')">全息架构师专属动态头像框 (年卡)</h3>
         <p class="product-desc">全站尊贵流光标识，可用 4,000 技术积分抵扣兑换。</p>
         <div class="price-action-row">
           <div>
@@ -345,9 +345,9 @@
 <!-- 商品快速预览与购买 Quick View 模态窗 -->
 <div id="productQuickViewModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.6); backdrop-filter:blur(6px); z-index:999999; align-items:center; justify-content:center;">
   <div style="background:var(--surface, #fff); border:1px solid var(--line); border-radius:14px; width:90%; max-width:540px; padding:24px; box-shadow:0 20px 50px rgba(0,0,0,0.3); position:relative;">
-    <button onclick="closeQuickView()" style="position:absolute; top:16px; right:16px; background:none; border:none; font-size:20px; cursor:pointer; color:var(--muted);">✕</button>
+    <button aria-label="关闭" onclick="closeQuickView()" style="position:absolute; top:16px; right:16px; background:none; border:none; font-size:20px; cursor:pointer; color:var(--muted);">✕</button>
     <div style="display:flex; gap:16px; margin-bottom:16px;">
-      <img id="qvThumb" src="" style="width:120px; height:120px; object-fit:cover; border-radius:8px; background:var(--surface2);" />
+      <img id="qvThumb" src="" alt="" style="width:120px; height:120px; object-fit:cover; border-radius:8px; background:var(--surface2);" />
       <div>
         <h3 id="qvTitle" style="margin:0 0 8px; font-size:17px; font-weight:800; color:var(--text);"></h3>
         <div id="qvPrice" style="font-size:22px; font-weight:900; color:var(--accent, #e11d48); font-family:monospace; margin-bottom:6px;"></div>
@@ -381,6 +381,7 @@
     document.getElementById('qvPrice').textContent = price;
     document.getElementById('qvDesc').textContent = desc;
     document.getElementById('qvThumb').src = thumb;
+    document.getElementById('qvThumb').alt = `商品预览：${title}`;
     const modal = document.getElementById('productQuickViewModal');
     modal.style.display = 'flex';
   }

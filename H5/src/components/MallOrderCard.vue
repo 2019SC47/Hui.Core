@@ -4,7 +4,7 @@ import { computed } from 'vue';
 import MallPrice from '@/components/MallPrice.vue';
 import { useCountdown } from '@/composables/useCountdown';
 import type { MallOrderDto } from '@/types/shop';
-import { orderStatusClass, orderStatusText } from '@/utils/mall';
+import { orderPayClosedTip, orderPayDeadline, orderStatusClass, orderStatusText } from '@/utils/mall';
 import { afterSaleStatusClass, afterSaleStatusText } from '@/utils/mallAfterSale';
 import { formatDateTime } from '@/utils/format';
 
@@ -14,10 +14,10 @@ const emit = defineEmits<{ expired: [] }>();
 const payable = computed(() => props.order.orderStatus === 0 || props.order.orderStatus === 1);
 
 /** 待付款与待付尾款都按 expireAt 倒计时；尾款阶段的 expireAt 即 Core 写入的尾款截止时间 */
-const deadline = computed(() =>
-  props.order.orderStatus === 0 || props.order.orderStatus === 1 ? props.order.expireAt : null,
-);
-const { remaining } = useCountdown(() => deadline.value, () => emit('expired'));
+const { remaining, expired } = useCountdown(() => orderPayDeadline(props.order), () => emit('expired'));
+
+/** 归零后只说明订单正在等待系统关闭，状态仍等列表重拉后由服务端返回 */
+const closedTip = computed(() => (expired.value ? orderPayClosedTip(props.order.orderStatus) : ''));
 
 const payLabel = computed(() => {
   if (props.order.orderStatus === 1) {
@@ -79,6 +79,7 @@ const afterSaleBadge = computed(() =>
         <MallPrice :value="payAmount" />
       </div>
       <span v-if="remaining" class="ocard-count num">剩 {{ remaining }}</span>
+      <span v-else-if="closedTip" class="ocard-count ocard-count--warn num">{{ closedTip }}</span>
       <span v-else-if="order.orderStatus === 0" class="ocard-count num">{{ formatDateTime(order.createdAt) }} 下单</span>
     </div>
   </router-link>
@@ -202,5 +203,9 @@ const afterSaleBadge = computed(() =>
 .ocard-count {
   color: var(--h5-primary);
   font-size: 12px;
+}
+
+.ocard-count--warn {
+  color: var(--h5-warning);
 }
 </style>

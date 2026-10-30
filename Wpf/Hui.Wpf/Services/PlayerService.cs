@@ -425,8 +425,6 @@ public sealed class PlayerService : IDisposable
     {
         try
         {
-            var directory = Path.GetDirectoryName(StatePath);
-            if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
             var snapshot = new PlayerSnapshot
             {
                 Queue = Queue.ToList(),
@@ -435,7 +433,7 @@ public sealed class PlayerService : IDisposable
                 Mode = _mode,
                 Volume = _audio.Volume
             };
-            File.WriteAllText(StatePath, JsonSerializer.Serialize(snapshot, JsonOptions));
+            AtomicFile.WriteAllText(StatePath, JsonSerializer.Serialize(snapshot, JsonOptions));
         }
         catch (IOException)
         {

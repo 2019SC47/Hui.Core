@@ -48,7 +48,7 @@ export function deletePartnerApi(kind: PartnerKind, id: string): Promise<void> {
 }
 
 export interface AdminOpenSupplierCollaborationInput {
-  orgId?: string | null
+  orgId: string
   supplierId: string
   companyName: string
   unifiedCreditCode?: string | null
@@ -64,6 +64,71 @@ export interface AdminOpenCollaborationResult {
 }
 
 export function openSupplierCollaborationApi(input: AdminOpenSupplierCollaborationInput): Promise<AdminOpenCollaborationResult> {
-  return post('/admin/partner/suppliers/open', input)
+  return post('/admin/partner/invitations', input)
+}
+
+export interface PartnerCompanyAdminItem {
+  id: string
+  name: string
+  unifiedCreditCode?: string | null
+  contactName?: string | null
+  phone?: string | null
+  email?: string | null
+  status: string
+  bindingCount: number
+  memberCount: number
+  createdAt: string
+}
+
+export interface PartnerBindingAdminItem {
+  id: string
+  orgId: string
+  orgName: string
+  bindingType: string
+  businessId: string
+  businessName: string
+  status: string
+  createdAt: string
+}
+
+export interface PartnerMemberAdminItem {
+  memberId: string
+  userId: string
+  account: string
+  displayName: string
+  isOwner: boolean
+  status: string
+  roles: string[]
+  createdAt: string
+}
+
+export interface PartnerCompanyAdminDetail extends PartnerCompanyAdminItem {
+  address?: string | null
+  bindings: PartnerBindingAdminItem[]
+  members: PartnerMemberAdminItem[]
+}
+
+export interface PartnerCompanyQuery {
+  pageIndex: number
+  pageSize: number
+  status?: string
+  keyword?: string
+}
+
+export interface PartnerCompanyStatusInput {
+  status: string
+  reason?: string | null
+}
+
+export function getPartnerCompaniesApi(query: PartnerCompanyQuery): Promise<PagedResult<PartnerCompanyAdminItem>> {
+  return get('/admin/partner/companies', { ...query, keyword: query.keyword?.trim() || undefined })
+}
+
+export function getPartnerCompanyDetailApi(id: string): Promise<PartnerCompanyAdminDetail> {
+  return get(`/admin/partner/companies/${id}`)
+}
+
+export function changePartnerCompanyStatusApi(id: string, input: PartnerCompanyStatusInput): Promise<void> {
+  return post(`/admin/partner/companies/${id}/status`, input)
 }
 

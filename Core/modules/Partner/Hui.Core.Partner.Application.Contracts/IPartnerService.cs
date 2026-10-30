@@ -1,9 +1,14 @@
 using Volo.Abp.Application.Services;
+using Hui.Core.Paging;
 
 namespace Hui.Core.Partner;
 
 public interface IPartnerService : IApplicationService
 {
+    Task<PageResult<PartnerPurchaseOrderListDto>> GetPurchaseOrdersAsync(Guid userId, Guid companyId, PartnerPurchaseOrderQueryInput input);
+
+    Task<PartnerPurchaseOrderDetailDto> GetPurchaseOrderDetailAsync(Guid userId, Guid companyId, Guid orderId);
+
     Task<List<MyCompanyDto>> GetMyCompaniesAsync(Guid userId);
 
     Task<PartnerContextDto> GetContextAsync(Guid userId, Guid companyId);

@@ -28,7 +28,8 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
             currencyMap = {},
             currencyCandidates = [],
             currentInquiry = null,
-            currentComparison = null;
+            currentComparison = null,
+            submittingId = null;
 
         var STATUS_TEXT = {
             DRAFT: '草稿',
@@ -1353,6 +1354,10 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                     if (choice !== 'yes') {
                         return;
                     }
+                    if (submittingId === record.get('id')) {
+                        return;
+                    }
+                    submittingId = record.get('id');
                     Hui.util.Api.request({
                         url: 'admin/erp/quotations/' + record.get('id') + '/submit',
                         method: 'POST',
@@ -1363,6 +1368,8 @@ Ext.define('Hui.view.erp.purchase.Quotation', {
                         loadComparison();
                     }).catch(function (error) {
                         Ext.toast(error.title || '提交失败 (' + error.status + ')');
+                    }).finally(function () {
+                        submittingId = null;
                     });
                 });
         }

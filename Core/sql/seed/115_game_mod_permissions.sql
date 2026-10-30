@@ -1,27 +1,12 @@
--- 115_game_mod_permissions.sql: 游戏模组社区权限登记
+-- 115_game_mod_permissions.sql: 游戏模组社区治理权限
+-- 与 109/110 同批范式：sys_api_action 的行由 ApiActionSyncService 启动时登记，此处只按路由补权限码。
 
-insert into sys_api_action (
-    id, system_code, business_system_code, name, permission_code,
-    http_method, api_path, is_public, enabled, created_at)
-values
-    (md5('aster.api.admin.game_mod.manage.get')::uuid, 'admin', 'community', '模组管理-查询', 'game.mod.manage', 'GET', '/api/v1/admin/mods', false, true, now()),
-    (md5('aster.api.admin.game_mod.manage.status')::uuid, 'admin', 'community', '模组管理-状态治理', 'game.mod.manage', 'POST', '/api/v1/admin/mods/*/status', false, true, now())
-on conflict (id) do update set
-    permission_code = excluded.permission_code,
-    http_method = excluded.http_method,
-    api_path = excluded.api_path,
-    enabled = excluded.enabled;
+insert into sys_role_permission(role_id, permission_code, created_at)
+select role.id, 'game.mod.manage', now()
+  from sys_role role
+ where role.code in ('SYSTEM_ADMIN', 'COMMUNITY_ADMIN', 'CONTENT_ADMIN')
+on conflict do nothing;
 
-insert into sys_role_permission (id, role_id, permission_code, created_at)
-select
-    md5('aster.role_perm.admin.' || p.code)::uuid,
-    r.id,
-    p.code,
-    now()
-from sys_role r
-cross join (
-    values
-        ('game.mod.manage')
-) as p(code)
-where r.code = 'ADMINISTRATOR'
-on conflict (role_id, permission_code) do nothing;
+update sys_api_action
+   set permission_code = 'game.mod.manage', updated_at = now()
+ where url like '/api/v1/admin/mods%';

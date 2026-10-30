@@ -68,8 +68,9 @@
             </div>
           </div>
 
+          <ErrorState v-if="typesError" @retry="loadTypes" class="type-error" />
           <EmptyState
-            v-if="filteredTypes.length === 0 && !typesLoading"
+            v-else-if="filteredTypes.length === 0 && !typesLoading"
             description="无匹配字典类型"
           />
         </div>
@@ -145,7 +146,8 @@
               </template>
             </el-table-column>
             <template #empty>
-              <EmptyState :description="activeTypeId ? '当前字典无字典项' : '请先在左侧选择一个字典类型'" />
+              <ErrorState v-if="itemsError" @retry="reloadItems" />
+              <EmptyState v-else :description="activeTypeId ? '当前字典无字典项' : '请先在左侧选择一个字典类型'" />
             </template>
           </el-table>
         </div>
@@ -236,6 +238,8 @@
 
 <script setup lang="ts">
 import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 import { ref, reactive, computed, onMounted } from 'vue'
 import { Plus, Search } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -251,11 +255,13 @@ import {
 } from '@/api/system'
 
 const typesLoading = ref<boolean>(false)
+const typesError = ref<boolean>(false)
 const typeList = ref<DictTypeItem[]>([])
 const typeKeyword = ref<string>('')
 const activeTypeId = ref<string>('')
 
 const itemsLoading = ref<boolean>(false)
+const itemsError = ref<boolean>(false)
 const itemsList = ref<DictItem[]>([])
 
 // 字典类型表单
@@ -305,12 +311,17 @@ const activeType = computed(() => {
 
 async function loadTypes() {
   typesLoading.value = true
+  typesError.value = false
   try {
     const list = await getDictTypesApi()
     typeList.value = list
     if (list.length > 0 && !activeTypeId.value) {
       selectType(list[0])
     }
+  } catch {
+    typesError.value = true
+    typeList.value = []
+    itemsList.value = []
   } finally {
     typesLoading.value = false
   }
@@ -319,11 +330,20 @@ async function loadTypes() {
 async function selectType(item: DictTypeItem) {
   activeTypeId.value = item.id
   itemsLoading.value = true
+  itemsError.value = false
   try {
     itemsList.value = await getDictItemsApi(item.id)
+  } catch {
+    itemsError.value = true
+    itemsList.value = []
   } finally {
     itemsLoading.value = false
   }
+}
+
+function reloadItems() {
+  const current = typeList.value.find(item => item.id === activeTypeId.value)
+  if (current) selectType(current)
 }
 
 // 类型操作

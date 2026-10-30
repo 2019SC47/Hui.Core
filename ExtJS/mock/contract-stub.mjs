@@ -8,6 +8,8 @@
  * 运行：node ExtJS/mock/contract-stub.mjs [port]   默认 5000
  */
 import http from 'node:http';
+// 公文的版次校验和走摘要，桩里的全局 crypto 是 WebCrypto、没有 createHash，一次请求就能打死整个进程
+import crypto from 'node:crypto';
 
 const port = Number(process.argv[2] || 5001);
 const origin = 'http://localhost:1841';
@@ -118,6 +120,24 @@ const roles = [
     {
         id: 'r-lit-mgr', code: 'lit-mgr', name: '小说治理员', description: '只读小说台账，处置要另一个角色',
         enabled: true, fixedRoleIds: [], permCodes: ['literature.manage']
+    },
+    // Core seed/043 把 oa.seal.manage 与 oa.seal.execute 一起给了 SYSTEM_ADMIN/PLATFORM_OPS，
+    // 桩需要一个"能台账不能执行"的账号，才能验页面门控与服务端那条 403 是同一次口径
+    {
+        id: 'r-oa-seal', code: 'oa-seal-mgr', name: '印章管理员', description: '维护印章台账与查看用印申请，执行用印另配',
+        enabled: true, fixedRoleIds: [], permCodes: ['oa.seal.manage']
+    },
+    // Core seed/058 把 oa.vehicle.manage 与 oa.vehicle.dispatch 一起给了 SYSTEM_ADMIN/PLATFORM_OPS，
+    // 同一形态再补一个"能管台账不能派车"的角色，验两张页面的门控与服务端 403 是同一次口径
+    {
+        id: 'r-oa-vehicle', code: 'oa-vehicle-mgr', name: '车辆管理员', description: '维护车辆台账与查看用车申请，派车调度另配',
+        enabled: true, fixedRoleIds: [], permCodes: ['oa.vehicle.manage']
+    },
+    // Core seed/050 把 oa.supply.manage / oa.supply.stock-in / oa.supply.issue 一起给了 SYSTEM_ADMIN/PLATFORM_OPS，
+    // 同一形态再补一个"能管台账不能补库存/发放"的角色，验两张页面的门控与服务端 403 是同一次口径
+    {
+        id: 'r-oa-supply', code: 'oa-supply-mgr', name: '用品管理员', description: '维护办公用品台账与查看领用申请，补库存与发放另配',
+        enabled: true, fixedRoleIds: [], permCodes: ['oa.supply.manage']
     }
 ];
 
@@ -148,7 +168,46 @@ const apiActions = [
     { id: 'a11', name: '物料分类清单', controller: 'ErpMasterAdminController', action: 'GetMaterialCategoriesAsync', httpMethod: 'GET', url: '/api/v1/admin/erp/material-categories/tree', authType: 'Authenticated', roleCode: null, permissionCode: 'erp.master.material-category', enabled: true },
     // Core 的 ApiActionSyncService 会把这两条也登记进 sys_api_action，但它们不挂权限码：中间件固定放行
     { id: 'a12', name: '我的组织清单', controller: 'OrgController', action: 'GetMyOrgsAsync', httpMethod: 'GET', url: '/api/v1/admin/system/orgs/mine', authType: 'Authenticated', roleCode: null, permissionCode: null, enabled: true },
-    { id: 'a13', name: '免密切换组织', controller: 'OrgController', action: 'SwitchAsync', httpMethod: 'POST', url: '/api/v1/admin/system/orgs/switch', authType: 'Authenticated', roleCode: null, permissionCode: null, enabled: true }
+    { id: 'a13', name: '免密切换组织', controller: 'OrgController', action: 'SwitchAsync', httpMethod: 'POST', url: '/api/v1/admin/system/orgs/switch', authType: 'Authenticated', roleCode: null, permissionCode: null, enabled: true },
+    // OA 用印五条端点，权限码逐字照 Core/sql/seed/043_oa_seal_permissions.sql 的两条 UPDATE：
+    // seals 与 seal-requests 全部落 oa.seal.manage，只有 POST seal-requests/{id}/execute 落 oa.seal.execute
+    { id: 'a14', name: '印章台账列表', controller: 'OaSealAdminController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/seals', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.seal.manage', enabled: true },
+    { id: 'a15', name: '保存印章', controller: 'OaSealAdminController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/seals/save', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.seal.manage', enabled: true },
+    { id: 'a16', name: '用印申请列表', controller: 'OaSealRequestAdminController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/seal-requests', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.seal.manage', enabled: true },
+    { id: 'a17', name: '用印申请详情', controller: 'OaSealRequestAdminController', action: 'GetAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/seal-requests/{id}', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.seal.manage', enabled: true },
+    { id: 'a18', name: '执行用印', controller: 'OaSealRequestAdminController', action: 'ExecuteAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/seal-requests/{id}/execute', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.seal.execute', enabled: true },
+    // OA 车辆六条端点，权限码逐字照 Core/sql/seed/058_oa_vehicle_permissions.sql 的两条 UPDATE：
+    // vehicles% 与 vehicle-requests% 的 GET 落 oa.vehicle.manage；
+    // POST vehicle-requests/{id}/dispatch 与 vehicle-dispatches%（出车/归车）落 oa.vehicle.dispatch
+    { id: 'a19', name: '车辆台账列表', controller: 'OaVehicleAdminController', action: 'GetVehiclesAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/vehicles', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.vehicle.manage', enabled: true },
+    { id: 'a20', name: '保存车辆', controller: 'OaVehicleAdminController', action: 'SaveVehicleAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/vehicles/save', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.vehicle.manage', enabled: true },
+    { id: 'a21', name: '用车申请列表', controller: 'OaVehicleAdminController', action: 'GetRequestsAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/vehicle-requests', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.vehicle.manage', enabled: true },
+    { id: 'a22', name: '派车', controller: 'OaVehicleAdminController', action: 'DispatchAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/vehicle-requests/{id}/dispatch', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.vehicle.dispatch', enabled: true },
+    { id: 'a23', name: '出车', controller: 'OaVehicleAdminController', action: 'DepartAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/vehicle-dispatches/{id}/depart', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.vehicle.dispatch', enabled: true },
+    { id: 'a24', name: '归车', controller: 'OaVehicleAdminController', action: 'ReturnAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/vehicle-dispatches/{id}/return', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.vehicle.dispatch', enabled: true },
+    // OA 资产与证照台账：056/053 各只登记一个页面码，两条 UPDATE 覆盖 seals 之外的 assets%/certificates%，
+    // ApiActionSyncService.cs:220-221 也有同码专属分支（不落 oa.manage 兜底）⇒ 接口码与种子一致，无二级动作码
+    { id: 'a25', name: '资产台账列表', controller: 'OaAssetAdminController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/assets', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.asset.manage', enabled: true },
+    { id: 'a26', name: '保存资产', controller: 'OaAssetAdminController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/assets/save', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.asset.manage', enabled: true },
+    { id: 'a27', name: '证照台账列表', controller: 'OaCertificateAdminController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/certificates', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.certificate.manage', enabled: true },
+    { id: 'a28', name: '保存证照', controller: 'OaCertificateAdminController', action: 'SaveAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/certificates/save', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.certificate.manage', enabled: true },
+    // OA 办公用品七条端点，权限码逐字照 Core/sql/seed/050_oa_supply_permissions.sql 的三条 UPDATE：
+    // supplies% / supply-requests% / supply-flows% 落 oa.supply.manage；
+    // POST supplies/{id}/receive 落 oa.supply.stock-in；POST supply-requests/{id}/issue 落 oa.supply.issue
+    { id: 'a29', name: '办公用品列表', controller: 'OaSupplyAdminController', action: 'GetSuppliesAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/supplies', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.supply.manage', enabled: true },
+    { id: 'a30', name: '保存办公用品', controller: 'OaSupplyAdminController', action: 'SaveSupplyAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/supplies/save', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.supply.manage', enabled: true },
+    { id: 'a34', name: '用品补库存', controller: 'OaSupplyAdminController', action: 'ReceiveAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/supplies/{id}/receive', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.supply.stock-in', enabled: true },
+    { id: 'a35', name: '领用申请列表', controller: 'OaSupplyAdminController', action: 'GetRequestsAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/supply-requests', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.supply.manage', enabled: true },
+    { id: 'a36', name: '领用申请详情', controller: 'OaSupplyAdminController', action: 'GetRequestAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/supply-requests/{id}', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.supply.manage', enabled: true },
+    { id: 'a37', name: '领用发放', controller: 'OaSupplyAdminController', action: 'IssueAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/supply-requests/{id}/issue', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.supply.issue', enabled: true },
+    { id: 'a38', name: '库存流水列表', controller: 'OaSupplyAdminController', action: 'GetFlowsAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/supply-flows', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.supply.manage', enabled: true },
+    // OA 访客三条端点：060 只有一条 UPDATE，按 url 前缀 /api/v1/admin/oa/visitors% 把列表与两个办理写
+    // 全归到 oa.visitor.manage（ApiActionSyncService.cs:228 同一专属分支，不落 oa.manage 兜底）
+    // ⇒ 读与办理同码，页面没有第二档动作码可门控，能进这一页就能办到访/离开。
+    // 路由与动作名照 OaVisitorAdminController.cs:13-23；Core 的 id 带 :guid 约束，桩种子沿用可读短 id（同级 OA 块同此口径）。
+    { id: 'a39', name: '访客申请列表', controller: 'OaVisitorAdminController', action: 'GetListAsync', httpMethod: 'GET', url: '/api/v1/admin/oa/visitors', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.visitor.manage', enabled: true },
+    { id: 'a40', name: '办理到访', controller: 'OaVisitorAdminController', action: 'ArriveAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/visitors/{id}/arrive', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.visitor.manage', enabled: true },
+    { id: 'a41', name: '办理离开', controller: 'OaVisitorAdminController', action: 'LeaveAsync', httpMethod: 'POST', url: '/api/v1/admin/oa/visitors/{id}/leave', authType: 'Authenticated', roleCode: null, permissionCode: 'oa.visitor.manage', enabled: true }
 ];
 
 // 桩专属：Core 的 sys_function_action 行（编码与名称取自 seed/026_adminweb_resources.sql 的 action_data），
@@ -198,7 +257,21 @@ const functionActions = [
     // 120 还种了三颗同码按钮（extjs work / extjs comment / admin content.literature），那是 menu_id 为空时的回落路径；
     // 桩只用 menuCode 表达归属，且两个 extjs 叶子同挂 literature.manage，目录里本来就合成同一项，不另造按钮表。
     // 110 的 literature.manage 不加进这里：它仍没有 menu_id，进目录靠的是 118/119 的菜单行本身（Core 的目录合并规则未改）。
-    { code: 'literature.audit', name: '小说内容治理', menuCode: 'literature.work', enabled: true }
+    { code: 'literature.audit', name: '小说内容治理', menuCode: 'literature.work', enabled: true },
+    // 043_oa_seal_permissions.sql 登记「执行用印」时同样没有写 menu_id（表头那句「客户端页面落地前不提前创建菜单」），
+    // 而 MenuService 的目录合并只收能定位到菜单的动作 ⇒ oa.seal.execute 在角色页勾不到。
+    // 桩按 Core 现状保真：menuCode 留 null，与 120 之前的 literature.audit 同一形态，已把这条回抛给 Core。
+    { code: 'oa.seal.execute', name: '执行用印', menuCode: null, enabled: true },
+    // 058_oa_vehicle_permissions.sql 登记 oa.vehicle.dispatch 时同样没有写 menu_id（与 043 表头同一句口径），
+    // 桩按 Core 现状保真：menuCode 留 null，与 oa.seal.execute 同一形态，已把这条回抛给 Core
+    { code: 'oa.vehicle.dispatch', name: '车辆调度', menuCode: null, enabled: true },
+    // 050_oa_supply_permissions.sql 登记 oa.supply.stock-in 时没有 menu_id，也没有同码 sys_menu_button ⇒ 进不了目录；
+    // 动作名逐字取 050 的 sys_function_action.name「用品补库存」。桩按 Core 现状保真 menuCode: null，已回抛给 Core。
+    { code: 'oa.supply.stock-in', name: '用品补库存', menuCode: null, enabled: true },
+    // 079_adminweb_oa_admin_resources_menu.sql 种了一颗同码按钮 oa.supply.issue「领用发放」挂在菜单 oa.supply 下，
+    // 这就是 menu_id 为空时的回落路径 ⇒ 目录里能定位到 oa.supply 叶。动作名同 050 的「用品发放」（079 按钮名「领用发放」），
+    // 桩按可定位写法挂 menuCode: 'oa.supply'。
+    { code: 'oa.supply.issue', name: '用品发放', menuCode: 'oa.supply', enabled: true }
 ];
 
 // Core 的 GET /admin/system/menus 返回扁平 MenuDto[]（只按 Sort 排序），树由调用方组装
@@ -2112,6 +2185,621 @@ function oaRevisionDto(x) {
     };
 }
 
+// ===== OA 印章台账与用印申请执行（admin/oa/seals + admin/oa/seal-requests）桩种子 =====
+// 印章没有状态机，只有 enabled 布尔；申请 status 用 OaRequestStatuses（0草稿/1待审/2通过/3驳回/4撤销），
+// executionStatus 只有 PENDING / EXECUTED —— Core 的驳回与撤销都不写它（OaSealAdminService.ExecuteAsync 是唯一写点），
+// 所以页面必须"status==2 且 PENDING"两个条件一起看，只看一个都会出错误入口。
+// 单号形状照 OaSealRequestService.BuildRequestNo：OASEAL + yyyyMMdd + 序号，整串大写并截断到 24 位。
+const oaSealAt = (days) => new Date(Date.parse('2026-10-10T01:00:00Z') - days * 864e5).toISOString();
+const oaSealUser = (i) => employees[i].userId;
+const oaSealDept = (i) => employees[i].deptId;
+
+const oaSeals = [
+    { id: 'oa-seal-1', orgId: 'o-root', code: 'HUI-ZS-001', name: '宁波港东南物流集团公章', keeperEmployeeId: 'emp-002', enabled: true, revision: 1, createdAt: oaSealAt(30), updatedAt: oaSealAt(6) },
+    { id: 'oa-seal-2', orgId: 'o-root', code: 'HUI-HT-002', name: '合同专用章', keeperEmployeeId: 'emp-003', enabled: true, revision: 0, createdAt: oaSealAt(24), updatedAt: null },
+    { id: 'oa-seal-3', orgId: 'o-root', code: 'HUI-CW-003', name: '财务专用章', keeperEmployeeId: 'emp-006', enabled: false, revision: 2, createdAt: oaSealAt(20), updatedAt: oaSealAt(2) },
+    // 保管人那行员工记录已经不在了：Core 是 LeftJoin 且没有兜底，DTO 里 keeperName 直接给 null 而不是空串
+    { id: 'oa-seal-4', orgId: 'o-root', code: 'HUI-ZS-999', name: '已注销分公司公章', keeperEmployeeId: 'emp-888', enabled: false, revision: 3, createdAt: oaSealAt(60), updatedAt: oaSealAt(40) },
+    // 名称含 HTML 尖括号，长文本列必须走 qtip 转义；这条同时是 o-zs 组织的，用来验列表的组织作用域
+    { id: 'oa-seal-5', orgId: 'o-zs', code: 'HUI-ZG-002', name: '舟山作业部公章（<内部>）', keeperEmployeeId: 'emp-001', enabled: true, revision: 0, createdAt: oaSealAt(12), updatedAt: null }
+];
+
+const oaSealRequests = [
+    {
+        id: 'oa-seal-req-1', orgId: 'o-root', requestNo: 'OASEAL20261009000001',
+        applicantUserId: oaSealUser(1), employeeId: 'emp-002', departmentId: oaSealDept(1), sealId: 'oa-seal-1',
+        documentTitle: '关于调整采购比价流程的通知', copies: 3, purpose: '对外发送比价结果确认函，需加盖集团公章三份。',
+        status: 2, executionStatus: 'PENDING', workflowInstanceId: null, submittedAt: oaSealAt(5), approvedAt: oaSealAt(4),
+        canceledAt: null, usedAt: null, usedBy: null, actualCopies: null, executeCommandId: null, revision: 2, createdAt: oaSealAt(6)
+    },
+    {
+        id: 'oa-seal-req-2', orgId: 'o-root', requestNo: 'OASEAL20261008000002',
+        applicantUserId: oaSealUser(2), employeeId: 'emp-003', departmentId: oaSealDept(2), sealId: 'oa-seal-1',
+        documentTitle: '2026 年度仓储服务合同', copies: 5, purpose: '合同签订用章，双方各执两份、备案一份。',
+        status: 2, executionStatus: 'EXECUTED', workflowInstanceId: null, submittedAt: oaSealAt(8), approvedAt: oaSealAt(7),
+        canceledAt: null, usedAt: oaSealAt(3), usedBy: oaSealUser(0), actualCopies: 5,
+        executeCommandId: 'oa-seal-cmd-exec-1', revision: 4, createdAt: oaSealAt(9)
+    },
+    {
+        id: 'oa-seal-req-3', orgId: 'o-root', requestNo: 'OASEAL20261007000003',
+        applicantUserId: oaSealUser(6), employeeId: 'emp-007', departmentId: oaSealDept(6), sealId: 'oa-seal-2',
+        documentTitle: '关于新增供应商的备案申请', copies: 2, purpose: '审批中，先登记待用印。',
+        status: 1, executionStatus: 'PENDING', workflowInstanceId: null, submittedAt: oaSealAt(2), approvedAt: null,
+        canceledAt: null, usedAt: null, usedBy: null, actualCopies: null, executeCommandId: null, revision: 1, createdAt: oaSealAt(3)
+    },
+    {
+        id: 'oa-seal-req-4', orgId: 'o-root', requestNo: 'OASEAL20261006000004',
+        applicantUserId: oaSealUser(7), employeeId: 'emp-008', departmentId: oaSealDept(7), sealId: 'oa-seal-2',
+        documentTitle: '关于报废闲置设备的申请', copies: 1, purpose: '已被驳回，执行状态仍是 PENDING，页面不能只按执行状态开门。',
+        status: 3, executionStatus: 'PENDING', workflowInstanceId: null, submittedAt: oaSealAt(4), approvedAt: null,
+        canceledAt: null, usedAt: null, usedBy: null, actualCopies: null, executeCommandId: null, revision: 2, createdAt: oaSealAt(5)
+    },
+    {
+        id: 'oa-seal-req-5', orgId: 'o-root', requestNo: 'OASEAL20261005000005',
+        applicantUserId: oaSealUser(8), employeeId: 'emp-009', departmentId: oaSealDept(8), sealId: 'oa-seal-1',
+        documentTitle: '关于借用展示样机的申请', copies: 2, purpose: '申请人自行撤销，执行状态同样没被改写。',
+        status: 4, executionStatus: 'PENDING', workflowInstanceId: null, submittedAt: oaSealAt(6), approvedAt: null,
+        canceledAt: oaSealAt(5), usedAt: null, usedBy: null, actualCopies: null, executeCommandId: null, revision: 2, createdAt: oaSealAt(7)
+    },
+    {
+        id: 'oa-seal-req-6', orgId: 'o-root', requestNo: 'OASEAL20261004000006',
+        applicantUserId: oaSealUser(9), employeeId: 'emp-010', departmentId: oaSealDept(9), sealId: 'oa-seal-2',
+        documentTitle: '关于参加行业展会的介绍材料', copies: 4, purpose: '还没提交审批。',
+        status: 0, executionStatus: 'PENDING', workflowInstanceId: null, submittedAt: null, approvedAt: null,
+        canceledAt: null, usedAt: null, usedBy: null, actualCopies: null, executeCommandId: null, revision: 0, createdAt: oaSealAt(6)
+    },
+    {
+        id: 'oa-seal-req-7', orgId: 'o-root', requestNo: 'OASEAL20261003000007',
+        applicantUserId: oaSealUser(11), employeeId: 'emp-012', departmentId: oaSealDept(11), sealId: 'oa-seal-3',
+        documentTitle: '关于开具银行资信证明的申请', copies: 1, purpose: '审批通过了，但财务专用章已停用，执行要撞印章那条守卫。',
+        status: 2, executionStatus: 'PENDING', workflowInstanceId: null, submittedAt: oaSealAt(3), approvedAt: oaSealAt(2),
+        canceledAt: null, usedAt: null, usedBy: null, actualCopies: null, executeCommandId: null, revision: 2, createdAt: oaSealAt(4)
+    },
+    {
+        // 员工行缺失：Core 的申请查询对 OaSeal 和 SEmployee 都是 Inner join，孤儿申请在列表和详情里都不存在
+        id: 'oa-seal-req-8', orgId: 'o-root', requestNo: 'OASEAL20261002000008',
+        applicantUserId: oaSealUser(12), employeeId: 'emp-999', departmentId: 'd-it-ops', sealId: 'oa-seal-1',
+        documentTitle: '历史遗留：申请人员工记录已删除', copies: 2, purpose: '用来验证 Inner join 把孤儿挡在门外。',
+        status: 2, executionStatus: 'PENDING', workflowInstanceId: null, submittedAt: oaSealAt(10), approvedAt: oaSealAt(9),
+        canceledAt: null, usedAt: null, usedBy: null, actualCopies: null, executeCommandId: null, revision: 2, createdAt: oaSealAt(11)
+    },
+    {
+        // 下面两条是给写探针留的可执行现场：份数 1 与 8，覆盖"上限拦截"和"版本冲突"两种收尾
+        id: 'oa-seal-req-9', orgId: 'o-root', requestNo: 'OASEAL20261001000009',
+        applicantUserId: oaSealUser(3), employeeId: 'emp-004', departmentId: oaSealDept(3), sealId: 'oa-seal-2',
+        documentTitle: '关于签订冷链运输服务合同', copies: 1, purpose: '一份原件交付承运方。',
+        status: 2, executionStatus: 'PENDING', workflowInstanceId: null, submittedAt: oaSealAt(2), approvedAt: oaSealAt(1),
+        canceledAt: null, usedAt: null, usedBy: null, actualCopies: null, executeCommandId: null, revision: 2, createdAt: oaSealAt(2)
+    },
+    {
+        id: 'oa-seal-req-10', orgId: 'o-root', requestNo: 'OASEAL20260930000010',
+        applicantUserId: oaSealUser(4), employeeId: 'emp-005', departmentId: oaSealDept(4), sealId: 'oa-seal-1',
+        documentTitle: '关于集团年度审计资料报送', copies: 8, purpose: '审计资料一套八份，需公章与法人章。',
+        status: 2, executionStatus: 'PENDING', workflowInstanceId: null, submittedAt: oaSealAt(3), approvedAt: oaSealAt(2),
+        canceledAt: null, usedAt: null, usedBy: null, actualCopies: null, executeCommandId: null, revision: 2, createdAt: oaSealAt(3)
+    },
+    {
+        id: 'oa-seal-req-11', orgId: 'o-zs', requestNo: 'OASEAL20260929000011',
+        applicantUserId: oaSealUser(0), employeeId: 'emp-001', departmentId: oaSealDept(0), sealId: 'oa-seal-5',
+        documentTitle: '舟山作业部安全整改回复', copies: 2, purpose: '只在 o-zs 组织的登录态下可见。',
+        status: 2, executionStatus: 'PENDING', workflowInstanceId: null, submittedAt: oaSealAt(4), approvedAt: oaSealAt(3),
+        canceledAt: null, usedAt: null, usedBy: null, actualCopies: null, executeCommandId: null, revision: 2, createdAt: oaSealAt(4)
+    }
+];
+
+// 保管人取名与 Core 一致：不过滤 enabled，员工行没了就是 null
+const oaSealKeeper = (id) => employees.find((e) => e.id === id) || null;
+
+const oaSealDtoOf = (seal) => {
+    const keeper = oaSealKeeper(seal.keeperEmployeeId);
+
+    return {
+        id: seal.id, code: seal.code, name: seal.name, keeperEmployeeId: seal.keeperEmployeeId,
+        keeperName: keeper ? keeper.name : null, enabled: seal.enabled, revision: seal.revision,
+        createdAt: seal.createdAt, updatedAt: seal.updatedAt
+    };
+};
+
+const oaSealRequestDtoOf = (row) => {
+    const seal = oaSeals.find((s) => s.id === row.sealId);
+    const employee = employees.find((e) => e.id === row.employeeId);
+
+    return {
+        id: row.id, requestNo: row.requestNo,
+        applicantUserId: row.applicantUserId, employeeId: row.employeeId,
+        applicantName: employee ? employee.name : null, departmentId: row.departmentId,
+        sealId: row.sealId, sealCode: seal ? seal.code : null, sealName: seal ? seal.name : null,
+        documentTitle: row.documentTitle, copies: row.copies, purpose: row.purpose,
+        status: row.status, executionStatus: row.executionStatus, workflowInstanceId: row.workflowInstanceId,
+        submittedAt: row.submittedAt, approvedAt: row.approvedAt, canceledAt: row.canceledAt,
+        usedAt: row.usedAt, usedBy: row.usedBy, actualCopies: row.actualCopies,
+        revision: row.revision, createdAt: row.createdAt
+    };
+};
+
+// ===== OA 车辆台账与派车执行（admin/oa/vehicles + admin/oa/vehicle-requests）桩种子 =====
+// 车辆没有状态机，只有 enabled 布尔；车牌号组织内唯一，保存时 Trim+ToUpperInvariant（OaVehicleAdminService.cs:40）。
+// 申请 status 用 OaRequestStatuses（0草稿/1待审/2通过/3驳回/4撤销）；派车单 status 用 OaVehicleDispatchStatuses
+// （ASSIGNED/DEPARTED/RETURNED）；派车写一条 HELD 的 OaResourceBooking，归车再置 RELEASED（同文件 196-209/322-325）。
+// 单号形状照 OaVehicleRequestService.BuildRequestNo：OAVEH + yyyyMMdd + id，截断到 24 位并大写。
+const oaVhAt = (year, month, day, hour) => new Date(Date.UTC(year, month - 1, day, hour || 1)).toISOString();
+const oaVehicleNo = (day, seq) => ('OAVEH' + day + String(seq).padStart(11, '0')).slice(0, 24);
+const oaVehicleUser = (i) => employees[i].userId;
+
+const oaVehicles = [
+    { id: 'oa-veh-1', orgId: 'o-root', plateNo: '浙B12345', name: '别克 GL8 商务车', capacity: 7, enabled: true, revision: 2, createdAt: oaVhAt(2026, 7, 12), updatedAt: oaVhAt(2026, 10, 5) },
+    { id: 'oa-veh-2', orgId: 'o-root', plateNo: '浙B67890', name: '丰田考斯特中巴', capacity: 23, enabled: true, revision: 0, createdAt: oaVhAt(2026, 7, 22), updatedAt: null },
+    { id: 'oa-veh-3', orgId: 'o-root', plateNo: '浙B24680', name: '五菱面包车', capacity: 5, enabled: false, revision: 3, createdAt: oaVhAt(2026, 8, 1), updatedAt: oaVhAt(2026, 10, 1) },
+    // 名称含 HTML 尖括号：长文本列必须走 qtip 转义，不能把服务端回显当 HTML 执行
+    { id: 'oa-veh-4', orgId: 'o-root', plateNo: '浙B13579', name: '奥迪 A6 & <公务用车>', capacity: 5, enabled: true, revision: 1, createdAt: oaVhAt(2026, 8, 10), updatedAt: oaVhAt(2026, 9, 28) },
+    // 这条是 o-zs 组织的，用来验列表的组织作用域（orgId 不匹配就不出现）
+    { id: 'oa-veh-5', orgId: 'o-zs', plateNo: '浙L88888', name: '舟山作业部皮卡', capacity: 5, enabled: true, revision: 0, createdAt: oaVhAt(2026, 9, 1), updatedAt: null }
+];
+
+// request.vehicleId 是"申请上预选的车辆"（派车时会写成实际派给的车辆），派车单车辆另由 FillDispatchAsync 补出
+const oaVehicleRequests = [
+    { id: 'oa-veh-req-1', orgId: 'o-root', requestNo: oaVehicleNo('20261015', 1), applicantUserId: oaVehicleUser(1), employeeId: 'emp-002',
+        vehicleId: null, startAt: oaVhAt(2026, 10, 15, 8), endAt: oaVhAt(2026, 10, 16, 18), destination: '宁波到杭州客户现场',
+        passengerCount: 4, purpose: '比价结果现场确认，随车携样品两箱。', bookingId: null, status: 2, workflowInstanceId: null,
+        submittedAt: oaVhAt(2026, 10, 13, 9), approvedAt: oaVhAt(2026, 10, 14, 10), canceledAt: null, revision: 2, createdAt: oaVhAt(2026, 10, 13, 8) },
+    { id: 'oa-veh-req-2', orgId: 'o-root', requestNo: oaVehicleNo('20261010', 2), applicantUserId: oaVehicleUser(1), employeeId: 'emp-002',
+        vehicleId: 'oa-veh-1', startAt: oaVhAt(2026, 10, 11, 8), endAt: oaVhAt(2026, 10, 12, 18), destination: '北仑港区作业现场',
+        passengerCount: 3, purpose: '现场安全巡检。', bookingId: 'oa-veh-bk-2', status: 2, workflowInstanceId: null,
+        submittedAt: oaVhAt(2026, 10, 9, 9), approvedAt: oaVhAt(2026, 10, 10, 9), canceledAt: null, revision: 3, createdAt: oaVhAt(2026, 10, 9, 8) },
+    { id: 'oa-veh-req-3', orgId: 'o-root', requestNo: oaVehicleNo('20261007', 3), applicantUserId: oaVehicleUser(2), employeeId: 'emp-003',
+        vehicleId: 'oa-veh-2', startAt: oaVhAt(2026, 10, 8, 7), endAt: oaVhAt(2026, 10, 9, 20), destination: '上海供应商厂区',
+        passengerCount: 20, purpose: '供应商现场审核，往返两天。', bookingId: 'oa-veh-bk-3', status: 2, workflowInstanceId: null,
+        submittedAt: oaVhAt(2026, 10, 6, 9), approvedAt: oaVhAt(2026, 10, 7, 9), canceledAt: null, revision: 3, createdAt: oaVhAt(2026, 10, 6, 8) },
+    { id: 'oa-veh-req-4', orgId: 'o-root', requestNo: oaVehicleNo('20261005', 4), applicantUserId: oaVehicleUser(3), employeeId: 'emp-004',
+        vehicleId: 'oa-veh-2', startAt: oaVhAt(2026, 10, 6, 8), endAt: oaVhAt(2026, 10, 7, 18), destination: '舟山码头短途',
+        passengerCount: 12, purpose: '码头交接班通勤。', bookingId: 'oa-veh-bk-4', status: 2, workflowInstanceId: null,
+        submittedAt: oaVhAt(2026, 10, 4, 9), approvedAt: oaVhAt(2026, 10, 5, 9), canceledAt: null, revision: 4, createdAt: oaVhAt(2026, 10, 4, 8) },
+    { id: 'oa-veh-req-5', orgId: 'o-root', requestNo: oaVehicleNo('20261016', 5), applicantUserId: oaVehicleUser(6), employeeId: 'emp-007',
+        vehicleId: null, startAt: oaVhAt(2026, 10, 18, 8), endAt: oaVhAt(2026, 10, 19, 18), destination: '慈溪客户回访',
+        passengerCount: 2, purpose: '审批中的申请，还不能派车。', bookingId: null, status: 1, workflowInstanceId: null,
+        submittedAt: oaVhAt(2026, 10, 16, 9), approvedAt: null, canceledAt: null, revision: 1, createdAt: oaVhAt(2026, 10, 16, 8) },
+    { id: 'oa-veh-req-6', orgId: 'o-root', requestNo: oaVehicleNo('20261016', 6), applicantUserId: oaVehicleUser(7), employeeId: 'emp-008',
+        vehicleId: null, startAt: oaVhAt(2026, 10, 20, 8), endAt: oaVhAt(2026, 10, 21, 18), destination: '余姚仓库对账',
+        passengerCount: 1, purpose: '还没提交审批的草稿。', bookingId: null, status: 0, workflowInstanceId: null,
+        submittedAt: null, approvedAt: null, canceledAt: null, revision: 0, createdAt: oaVhAt(2026, 10, 16, 7) },
+    { id: 'oa-veh-req-7', orgId: 'o-root', requestNo: oaVehicleNo('20261001', 7), applicantUserId: oaVehicleUser(8), employeeId: 'emp-009',
+        vehicleId: null, startAt: oaVhAt(2026, 10, 2, 8), endAt: oaVhAt(2026, 10, 3, 18), destination: '临时外出',
+        passengerCount: 2, purpose: '已被驳回。', bookingId: null, status: 3, workflowInstanceId: null,
+        submittedAt: oaVhAt(2026, 10, 1, 9), approvedAt: null, canceledAt: null, revision: 2, createdAt: oaVhAt(2026, 10, 1, 8) },
+    // 申请人是停用员工（state=0）：Core 的 Inner join 只看 EmployeeId 命中，不按 state 过滤，所以这条照样出现在列表里
+    { id: 'oa-veh-req-8', orgId: 'o-root', requestNo: oaVehicleNo('20260930', 8), applicantUserId: oaVehicleUser(9), employeeId: 'emp-010',
+        vehicleId: null, startAt: oaVhAt(2026, 9, 30, 8), endAt: oaVhAt(2026, 10, 1, 18), destination: '已自行撤销',
+        passengerCount: 2, purpose: '申请人撤销，单据状态为撤销。', bookingId: null, status: 4, workflowInstanceId: null,
+        submittedAt: oaVhAt(2026, 9, 29, 9), approvedAt: null, canceledAt: oaVhAt(2026, 9, 30, 9), revision: 2, createdAt: oaVhAt(2026, 9, 29, 8) },
+    // 派车单指向已不存在的车辆：Core 的 FillDispatch 用 GetValueOrDefault 给 null，所以 AssignedPlateNo 是 null 而不是报错
+    { id: 'oa-veh-req-9', orgId: 'o-root', requestNo: oaVehicleNo('20261013', 9), applicantUserId: oaVehicleUser(4), employeeId: 'emp-005',
+        vehicleId: 'oa-veh-999', startAt: oaVhAt(2026, 10, 13, 8), endAt: oaVhAt(2026, 10, 14, 18), destination: '镇海炼化周边',
+        passengerCount: 2, purpose: '已派车，但车辆行已删除。', bookingId: 'oa-veh-bk-9', status: 2, workflowInstanceId: null,
+        submittedAt: oaVhAt(2026, 10, 12, 9), approvedAt: oaVhAt(2026, 10, 12, 15), canceledAt: null, revision: 3, createdAt: oaVhAt(2026, 10, 12, 8) },
+    // 申请人员工行已不存在：Core 的 Inner join on EmployeeId 会让这条在列表与查询里一起消失
+    { id: 'oa-veh-req-10', orgId: 'o-root', requestNo: oaVehicleNo('20261011', 10), applicantUserId: oaVehicleUser(5), employeeId: 'emp-999',
+        vehicleId: null, startAt: oaVhAt(2026, 10, 11, 8), endAt: oaVhAt(2026, 10, 12, 18), destination: '孤儿申请',
+        passengerCount: 2, purpose: '申请人员工行被删，列表看不见。', bookingId: null, status: 2, workflowInstanceId: null,
+        submittedAt: oaVhAt(2026, 10, 10, 9), approvedAt: oaVhAt(2026, 10, 11, 9), canceledAt: null, revision: 2, createdAt: oaVhAt(2026, 10, 10, 8) },
+    // o-zs 组织的申请：orgId 隔离验证
+    { id: 'oa-veh-req-11', orgId: 'o-zs', requestNo: oaVehicleNo('20261014', 11), applicantUserId: oaVehicleUser(0), employeeId: 'emp-001',
+        vehicleId: null, startAt: oaVhAt(2026, 10, 14, 8), endAt: oaVhAt(2026, 10, 15, 18), destination: '舟山本岛巡查',
+        passengerCount: 4, purpose: '舟山组织的用车申请，不应混入 o-root 列表。', bookingId: null, status: 2, workflowInstanceId: null,
+        submittedAt: oaVhAt(2026, 10, 13, 9), approvedAt: oaVhAt(2026, 10, 14, 9), canceledAt: null, revision: 2, createdAt: oaVhAt(2026, 10, 13, 8) },
+    // 派车单司机行已不存在：DriverName 为 null，派车单本身仍在（出车/归车照样可用）
+    { id: 'oa-veh-req-12', orgId: 'o-root', requestNo: oaVehicleNo('20261016', 12), applicantUserId: oaVehicleUser(0), employeeId: 'emp-002',
+        vehicleId: 'oa-veh-1', startAt: oaVhAt(2026, 10, 16, 8), endAt: oaVhAt(2026, 10, 17, 18), destination: '杭州湾新区',
+        passengerCount: 3, purpose: '已派车，但司机员工行已删除。', bookingId: 'oa-veh-bk-12', status: 2, workflowInstanceId: null,
+        submittedAt: oaVhAt(2026, 10, 15, 9), approvedAt: oaVhAt(2026, 10, 15, 15), canceledAt: null, revision: 3, createdAt: oaVhAt(2026, 10, 15, 8) }
+];
+
+const oaVehicleDispatches = [
+    { id: 'oa-veh-dsp-2', orgId: 'o-root', requestId: 'oa-veh-req-2', vehicleId: 'oa-veh-1', driverEmployeeId: 'emp-002', bookingId: 'oa-veh-bk-2',
+        status: 'ASSIGNED', assignCommandId: 'oa-veh-cmd-assign-2', departCommandId: null, returnCommandId: null,
+        departedAt: null, returnedAt: null, startKm: null, endKm: null, revision: 0, createdBy: oaVehicleUser(0), createdAt: oaVhAt(2026, 10, 10, 9), updatedAt: null },
+    { id: 'oa-veh-dsp-3', orgId: 'o-root', requestId: 'oa-veh-req-3', vehicleId: 'oa-veh-2', driverEmployeeId: 'emp-003', bookingId: 'oa-veh-bk-3',
+        status: 'DEPARTED', assignCommandId: 'oa-veh-cmd-assign-3', departCommandId: 'oa-veh-cmd-depart-3', returnCommandId: null,
+        departedAt: oaVhAt(2026, 10, 8, 7), returnedAt: null, startKm: 1200, endKm: null, revision: 1, createdBy: oaVehicleUser(0), createdAt: oaVhAt(2026, 10, 7, 9), updatedAt: oaVhAt(2026, 10, 8, 7) },
+    { id: 'oa-veh-dsp-4', orgId: 'o-root', requestId: 'oa-veh-req-4', vehicleId: 'oa-veh-2', driverEmployeeId: 'emp-004', bookingId: 'oa-veh-bk-4',
+        status: 'RETURNED', assignCommandId: 'oa-veh-cmd-assign-4', departCommandId: 'oa-veh-cmd-depart-4', returnCommandId: 'oa-veh-cmd-return-4',
+        departedAt: oaVhAt(2026, 10, 6, 8), returnedAt: oaVhAt(2026, 10, 7, 18), startKm: 800, endKm: 860, revision: 2, createdBy: oaVehicleUser(0), createdAt: oaVhAt(2026, 10, 5, 9), updatedAt: oaVhAt(2026, 10, 7, 18) },
+    { id: 'oa-veh-dsp-9', orgId: 'o-root', requestId: 'oa-veh-req-9', vehicleId: 'oa-veh-999', driverEmployeeId: 'emp-005', bookingId: 'oa-veh-bk-9',
+        status: 'ASSIGNED', assignCommandId: 'oa-veh-cmd-assign-9', departCommandId: null, returnCommandId: null,
+        departedAt: null, returnedAt: null, startKm: null, endKm: null, revision: 0, createdBy: oaVehicleUser(0), createdAt: oaVhAt(2026, 10, 12, 15), updatedAt: null },
+    { id: 'oa-veh-dsp-12', orgId: 'o-root', requestId: 'oa-veh-req-12', vehicleId: 'oa-veh-1', driverEmployeeId: 'emp-888', bookingId: 'oa-veh-bk-12',
+        status: 'ASSIGNED', assignCommandId: 'oa-veh-cmd-assign-12', departCommandId: null, returnCommandId: null,
+        departedAt: null, returnedAt: null, startKm: null, endKm: null, revision: 0, createdBy: oaVehicleUser(0), createdAt: oaVhAt(2026, 10, 15, 15), updatedAt: null }
+];
+
+// 派车建 HELD 预约、归车置 RELEASED（OaVehicleAdminService.cs:196-209/322-325）。save 的"车辆存在未结束派车"
+// 与 dispatch 的"车辆在申请时间段内已被占用"两条守卫都读它
+const oaVehicleBookings = [
+    { id: 'oa-veh-bk-2', orgId: 'o-root', resourceType: 'vehicle', resourceId: 'oa-veh-1', bizType: 'oa.vehicle', bizId: 'oa-veh-req-2',
+        startAt: oaVhAt(2026, 10, 11, 8), endAt: oaVhAt(2026, 10, 12, 18), status: 'HELD', createdBy: oaVehicleUser(0), createdAt: oaVhAt(2026, 10, 10, 9) },
+    { id: 'oa-veh-bk-3', orgId: 'o-root', resourceType: 'vehicle', resourceId: 'oa-veh-2', bizType: 'oa.vehicle', bizId: 'oa-veh-req-3',
+        startAt: oaVhAt(2026, 10, 8, 7), endAt: oaVhAt(2026, 10, 9, 20), status: 'HELD', createdBy: oaVehicleUser(0), createdAt: oaVhAt(2026, 10, 7, 9) },
+    { id: 'oa-veh-bk-4', orgId: 'o-root', resourceType: 'vehicle', resourceId: 'oa-veh-2', bizType: 'oa.vehicle', bizId: 'oa-veh-req-4',
+        startAt: oaVhAt(2026, 10, 6, 8), endAt: oaVhAt(2026, 10, 7, 18), status: 'RELEASED', createdBy: oaVehicleUser(0), createdAt: oaVhAt(2026, 10, 5, 9) },
+    { id: 'oa-veh-bk-9', orgId: 'o-root', resourceType: 'vehicle', resourceId: 'oa-veh-999', bizType: 'oa.vehicle', bizId: 'oa-veh-req-9',
+        startAt: oaVhAt(2026, 10, 13, 8), endAt: oaVhAt(2026, 10, 14, 18), status: 'HELD', createdBy: oaVehicleUser(0), createdAt: oaVhAt(2026, 10, 12, 15) },
+    { id: 'oa-veh-bk-12', orgId: 'o-root', resourceType: 'vehicle', resourceId: 'oa-veh-1', bizType: 'oa.vehicle', bizId: 'oa-veh-req-12',
+        startAt: oaVhAt(2026, 10, 16, 8), endAt: oaVhAt(2026, 10, 17, 18), status: 'HELD', createdBy: oaVehicleUser(0), createdAt: oaVhAt(2026, 10, 15, 15) }
+];
+
+const oaVehicleDtoOf = (vehicle) => ({
+    id: vehicle.id, plateNo: vehicle.plateNo, name: vehicle.name, capacity: vehicle.capacity,
+    enabled: vehicle.enabled, revision: vehicle.revision, createdAt: vehicle.createdAt
+});
+
+const oaVehicleRequestDtoOf = (row) => {
+    const applicant = employees.find((e) => e.id === row.employeeId);
+    const vehicle = oaVehicles.find((v) => v.id === row.vehicleId);
+    const dispatch = oaVehicleDispatches.find((d) => d.requestId === row.id);
+    const dispatchVehicle = dispatch ? oaVehicles.find((v) => v.id === dispatch.vehicleId) : null;
+    const driver = dispatch ? employees.find((e) => e.id === dispatch.driverEmployeeId) : null;
+
+    return {
+        id: row.id, requestNo: row.requestNo,
+        applicantUserId: row.applicantUserId, applicantName: applicant ? applicant.name : null,
+        vehicleId: row.vehicleId, vehiclePlateNo: vehicle ? vehicle.plateNo : null,
+        vehicleName: vehicle ? vehicle.name : null,
+        startAt: row.startAt, endAt: row.endAt, destination: row.destination,
+        passengerCount: row.passengerCount, purpose: row.purpose,
+        bookingId: row.bookingId, status: row.status, workflowInstanceId: row.workflowInstanceId,
+        submittedAt: row.submittedAt, approvedAt: row.approvedAt, canceledAt: row.canceledAt,
+        revision: row.revision, createdAt: row.createdAt,
+        dispatchId: dispatch ? dispatch.id : null,
+        assignedVehicleId: dispatch ? dispatch.vehicleId : null,
+        assignedPlateNo: dispatchVehicle ? dispatchVehicle.plateNo : null,
+        driverEmployeeId: dispatch ? dispatch.driverEmployeeId : null,
+        driverName: driver ? driver.name : null,
+        dispatchStatus: dispatch ? dispatch.status : null,
+        departedAt: dispatch ? dispatch.departedAt : null,
+        returnedAt: dispatch ? dispatch.returnedAt : null,
+        startKm: dispatch ? dispatch.startKm : null,
+        endKm: dispatch ? dispatch.endKm : null,
+        dispatchRevision: dispatch ? dispatch.revision : null
+    };
+};
+
+// ===== OA 资产台账与证照台账（admin/oa/assets + admin/oa/certificates）桩种子 =====
+// 两域同形态：Core 管理端只给「列表 + save」，没有删除、没有状态机端点；借出/归还是用户端链路（保管员身份校验），
+// 管理端不参与，所以两个页面都是纯台账。
+// 与印章不同处的关键点：列表查询对保管人是 **Inner join**（OaAssetAdminService.cs:20、OaCertificateAdminService.cs:20），
+// 保管人员工行被删的资产/证照在管理端根本读不到，不是"读得到但名字空"；印章那条是 LeftJoin 给 null。
+// DTO 只带 CreatedAt、不带 UpdatedAt ⇒ 页面没有"更新时间"列。
+const oaLedgerAt = (days) => new Date(Date.parse('2026-10-12T01:00:00Z') - days * 864e5).toISOString();
+
+const oaAssets = [
+    { id: 'oa-asset-1', orgId: 'o-root', assetNo: 'ZC-DZ-0001', name: '联想 ThinkPad P16 移动工作站', specification: 'i9-13950HX / 64G 内存 / 2×2TB', custodianEmployeeId: 'emp-002', enabled: true, revision: 1, createdAt: oaLedgerAt(60) },
+    { id: 'oa-asset-2', orgId: 'o-root', assetNo: 'ZC-DY-0002', name: '佳能 C3520 彩色复印机', specification: null, custodianEmployeeId: 'emp-003', enabled: true, revision: 0, createdAt: oaLedgerAt(48) },
+    // 借出中：编辑时停用或换保管人会撞「资产借出期间不能停用或更换保管人。」，改名称与规格则放行
+    { id: 'oa-asset-3', orgId: 'o-root', assetNo: 'ZC-BG-0003', name: '会议室桌椅套装', specification: '12 人位', custodianEmployeeId: 'emp-004', enabled: true, revision: 2, createdAt: oaLedgerAt(36) },
+    { id: 'oa-asset-4', orgId: 'o-root', assetNo: 'ZC-KB-0004', name: '服务器机柜 42U', specification: '600×1000×2000', custodianEmployeeId: 'emp-006', enabled: false, revision: 3, createdAt: oaLedgerAt(30) },
+    // 保管人行已删除：Inner join 把这一条整个挡在管理端之外（列表与后续读取都看不到），仍留着做证据
+    { id: 'oa-asset-5', orgId: 'o-root', assetNo: 'ZC-YL-0005', name: '备用巡检仪', specification: '', custodianEmployeeId: 'emp-888', enabled: true, revision: 0, createdAt: oaLedgerAt(20) },
+    // 名称带 HTML 尖括号：长文本列必须走 qtip 转义
+    { id: 'oa-asset-6', orgId: 'o-root', assetNo: 'ZC-JK-0006', name: '监控主机（<核心机房>）', specification: '32 路', custodianEmployeeId: 'emp-007', enabled: true, revision: 0, createdAt: oaLedgerAt(12) },
+    { id: 'oa-asset-7', orgId: 'o-zs', assetNo: 'ZC-ZS-0001', name: '舟山作业部巡检车', specification: '电动', custodianEmployeeId: 'emp-001', enabled: true, revision: 0, createdAt: oaLedgerAt(9) }
+];
+
+// 只镜像管理端守卫要用到的执行状态：BORROWED 会锁住"停用/换保管人"
+const oaAssetLoans = [
+    { id: 'oa-asset-loan-1', assetId: 'oa-asset-3', executionStatus: 'BORROWED' },
+    { id: 'oa-asset-loan-2', assetId: 'oa-asset-2', executionStatus: 'RETURNED' }
+];
+
+const oaCertificates = [
+    { id: 'oa-cert-1', orgId: 'o-root', code: 'ZZ-YYZZ-001', name: '营业执照（正本）', keeperEmployeeId: 'emp-002', expiresOn: '2029-06-30T00:00:00.000Z', enabled: true, revision: 0, createdAt: oaLedgerAt(90) },
+    // 已过期：ExpiresOn 在过去，页面按日期如实回显（Core 没有到期状态字段，也不给提醒端点）
+    { id: 'oa-cert-2', orgId: 'o-root', code: 'ZZ-XKZ-002', name: '道路运输经营许可证', keeperEmployeeId: 'emp-003', expiresOn: '2026-03-31T00:00:00.000Z', enabled: true, revision: 1, createdAt: oaLedgerAt(80) },
+    // ExpiresOn 可空：Core 是 DateTime?，页面无到期日就显示 —，不能当成"永久有效"自己编一个
+    { id: 'oa-cert-3', orgId: 'o-root', code: 'ZZ-JN-003', name: '内部资质备案', keeperEmployeeId: 'emp-004', expiresOn: null, enabled: false, revision: 2, createdAt: oaLedgerAt(50) },
+    { id: 'oa-cert-4', orgId: 'o-root', code: 'ZZ-ZZDJ-999', name: '已注销登记证照', keeperEmployeeId: 'emp-888', expiresOn: null, enabled: false, revision: 0, createdAt: oaLedgerAt(40) },
+    { id: 'oa-cert-5', orgId: 'o-zs', code: 'ZZ-AQ-001', name: '港口危险货物作业附证', keeperEmployeeId: 'emp-001', expiresOn: '2027-01-15T00:00:00.000Z', enabled: true, revision: 0, createdAt: oaLedgerAt(30) }
+];
+
+const oaCertificateLoans = [{ id: 'oa-cert-loan-1', certificateId: 'oa-cert-1', executionStatus: 'BORROWED' }];
+
+const oaEmployeeName = (id) => {
+    const employee = employees.find((e) => e.id === id);
+
+    return employee ? employee.name : null;
+};
+
+// 借出事实回填列表字段，镜像 OaAssetAdminService.cs:49 / OaCertificateAdminService.cs:49 的 IsOnLoan 投影
+const oaAssetOnLoan = (asset) => oaAssetLoans.some((l) => l.assetId === asset.id && l.executionStatus === 'BORROWED');
+const oaCertificateOnLoan = (cert) => oaCertificateLoans.some((l) => l.certificateId === cert.id && l.executionStatus === 'BORROWED');
+
+const oaAssetDtoOf = (asset) => ({
+    id: asset.id, assetNo: asset.assetNo, name: asset.name, specification: asset.specification,
+    custodianEmployeeId: asset.custodianEmployeeId, custodianName: oaEmployeeName(asset.custodianEmployeeId),
+    isOnLoan: oaAssetOnLoan(asset), enabled: asset.enabled, revision: asset.revision, createdAt: asset.createdAt
+});
+
+const oaCertificateDtoOf = (cert) => ({
+    id: cert.id, code: cert.code, name: cert.name,
+    keeperEmployeeId: cert.keeperEmployeeId, keeperName: oaEmployeeName(cert.keeperEmployeeId),
+    expiresOn: cert.expiresOn, isOnLoan: oaCertificateOnLoan(cert), enabled: cert.enabled, revision: cert.revision, createdAt: cert.createdAt
+});
+
+// ===== OA 访客到访办理（admin/oa/visitors）桩种子 =====
+// 单据状态用 OaRequestStatuses（0草稿/1待审/2通过/3驳回/4撤销），到访状态用 OaVisitorExecutionStatuses
+// （PENDING/ARRIVED/LEFT，Hui.Core.OA.Domain.Shared/OaConstants.cs:90-95）。两维各自独立：驳回与撤销都不改写
+// execution_status（全库唯一写点是 OaVisitorAdminService.TransitAsync），所以"能不能办"必须两个字段一起看。
+// 与印章/用车的区别：这里是三段链，只有 ARRIVED 能办离开、LEFT 是终态，两个入口互斥。
+// 单号形状照 OaVisitorRequestService.cs:199-200 的 BuildRequestNo：OAVIS + yyyyMMdd + id，整串大写截断到 24 位。
+// 列表对接待人是 **Inner join**（OaVisitorAdminService.cs:20-21）：接待人员工行被删的申请整条读不到，
+// 但办理走原表取数（:68-71），所以看不见的孤儿申请仍能被 API 办掉 —— 与印章同一口径，页面无法预知。
+const oaVisitorTs = (days, hour) => new Date(Date.UTC(2026, 9, 13 - days, hour, 0, 0)).toISOString();
+
+const oaVisitorRequests = [
+    {
+        id: 'oa-visit-1', orgId: 'o-root', requestNo: 'OAVIS20261013A1B2C3D4E5F',
+        applicantUserId: employees[1].userId, employeeId: 'emp-002', departmentId: employees[1].deptId,
+        visitorName: '陈立群', contact: '13800001234', hostEmployeeId: 'emp-002',
+        startAt: oaVisitorTs(2, 9), endAt: oaVisitorTs(2, 12), purpose: '季度对账现场核对，需进入三层档案室调阅 2026 年 1—9 月运输结算单据。',
+        status: 2, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaVisitorTs(4, 2), approvedAt: oaVisitorTs(3, 6), canceledAt: null,
+        arrivedAt: null, arrivedByUserId: null, arriveCommandId: null,
+        leftAt: null, leftByUserId: null, leaveCommandId: null, revision: 2, createdAt: oaVisitorTs(4, 1), updatedAt: null
+    },
+    {
+        // 在访中：只有这一档能办离开，办到访会撞「当前访客申请不能办理到访。」
+        id: 'oa-visit-2', orgId: 'o-root', requestNo: 'OAVIS20261012B2C3D4E5F60',
+        applicantUserId: employees[2].userId, employeeId: 'emp-003', departmentId: employees[2].deptId,
+        visitorName: '李慧敏', contact: null, hostEmployeeId: 'emp-003',
+        startAt: oaVisitorTs(1, 14), endAt: oaVisitorTs(1, 18), purpose: '设备厂商到场做年度巡检，需在机房间随同作业，全天不单独离场。',
+        status: 2, executionStatus: 'ARRIVED', workflowInstanceId: null,
+        submittedAt: oaVisitorTs(3, 1), approvedAt: oaVisitorTs(2, 3), canceledAt: null,
+        arrivedAt: oaVisitorTs(1, 5), arrivedByUserId: employees[0].userId, arriveCommandId: 'oa-visit-cmd-arrive-2',
+        leftAt: null, leftByUserId: null, leaveCommandId: null, revision: 3, createdAt: oaVisitorTs(3, 0), updatedAt: oaVisitorTs(1, 5)
+    },
+    {
+        // 终态：到访与离开两个入口都不出，再点服务端分别报"不能办理到访"与"只有已到访记录才能办理离开"
+        id: 'oa-visit-3', orgId: 'o-root', requestNo: 'OAVIS20261011C3D4E5F6071',
+        applicantUserId: employees[3].userId, employeeId: 'emp-004', departmentId: employees[3].deptId,
+        visitorName: '王海涛', contact: '0574-8812', hostEmployeeId: 'emp-004',
+        startAt: oaVisitorTs(6, 9), endAt: oaVisitorTs(6, 11), purpose: '银行面签资料送件，取件后即离开。',
+        status: 2, executionStatus: 'LEFT', workflowInstanceId: null,
+        submittedAt: oaVisitorTs(8, 2), approvedAt: oaVisitorTs(7, 4), canceledAt: null,
+        arrivedAt: oaVisitorTs(6, 5), arrivedByUserId: employees[0].userId, arriveCommandId: 'oa-visit-cmd-arrive-3',
+        leftAt: oaVisitorTs(6, 7), leftByUserId: employees[0].userId, leaveCommandId: 'oa-visit-cmd-leave-3',
+        revision: 4, createdAt: oaVisitorTs(8, 1), updatedAt: oaVisitorTs(6, 7)
+    },
+    {
+        id: 'oa-visit-4', orgId: 'o-root', requestNo: 'OAVIS20261014D4E5F607182',
+        applicantUserId: employees[6].userId, employeeId: 'emp-007', departmentId: employees[6].deptId,
+        visitorName: '赵敏', contact: '13900002345', hostEmployeeId: 'emp-007',
+        startAt: oaVisitorTs(0, 10), endAt: oaVisitorTs(0, 16), purpose: '面试候选人到访，审批流还在人事经理节点。',
+        status: 1, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaVisitorTs(1, 2), approvedAt: null, canceledAt: null,
+        arrivedAt: null, arrivedByUserId: null, arriveCommandId: null,
+        leftAt: null, leftByUserId: null, leaveCommandId: null, revision: 1, createdAt: oaVisitorTs(1, 1), updatedAt: null
+    },
+    {
+        // 接待人 emp-010 在库里是 state=0（离职）：Core 的 join 不过滤 State，这一条照样出现在列表里，
+        // 与资产/证照同一口径 —— 离职的人仍挂着历史接待
+        id: 'oa-visit-5', orgId: 'o-root', requestNo: 'OAVIS20261010E5F60718293',
+        applicantUserId: employees[9].userId, employeeId: 'emp-010', departmentId: employees[9].deptId,
+        visitorName: '孙志强', contact: null, hostEmployeeId: 'emp-010',
+        startAt: oaVisitorTs(3, 9), endAt: oaVisitorTs(3, 10), purpose: '原部门交接期最后一次到场办理工作移交。',
+        status: 3, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaVisitorTs(5, 2), approvedAt: null, canceledAt: null,
+        arrivedAt: null, arrivedByUserId: null, arriveCommandId: null,
+        leftAt: null, leftByUserId: null, leaveCommandId: null, revision: 2, createdAt: oaVisitorTs(5, 1), updatedAt: null
+    },
+    {
+        id: 'oa-visit-6', orgId: 'o-root', requestNo: 'OAVIS20261009F6071829304',
+        applicantUserId: employees[7].userId, employeeId: 'emp-008', departmentId: employees[7].deptId,
+        visitorName: '周雅', contact: '13700003456', hostEmployeeId: 'emp-008',
+        startAt: oaVisitorTs(4, 15), endAt: oaVisitorTs(4, 17), purpose: '供应商来访改期，申请人自行撤销，执行状态仍是 PENDING。',
+        status: 4, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaVisitorTs(6, 1), approvedAt: null, canceledAt: oaVisitorTs(5, 3),
+        arrivedAt: null, arrivedByUserId: null, arriveCommandId: null,
+        leftAt: null, leftByUserId: null, leaveCommandId: null, revision: 2, createdAt: oaVisitorTs(6, 0), updatedAt: null
+    },
+    {
+        id: 'oa-visit-7', orgId: 'o-root', requestNo: 'OAVIS2026101507182930415',
+        applicantUserId: employees[8].userId, employeeId: 'emp-009', departmentId: employees[8].deptId,
+        visitorName: '吴一鸣', contact: null, hostEmployeeId: 'emp-009',
+        startAt: oaVisitorTs(-1, 9), endAt: oaVisitorTs(-1, 11), purpose: '还没提交审批的草稿单，管理端只读得到、办不了。',
+        status: 0, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: null, approvedAt: null, canceledAt: null,
+        arrivedAt: null, arrivedByUserId: null, arriveCommandId: null,
+        leftAt: null, leftByUserId: null, leaveCommandId: null, revision: 0, createdAt: oaVisitorTs(0, 1), updatedAt: null
+    },
+    {
+        // 接待人行已删除：列表 Inner join 挡在门外，但 TransitAsync 读原表 ⇒ 这一条仍可被 API 办掉，探针留着做证据
+        id: 'oa-visit-8', orgId: 'o-root', requestNo: 'OAVIS2026100818293041526',
+        applicantUserId: employees[12].userId, employeeId: 'emp-013', departmentId: employees[12].deptId,
+        visitorName: '历史遗留访客', contact: null, hostEmployeeId: 'emp-999',
+        startAt: oaVisitorTs(20, 9), endAt: oaVisitorTs(20, 10), purpose: '验证 Inner join 把孤儿挡在列表之外。',
+        status: 2, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaVisitorTs(22, 2), approvedAt: oaVisitorTs(21, 4), canceledAt: null,
+        arrivedAt: null, arrivedByUserId: null, arriveCommandId: null,
+        leftAt: null, leftByUserId: null, leaveCommandId: null, revision: 2, createdAt: oaVisitorTs(22, 1), updatedAt: null
+    },
+    {
+        // 访客名含 HTML 尖括号 + 长事由：短列要转义、长列走 qtip
+        id: 'oa-visit-9', orgId: 'o-root', requestNo: 'OAVIS2026101629304152637',
+        applicantUserId: employees[4].userId, employeeId: 'emp-005', departmentId: employees[4].deptId,
+        visitorName: '外部审计（<德勤>）', contact: '13600004567', hostEmployeeId: 'emp-005',
+        startAt: oaVisitorTs(1, 9), endAt: oaVisitorTs(1, 17), purpose: '年度财务报表现场审计，需要连续三天在会议室取证，涉及合同台账、运输结算与关联方往来三类原始凭证，进出均需陪同并登记。',
+        status: 2, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaVisitorTs(2, 1), approvedAt: oaVisitorTs(1, 6), canceledAt: null,
+        arrivedAt: null, arrivedByUserId: null, arriveCommandId: null,
+        leftAt: null, leftByUserId: null, leaveCommandId: null, revision: 2, createdAt: oaVisitorTs(2, 0), updatedAt: null
+    },
+    {
+        // 在访中的第二条，给"办理离开"真页写操作留现场（离开后版本 +1、状态转 LEFT）
+        id: 'oa-visit-10', orgId: 'o-root', requestNo: 'OAVIS2026101641526374859',
+        applicantUserId: employees[11].userId, employeeId: 'emp-012', departmentId: employees[11].deptId,
+        visitorName: '郑文斌', contact: '13500005678', hostEmployeeId: 'emp-012',
+        startAt: oaVisitorTs(0, 8), endAt: oaVisitorTs(0, 12), purpose: '冷链车队司机换班交接，到场签到后在港区待半天。',
+        status: 2, executionStatus: 'ARRIVED', workflowInstanceId: null,
+        submittedAt: oaVisitorTs(2, 3), approvedAt: oaVisitorTs(1, 5), canceledAt: null,
+        arrivedAt: oaVisitorTs(0, 3), arrivedByUserId: employees[0].userId, arriveCommandId: 'oa-visit-cmd-arrive-10',
+        leftAt: null, leftByUserId: null, leaveCommandId: null, revision: 3, createdAt: oaVisitorTs(2, 2), updatedAt: oaVisitorTs(0, 3)
+    },
+    {
+        id: 'oa-visit-11', orgId: 'o-zs', requestNo: 'OAVIS2026101530415263748',
+        applicantUserId: employees[5].userId, employeeId: 'emp-006', departmentId: employees[5].deptId,
+        visitorName: '何家俊', contact: null, hostEmployeeId: 'emp-001',
+        startAt: oaVisitorTs(1, 13), endAt: oaVisitorTs(1, 15), purpose: '舟山作业部安全检查组到访，只在 o-zs 登录态下可见。',
+        status: 2, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaVisitorTs(3, 2), approvedAt: oaVisitorTs(2, 4), canceledAt: null,
+        arrivedAt: null, arrivedByUserId: null, arriveCommandId: null,
+        leftAt: null, leftByUserId: null, leaveCommandId: null, revision: 2, createdAt: oaVisitorTs(3, 1), updatedAt: null
+    }
+];
+
+const oaVisitorDtoOf = (row) => {
+    const host = employees.find((e) => e.id === row.hostEmployeeId);
+
+    return {
+        id: row.id, requestNo: row.requestNo, visitorName: row.visitorName, contact: row.contact,
+        hostEmployeeId: row.hostEmployeeId, hostEmployeeName: host ? host.name : null,
+        startAt: row.startAt, endAt: row.endAt, purpose: row.purpose,
+        status: row.status, executionStatus: row.executionStatus, workflowInstanceId: row.workflowInstanceId,
+        submittedAt: row.submittedAt, approvedAt: row.approvedAt, canceledAt: row.canceledAt,
+        arrivedAt: row.arrivedAt, leftAt: row.leftAt, revision: row.revision, createdAt: row.createdAt,
+        applicantUserId: row.applicantUserId, employeeId: row.employeeId, departmentId: row.departmentId
+    };
+};
+
+// ===== OA 办公用品台账与领用发放（admin/oa/supplies + admin/oa/supply-requests + admin/oa/supply-flows）桩种子 =====
+// 用品只有 enabled 布尔；编码组织内唯一，保存时 Trim+ToUpperInvariant，名称与单位 Trim（OaSupplyAdminService.cs:40-42）。
+// 领用申请 status 用 OaRequestStatuses（0草稿/1待审/2通过/3驳回/4撤销）；执行状态只有 PENDING/ISSUED
+// （OaSupplyEntities.cs:33 默认 PENDING，OaSupplyAdminService.cs:283 发放后置 ISSUED）。
+// 单号形状照 OaSupplyRequestService.BuildRequestNo：OASUP + yyyyMMdd + id，截断到 24 位并大写。
+// 库存流水 Direction IN/OUT，带 balance_after（ReceiveAsync / IssueAsync 各写一条）。
+const oaSupplyAt = (year, month, day, hour) => new Date(Date.UTC(year, month - 1, day, hour || 1)).toISOString();
+const oaSupplyNo = (day, seq) => ('OASUP' + day + String(seq).padStart(11, '0')).slice(0, 24);
+const oaSupplyUser = (i) => employees[i].userId;
+
+const oaSupplies = [
+    { id: 'oa-sup-1', orgId: 'o-root', code: 'A4-70G', name: 'A4 复印纸 70g', unit: '包', balanceQty: 120, enabled: true, revision: 2, createdAt: oaSupplyAt(2026, 7, 12), updatedAt: oaSupplyAt(2026, 10, 6) },
+    { id: 'oa-sup-2', orgId: 'o-root', code: 'BP-001', name: '圆珠笔 0.5mm 蓝', unit: '支', balanceQty: 300, enabled: true, revision: 0, createdAt: oaSupplyAt(2026, 7, 22), updatedAt: null },
+    // 名称含 HTML 尖括号与 &：长文本列必须走 qtip 转义，不能把服务端回显当 HTML 执行
+    { id: 'oa-sup-3', orgId: 'o-root', code: 'TK-001', name: '硒鼓 <通用型 & 大容量>', unit: '个', balanceQty: 8, enabled: true, revision: 1, createdAt: oaSupplyAt(2026, 8, 5), updatedAt: oaSupplyAt(2026, 9, 28) },
+    // 停用 + 零库存：补库存按钮按 enabled 不摆出来；发放遇到它落"已停用用品"守卫
+    { id: 'oa-sup-4', orgId: 'o-root', code: 'GLV-001', name: '一次性丁腈手套', unit: '盒', balanceQty: 0, enabled: false, revision: 3, createdAt: oaSupplyAt(2026, 8, 1), updatedAt: oaSupplyAt(2026, 10, 1) },
+    // o-zs 组织的用品，验列表组织作用域；编码与 oa-sup-1 同名（唯一性只在组织内成立，跨组织可重）
+    { id: 'oa-sup-5', orgId: 'o-zs', code: 'A4-70G', name: '舟山 A4 复印纸', unit: '包', balanceQty: 50, enabled: true, revision: 0, createdAt: oaSupplyAt(2026, 9, 1), updatedAt: null }
+];
+
+const oaSupplyRequests = [
+    // 审批通过、待发放：可发放对象，两条明细都有足够库存
+    { id: 'oa-sup-req-1', orgId: 'o-root', requestNo: oaSupplyNo('20261015', 1), applicantUserId: oaSupplyUser(1), employeeId: 'emp-002', departmentId: 'd-it-ops',
+        purpose: '研发组季度办公用品补充。', status: 2, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaSupplyAt(2026, 10, 13, 9), approvedAt: oaSupplyAt(2026, 10, 14, 10), canceledAt: null, issuedBy: null, issuedAt: null, revision: 2, createdAt: oaSupplyAt(2026, 10, 13, 8) },
+    // 审批通过、待发放：明细指向 oa-sup-3（库存只有 8），按原数量 20 发放会落"库存不足"，减量发放才可成
+    { id: 'oa-sup-req-2', orgId: 'o-root', requestNo: oaSupplyNo('20261012', 2), applicantUserId: oaSupplyUser(2), employeeId: 'emp-003', departmentId: 'd-it-dev',
+        purpose: '打印室硒鼓更换。', status: 2, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaSupplyAt(2026, 10, 11, 9), approvedAt: oaSupplyAt(2026, 10, 12, 9), canceledAt: null, issuedBy: null, issuedAt: null, revision: 1, createdAt: oaSupplyAt(2026, 10, 11, 8) },
+    // 审批通过、已发放：详情执行状态 ISSUED 与发放时间，明细带 issuedQuantity
+    { id: 'oa-sup-req-3', orgId: 'o-root', requestNo: oaSupplyNo('20261005', 3), applicantUserId: oaSupplyUser(3), employeeId: 'emp-004', departmentId: 'd-scm-pur',
+        purpose: '采购部打印纸补货。', status: 2, executionStatus: 'ISSUED', workflowInstanceId: null,
+        submittedAt: oaSupplyAt(2026, 10, 4, 9), approvedAt: oaSupplyAt(2026, 10, 4, 15), canceledAt: null, issuedBy: oaSupplyUser(0), issuedAt: oaSupplyAt(2026, 10, 5, 10), revision: 3, createdAt: oaSupplyAt(2026, 10, 4, 8) },
+    // 各状态覆盖：待审 / 草稿 / 驳回 / 撤销
+    { id: 'oa-sup-req-4', orgId: 'o-root', requestNo: oaSupplyNo('20261016', 4), applicantUserId: oaSupplyUser(6), employeeId: 'emp-007', departmentId: 'd-it-ops',
+        purpose: '待审批的领用申请。', status: 1, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaSupplyAt(2026, 10, 16, 9), approvedAt: null, canceledAt: null, issuedBy: null, issuedAt: null, revision: 1, createdAt: oaSupplyAt(2026, 10, 16, 8) },
+    { id: 'oa-sup-req-5', orgId: 'o-root', requestNo: oaSupplyNo('20261016', 5), applicantUserId: oaSupplyUser(7), employeeId: 'emp-008', departmentId: 'd-it-dev',
+        purpose: '还没提交审批的草稿。', status: 0, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: null, approvedAt: null, canceledAt: null, issuedBy: null, issuedAt: null, revision: 0, createdAt: oaSupplyAt(2026, 10, 16, 7) },
+    { id: 'oa-sup-req-6', orgId: 'o-root', requestNo: oaSupplyNo('20261001', 6), applicantUserId: oaSupplyUser(8), employeeId: 'emp-009', departmentId: 'd-board',
+        purpose: '已被驳回。', status: 3, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaSupplyAt(2026, 10, 1, 9), approvedAt: null, canceledAt: null, issuedBy: null, issuedAt: null, revision: 2, createdAt: oaSupplyAt(2026, 10, 1, 8) },
+    { id: 'oa-sup-req-7', orgId: 'o-root', requestNo: oaSupplyNo('20260930', 7), applicantUserId: oaSupplyUser(9), employeeId: 'emp-010', departmentId: 'd-scm-pur',
+        purpose: '申请人撤销，单据状态为撤销。', status: 4, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaSupplyAt(2026, 9, 29, 9), approvedAt: null, canceledAt: oaSupplyAt(2026, 9, 30, 9), issuedBy: null, issuedAt: null, revision: 2, createdAt: oaSupplyAt(2026, 9, 29, 8) },
+    // 申请人员工行已不存在：Core 的 Inner join on EmployeeId 让这条在列表与详情一起消失
+    { id: 'oa-sup-req-8', orgId: 'o-root', requestNo: oaSupplyNo('20261011', 8), applicantUserId: oaSupplyUser(5), employeeId: 'emp-999', departmentId: 'd-it-ops',
+        purpose: '申请人员工行被删，列表看不见。', status: 2, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaSupplyAt(2026, 10, 10, 9), approvedAt: oaSupplyAt(2026, 10, 11, 9), canceledAt: null, issuedBy: null, issuedAt: null, revision: 2, createdAt: oaSupplyAt(2026, 10, 10, 8) },
+    // o-zs 组织的申请：orgId 隔离验证
+    { id: 'oa-sup-req-9', orgId: 'o-zs', requestNo: oaSupplyNo('20261014', 9), applicantUserId: oaSupplyUser(0), employeeId: 'emp-001', departmentId: 'd-zs-ops',
+        purpose: '舟山组织的领用申请，不应混入 o-root 列表。', status: 2, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaSupplyAt(2026, 10, 13, 9), approvedAt: oaSupplyAt(2026, 10, 14, 9), canceledAt: null, issuedBy: null, issuedAt: null, revision: 2, createdAt: oaSupplyAt(2026, 10, 13, 8) },
+    // 申请人是停用员工（state=0）：Core 的 Inner join 只看 EmployeeId 命中，不按 state 过滤，这条照样出现在列表
+    { id: 'oa-sup-req-10', orgId: 'o-root', requestNo: oaSupplyNo('20261008', 10), applicantUserId: oaSupplyUser(0), employeeId: 'emp-001', departmentId: 'd-zs-ops',
+        purpose: '申请人已停用，仍进列表。', status: 2, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaSupplyAt(2026, 10, 7, 9), approvedAt: oaSupplyAt(2026, 10, 8, 9), canceledAt: null, issuedBy: null, issuedAt: null, revision: 1, createdAt: oaSupplyAt(2026, 10, 7, 8) },
+    // 含一条已停用用品明细：发放会落"包含不存在或已停用的办公用品。"
+    { id: 'oa-sup-req-11', orgId: 'o-root', requestNo: oaSupplyNo('20261013', 11), applicantUserId: oaSupplyUser(4), employeeId: 'emp-005', departmentId: 'd-it-ops',
+        purpose: '含已停用用品的申请。', status: 2, executionStatus: 'PENDING', workflowInstanceId: null,
+        submittedAt: oaSupplyAt(2026, 10, 12, 9), approvedAt: oaSupplyAt(2026, 10, 13, 9), canceledAt: null, issuedBy: null, issuedAt: null, revision: 1, createdAt: oaSupplyAt(2026, 10, 12, 8) }
+];
+
+// 明细 lineNo 从 1 起；未发放时 issuedQuantity 为 0，发放后等于实际发放数量（只对明细做与 Core 同形状的投影）
+const oaSupplyRequestItems = [
+    { id: 'oa-sup-item-1a', requestId: 'oa-sup-req-1', lineNo: 1, supplyId: 'oa-sup-1', quantity: 10, issuedQuantity: 0 },
+    { id: 'oa-sup-item-1b', requestId: 'oa-sup-req-1', lineNo: 2, supplyId: 'oa-sup-2', quantity: 20, issuedQuantity: 0 },
+    { id: 'oa-sup-item-2a', requestId: 'oa-sup-req-2', lineNo: 1, supplyId: 'oa-sup-3', quantity: 20, issuedQuantity: 0 },
+    { id: 'oa-sup-item-3a', requestId: 'oa-sup-req-3', lineNo: 1, supplyId: 'oa-sup-1', quantity: 5, issuedQuantity: 5 },
+    { id: 'oa-sup-item-4a', requestId: 'oa-sup-req-4', lineNo: 1, supplyId: 'oa-sup-2', quantity: 10, issuedQuantity: 0 },
+    { id: 'oa-sup-item-5a', requestId: 'oa-sup-req-5', lineNo: 1, supplyId: 'oa-sup-1', quantity: 3, issuedQuantity: 0 },
+    { id: 'oa-sup-item-6a', requestId: 'oa-sup-req-6', lineNo: 1, supplyId: 'oa-sup-2', quantity: 5, issuedQuantity: 0 },
+    { id: 'oa-sup-item-7a', requestId: 'oa-sup-req-7', lineNo: 1, supplyId: 'oa-sup-3', quantity: 2, issuedQuantity: 0 },
+    { id: 'oa-sup-item-8a', requestId: 'oa-sup-req-8', lineNo: 1, supplyId: 'oa-sup-1', quantity: 4, issuedQuantity: 0 },
+    { id: 'oa-sup-item-9a', requestId: 'oa-sup-req-9', lineNo: 1, supplyId: 'oa-sup-5', quantity: 6, issuedQuantity: 0 },
+    { id: 'oa-sup-item-10a', requestId: 'oa-sup-req-10', lineNo: 1, supplyId: 'oa-sup-2', quantity: 8, issuedQuantity: 0 },
+    { id: 'oa-sup-item-11a', requestId: 'oa-sup-req-11', lineNo: 1, supplyId: 'oa-sup-4', quantity: 5, issuedQuantity: 0 }
+];
+
+// 库存流水：IN 由补库存写、OUT 由发放写，balance_after 记操作后结存（OaSupplyAdminService.cs:112-123/260-272）
+const oaSupplyFlows = [
+    { id: 'oa-sup-flow-1', orgId: 'o-root', supplyId: 'oa-sup-1', requestItemId: null, direction: 'IN', quantity: 125, balanceAfter: 125, commandId: 'oa-sup-cmd-in-1', operatorUserId: oaSupplyUser(0), occurredAt: oaSupplyAt(2026, 7, 12, 10) },
+    { id: 'oa-sup-flow-2', orgId: 'o-root', supplyId: 'oa-sup-1', requestItemId: 'oa-sup-item-3a', direction: 'OUT', quantity: 5, balanceAfter: 120, commandId: 'oa-sup-cmd-out-3', operatorUserId: oaSupplyUser(0), occurredAt: oaSupplyAt(2026, 10, 5, 10) },
+    { id: 'oa-sup-flow-3', orgId: 'o-root', supplyId: 'oa-sup-2', requestItemId: null, direction: 'IN', quantity: 300, balanceAfter: 300, commandId: 'oa-sup-cmd-in-2', operatorUserId: oaSupplyUser(0), occurredAt: oaSupplyAt(2026, 7, 22, 10) },
+    { id: 'oa-sup-flow-4', orgId: 'o-root', supplyId: 'oa-sup-3', requestItemId: null, direction: 'IN', quantity: 8, balanceAfter: 8, commandId: 'oa-sup-cmd-in-3', operatorUserId: oaSupplyUser(0), occurredAt: oaSupplyAt(2026, 8, 5, 10) },
+    { id: 'oa-sup-flow-5', orgId: 'o-zs', supplyId: 'oa-sup-5', requestItemId: null, direction: 'IN', quantity: 50, balanceAfter: 50, commandId: 'oa-sup-cmd-in-5', operatorUserId: oaSupplyUser(0), occurredAt: oaSupplyAt(2026, 9, 1, 10) }
+];
+
+const oaSupplyDtoOf = (supply) => ({
+    id: supply.id, code: supply.code, name: supply.name, unit: supply.unit, balanceQty: supply.balanceQty,
+    enabled: supply.enabled, revision: supply.revision, createdAt: supply.createdAt, updatedAt: supply.updatedAt
+});
+
+// LoadItemsAsync 的 Inner join(OaSupply)：用品行缺失即该明细不出（详情窗口的明细会少）
+const oaSupplyRequestItemDtoOf = (item) => {
+    const supply = oaSupplies.find((s) => s.id === item.supplyId);
+
+    return {
+        id: item.id, lineNo: item.lineNo, supplyId: item.supplyId,
+        supplyCode: supply ? supply.code : null, supplyName: supply ? supply.name : null, unit: supply ? supply.unit : null,
+        quantity: item.quantity, issuedQuantity: item.issuedQuantity
+    };
+};
+
+// GetRequestsAsync / GetRequestAsync 的 Inner join(SEmployee)：申请人员工行缺失即整行不出
+const oaSupplyRequestDtoOf = (row) => {
+    const applicant = employees.find((e) => e.id === row.employeeId);
+
+    return {
+        id: row.id, requestNo: row.requestNo,
+        applicantUserId: row.applicantUserId, employeeId: row.employeeId,
+        applicantName: applicant ? applicant.name : null, departmentId: row.departmentId,
+        purpose: row.purpose, status: row.status, executionStatus: row.executionStatus,
+        workflowInstanceId: row.workflowInstanceId, submittedAt: row.submittedAt, approvedAt: row.approvedAt,
+        canceledAt: row.canceledAt, issuedAt: row.issuedAt, issuedBy: row.issuedBy,
+        revision: row.revision, createdAt: row.createdAt
+    };
+};
+
+const oaSupplyFlowDtoOf = (flow) => {
+    const supply = oaSupplies.find((s) => s.id === flow.supplyId);
+
+    return {
+        id: flow.id, supplyId: flow.supplyId,
+        supplyCode: supply ? supply.code : null, supplyName: supply ? supply.name : null,
+        requestItemId: flow.requestItemId, direction: flow.direction, quantity: flow.quantity,
+        balanceAfter: flow.balanceAfter, operatorUserId: flow.operatorUserId, occurredAt: flow.occurredAt
+    };
+};
+
 // ===== OA 申请（leaves/trips/expenses，只读分页）与会议室（维护）桩种子 =====
 // 申请 status：0草稿/1待审/2通过/3驳回/4撤销（OaRequestStatuses）。投影带 applicantName（Core join SUserInfo）。
 // 会议室 save：Name/Location [Required]→缺失400、Capacity [Range(1,10000)]→越界400、更新不存在→403；删除有未结束 scheduled 会议→403。
@@ -2680,7 +3368,7 @@ const sessionDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, termId: x.termId,
 
 // 考勤（SchoolTeachingOperationAdminService.attendance 段）。SchoolAttendanceQuery 继承 SchoolAdminQuery：
 // 只有 sessionId? + studentId? + status?，**表不带学校与学期过滤**（基类 keyword/enabled 服务端同样不用）；排序 RecordedAt desc。
-// save 入参没有 Id，按（课次, 学生）覆盖写入，且控制器没有删除考勤的端点。
+// save 入参没有 Id，按（课次, 学生）覆盖写入且不留流水。已有记录的更正与撤销走 correct / revoke，撤销会删当前行并保留流水。
 // 服务顺序：课次存在 → 学生须在该课次教学班 ACTIVE 在选 → Normalize（空白撞「值不能为空。」）→ 五项白名单 → upsert。
 // RecordedByTeacherId 服务端一行都不校验（存在性、同校、启用都不查），交什么写什么；更新时整列覆盖，留空就是清成 null。
 // 请假批准（leaves/{id}/review）会把区间内未取消课次的考勤覆盖成 LEAVE，备注固定「已批准请假自动同步」。
@@ -2716,6 +3404,19 @@ const schoolAttendanceRecords = [
 ];
 const attendanceDtoOf = (x) => ({ id: x.id, schoolId: x.schoolId, sessionId: x.sessionId, studentId: x.studentId,
     status: x.status, remark: x.remark, recordedByTeacherId: x.recordedByTeacherId, recordedAt: x.recordedAt });
+const schoolAttendanceChangeLogs = [];
+const attendanceChangeDtoOf = (row) => {
+    const student = schoolStudents.find((x) => x.id === row.studentId);
+    const teacher = schoolTeachers.find((x) => x.id === row.changedByTeacherId);
+    return {
+        id: row.id, sessionId: row.sessionId, studentId: row.studentId,
+        studentNo: student ? student.studentNo : '', studentName: student ? student.name : '',
+        action: row.action, oldStatus: row.oldStatus, newStatus: row.newStatus,
+        oldRemark: row.oldRemark, newRemark: row.newRemark, reason: row.reason,
+        changedByTeacherId: row.changedByTeacherId, changedByTeacherName: teacher ? teacher.name : '',
+        changedAt: row.changedAt
+    };
+};
 
 // 考试（SchoolTeachingOperationAdminService.exams 段）。SchoolExamQuery 继承 SchoolScopedAdminQuery，但
 // GetExamsAsync 只用 schoolId/termId/teachingClassId/examType/status，**基类 keyword 与 enabled 服务端完全不用**；
@@ -4497,7 +5198,30 @@ menus.push(
     menu('m-oa-request', 'm-oa-admin', 'oa.request', '行政单据', 'oa/requests', 'oa/Requests', 'x-fa fa-clipboard-list', 20, 'oa'),
     menu('m-oa-room', 'm-oa-admin', 'oa.meeting-room', '会议室', 'oa/rooms', 'oa/Rooms', 'x-fa fa-door-open', 30, 'oa'),
     menu('m-oa-meeting', 'm-oa-admin', 'oa.meeting', '会议管理', 'oa/meetings', 'oa/Meetings', 'x-fa fa-users', 40, 'oa'),
-    menu('m-oa-official-doc', 'm-oa-admin', 'oa.official-document', '公文管理', 'oa/official-documents', 'oa/OfficialDocuments', 'x-fa fa-file-signature', 50, 'oa')
+    menu('m-oa-official-doc', 'm-oa-admin', 'oa.official-document', '公文管理', 'oa/official-documents', 'oa/OfficialDocuments', 'x-fa fa-file-signature', 50, 'oa'),
+    // 印章两叶：043 明确"客户端页面落地前不提前创建菜单"，所以 extjs 菜单码仓库里没有落库 SQL，桩先自加镜像叶。
+    // 两叶的接口权限码都是 oa.seal.manage（043 的两条 UPDATE），与菜单码不同名 ⇒ 必须显式传第 10 个参数
+    menu('m-oa-seal', 'm-oa-admin', 'oa.seal', '印章台账', 'oa/seals', 'oa/Seals', 'x-fa fa-stamp', 60, 'oa', 'oa.seal.manage'),
+    menu('m-oa-seal-request', 'm-oa-admin', 'oa.seal-request', '用印申请执行', 'oa/seal-requests', 'oa/SealRequests', 'x-fa fa-clipboard-check', 70, 'oa', 'oa.seal.manage'),
+    // 车辆两叶：058 同样"客户端页面落地前不提前创建菜单"，extjs 菜单码仓库里没有落库 SQL，桩先自加镜像叶。
+    // 两叶的接口权限码都是 oa.vehicle.manage（058 的 manage 那条 UPDATE）⇒ 显式传第 10 个参数；
+    // 派车/出车/归车是 oa.vehicle.dispatch，按权限在页内门控，不单列菜单码
+    menu('m-oa-vehicle', 'm-oa-admin', 'oa.vehicle', '车辆台账', 'oa/vehicles', 'oa/Vehicles', 'x-fa fa-truck', 80, 'oa', 'oa.vehicle.manage'),
+    menu('m-oa-vehicle-request', 'm-oa-admin', 'oa.vehicle-request', '用车派车执行', 'oa/vehicle-requests', 'oa/VehicleRequests', 'x-fa fa-route', 90, 'oa', 'oa.vehicle.manage'),
+    // 资产与证照两叶：056/053 同样"用户借还由保管员身份校验，不另造后台权限"⇒ 只有一个页面码，
+    // 借出/归还属用户端链路，管理端没有对应端点，所以两页都是纯台账（列表 + save），不单列动作码
+    menu('m-oa-asset', 'm-oa-admin', 'oa.asset', '资产台账', 'oa/assets', 'oa/Assets', 'x-fa fa-boxes', 100, 'oa', 'oa.asset.manage'),
+    menu('m-oa-certificate', 'm-oa-admin', 'oa.certificate', '证照台账', 'oa/certificates', 'oa/Certificates', 'x-fa fa-id-card', 110, 'oa', 'oa.certificate.manage'),
+    // 用品两叶：050 表头"客户端页面未完成前不创建占位菜单"，extjs 菜单码仓库里没有落库 SQL，桩先自加镜像叶。
+    // 两叶的接口权限码都是 oa.supply.manage（050 的第一条 UPDATE）⇒ 显式传第 10 个参数；
+    // 补库存 oa.supply.stock-in、发放 oa.supply.issue 按权限在页内门控，不单列菜单码
+    menu('m-oa-supply', 'm-oa-admin', 'oa.supply', '办公用品台账', 'oa/supplies', 'oa/Supplies', 'x-fa fa-cube', 120, 'oa', 'oa.supply.manage'),
+    menu('m-oa-supply-request', 'm-oa-admin', 'oa.supply-request', '领用发放执行', 'oa/supply-requests', 'oa/SupplyRequests', 'x-fa fa-hand-holding', 130, 'oa', 'oa.supply.manage'),
+    // 访客叶：079 给 adminweb 落库的菜单码是 oa.visitor、permission_code 也写成菜单码本身，
+    // 但 060 要求 /api/v1/admin/oa/visitors% 的接口码是 oa.visitor.manage ⇒ 真机上只勾菜单那一行的角色能看见页面、
+    // 列表请求先 403。桩里显式把 permissionCode 设成 manage，保证"看得见菜单 = 调得动接口"这条能被页面验证，
+    // 分叉本身已回 CoreAgent（见 20261017 回复）。
+    menu('m-oa-visitor', 'm-oa-admin', 'oa.visitor', '访客到访办理', 'oa/visitors', 'oa/Visitors', 'x-fa fa-user-check', 140, 'oa', 'oa.visitor.manage')
 );
 ['m-oa-admin', 'm-oa-notice', 'm-oa-request', 'm-oa-room', 'm-oa-meeting'].forEach((id) => {
     menus.find((m) => m.id === id).permissionCode = 'oa.manage';
@@ -5543,6 +6267,55 @@ function upsertConfig(body) {
     return created.id;
 }
 
+// ===== DEV24-CRM：Core CrmLeadAdminController（api/v1/admin/crm，统一权限 crm.manage）。
+// 形状照 CrmLeadAdminService：编辑按 expectedRevision 条件更新；负责人限本组织在职员工；
+// 跟进 commandId 幂等重放，同命令不同内容/时间/操作者/原版本拒绝；组织取登录态，入参不带 orgId。
+const crmLeads = [];
+const crmActivities = [];
+const crmSeedOwners = employees.filter((e) => e.orgId === 'o-root' && e.state === 1).slice(0, 3);
+[
+    { title: '港口设备年度维保合同续签', companyName: '宁波恒信机械有限公司', contactName: '陈经理',
+        contactPhone: '13905740001', description: '现有维保合同 12 月到期，客户希望续签两年并增加备件条款。', owner: 0 },
+    { title: '仓储管理系统扩容咨询', companyName: '舟山远洋物流集团', contactName: '刘主管',
+        contactPhone: null, description: null, owner: 1 },
+    { title: '新厂区网络改造意向', companyName: '东南精密制造股份公司', contactName: '赵工',
+        contactPhone: '13805740002', description: '二期厂房计划明年三月交付，网络与监控需要整体规划。', owner: 2 }
+].forEach((seed, i) => {
+    const owner = crmSeedOwners[seed.owner],
+        createdAt = new Date(Date.UTC(2026, 8, 20 + i, 2, 30)).toISOString(),
+        lead = {
+            id: guid(), orgId: 'o-root', title: seed.title, companyName: seed.companyName,
+            contactName: seed.contactName, contactPhone: seed.contactPhone,
+            ownerUserId: owner.userId, description: seed.description,
+            revision: 1 + i, createdBy: crmSeedOwners[0].userId, createdAt,
+            updatedAt: i > 0 ? new Date(Date.UTC(2026, 9, 8, 6, 0)).toISOString() : null
+        };
+
+    crmLeads.push(lead);
+    if (i === 0) {
+        crmActivities.push({
+            id: guid(), orgId: lead.orgId, leadId: lead.id, commandId: guid(),
+            content: '电话初步沟通，对方约下周上门演示。', occurredAt: new Date(Date.UTC(2026, 8, 22, 3, 0)).toISOString(),
+            leadRevision: lead.revision, createdBy: owner.userId,
+            createdAt: new Date(Date.UTC(2026, 8, 22, 3, 5)).toISOString()
+        });
+    }
+});
+
+// 负责人/跟进人姓名按当前组织回填，不跨组织反查（Core SetOwnerNamesAsync 同口径）
+const crmOwnerNameOf = (orgId, userId) => {
+    const employee = employees.find((e) => e.orgId === orgId && e.userId === userId);
+
+    return employee ? employee.name : null;
+};
+
+const crmLeadDto = (row) => ({
+    id: row.id, title: row.title, companyName: row.companyName, contactName: row.contactName,
+    contactPhone: row.contactPhone, ownerUserId: row.ownerUserId,
+    ownerName: crmOwnerNameOf(row.orgId, row.ownerUserId), description: row.description,
+    revision: row.revision, createdAt: row.createdAt, updatedAt: row.updatedAt
+});
+
 const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://localhost:${port}`);
     const path = url.pathname.replace(/^\/api\/v1/, '');
@@ -5553,7 +6326,8 @@ const server = http.createServer(async (req, res) => {
     if (path === '/internal/auth/prepare' && req.method === 'POST') {
         const body = await readBody(req);
         // hui 是布局管理员；user002 无角色、非管理员，用来验跨用户的布局可见性与越权分支；
-        // user003 只挂小说治理员，用来验"能查不能处置"这一档（literature.manage 有、literature.audit 无）
+        // user003 挂小说治理员 + 印章管理员 + 车辆管理员 + 用品管理员，用来验"能查不能处置/执行"这一档
+        // （literature.manage、oa.seal.manage、oa.vehicle.manage、oa.supply.manage 有，处置/执行/派车/补库存/发放码无）
         const loginAccounts = ['hui', 'user002', 'user003'];
         if (!loginAccounts.includes(body.account) || body.password !== '123456') return fail(res, 401, '账号或密码不正确');
         const ticket = guid();
@@ -5573,9 +6347,10 @@ const server = http.createServer(async (req, res) => {
         const accessToken = guid();
         const owner = users.find((u) => u.account === account);
         // 列权限以角色为权限组：桩里给 hui 全部启用角色；user002 只给用户管理员，用来验权限反推的业务域收窄；
-        // user003 只给小说治理员，用来验 literature.manage 有、literature.audit 无这一档
+        // user003 给小说治理员 + 印章管理员 + 车辆管理员，用来验"有 manage 没有处置/执行/派车码"这一档
+        // （literature.audit、oa.seal.execute、oa.vehicle.dispatch、oa.supply.stock-in/issue 都缺）
         const memberRoles = account === 'hui' ? roles.filter((r) => r.enabled).map((r) => r.id)
-            : account === 'user003' ? ['r-lit-mgr'] : ['r-user-mgr'];
+            : account === 'user003' ? ['r-lit-mgr', 'r-oa-seal', 'r-oa-vehicle', 'r-oa-supply'] : ['r-user-mgr'];
         const refreshToken = guid();
         const org = loginOrgs.find((x) => x.orgId === body.orgId) || loginOrgs[0];
         tokens.set(accessToken, {
@@ -5676,8 +6451,9 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, permissionCatalog());
     }
 
-    // 管理端：System 与 Job、内容治理（Blog/Forum/Space/Social/Chat）、会员、存储台账共用这一层鉴权
-    const adminModuleRe = /^\/admin\/(blog|forum|space|social|members|video|podcast|literature|chat|storage|erp)(\/|$)/;
+    // 管理端：System 与 Job、内容治理（Blog/Forum/Space/Social/Chat）、会员、存储台账、CRM 共用这一层鉴权
+    // （Core 的 crm 路由统一走 crm.manage，桩的菜单种子还没有 CRM 行，先按登录态放行）
+    const adminModuleRe = /^\/admin\/(blog|forum|space|social|members|video|podcast|literature|chat|storage|erp|crm)(\/|$)/;
     if (path.startsWith('/admin/system/') || path.startsWith('/admin/jobs') || adminModuleRe.test(path)) {
         if (!internalUser(req)) return fail(res, 401, '未登录或票据失效');
 
@@ -8630,6 +9406,143 @@ const server = http.createServer(async (req, res) => {
             });
             return send(res, 200, id);
         }
+
+        // ===== CRM 线索与跟进（Core CrmLeadAdminController / CrmLeadAdminService，2026-10-24）=====
+        // 校验顺序与文案逐字跟服务层：MVC [Required]/[Range] 是 400 固定文案，
+        // 业务规则（负责人资格、版本条件更新、命令重放）是 403 + 1300001 原文。
+        const crmOrgId = internalUser(req).orgId;
+
+        if (path === '/admin/crm/leads' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim();
+            let rows = crmLeads.filter((x) => x.orgId === crmOrgId);
+
+            if (query.ownerUserId) rows = rows.filter((x) => x.ownerUserId === query.ownerUserId);
+            if (keyword) rows = rows.filter((x) => x.title.includes(keyword) || x.companyName.includes(keyword));
+            rows = rows.slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt) || (a.id < b.id ? -1 : 1));
+            return send(res, 200, page(rows.map(crmLeadDto), query));
+        }
+        if (path === '/admin/crm/owners/options' && req.method === 'GET') {
+            const keyword = (query.keyword || '').trim();
+            const rows = employees
+                .filter((e) => e.orgId === crmOrgId && e.state === 1)
+                .filter((e) => !keyword || e.name.includes(keyword) || e.employeeNo.includes(keyword))
+                .sort((a, b) => a.employeeNo.localeCompare(b.employeeNo) || (a.id < b.id ? -1 : 1))
+                .map((e) => ({ userId: e.userId, employeeNo: e.employeeNo, name: e.name }));
+
+            return send(res, 200, page(rows, query));
+        }
+        if (/^\/admin\/crm\/leads\/[^/]+\/activities$/.test(path) && req.method === 'GET') {
+            const leadId = path.split('/')[4];
+
+            // 服务层先查线索存在性，UserFriendlyException 是 403 而不是 404
+            if (!crmLeads.some((x) => x.orgId === crmOrgId && x.id === leadId)) {
+                return failBiz(res, '线索不存在。');
+            }
+            const rows = crmActivities
+                .filter((x) => x.orgId === crmOrgId && x.leadId === leadId)
+                .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)
+                    || b.createdAt.localeCompare(a.createdAt) || (a.id < b.id ? -1 : 1))
+                .map((x) => ({
+                    id: x.id, content: x.content, occurredAt: x.occurredAt, createdBy: x.createdBy,
+                    createdByName: crmOwnerNameOf(x.orgId, x.createdBy), createdAt: x.createdAt
+                }));
+
+            return send(res, 200, page(rows, query));
+        }
+        if (/^\/admin\/crm\/leads\/[^/]+\/activities$/.test(path) && req.method === 'POST') {
+            const body = await readBody(req),
+                leadId = path.split('/')[4],
+                content = typeof body.content === 'string' ? body.content.trim() : '',
+                lead = crmLeads.find((x) => x.orgId === crmOrgId && x.id === leadId);
+
+            if (!body.commandId || !body.occurredAt || !content) {
+                return failBiz(res, '跟进命令、发生时间和内容不能为空。');
+            }
+            if (typeof content === 'string' && content.length > 2000) return fail(res, 400, '跟进内容超长');
+            if (!lead) return failBiz(res, '线索不存在。');
+            const replay = crmActivities.find((x) => x.orgId === crmOrgId && x.leadId === leadId
+                && x.commandId === body.commandId);
+
+            if (replay) {
+                if (replay.content !== content || replay.occurredAt !== body.occurredAt
+                    || replay.createdBy !== internalUser(req).userId
+                    || replay.leadRevision !== body.expectedRevision + 1) {
+                    return failBiz(res, '同一跟进命令不能用于不同内容。');
+                }
+                return send(res, 200, { id: replay.id, leadRevision: replay.leadRevision, replayed: true });
+            }
+            if (lead.revision !== body.expectedRevision) {
+                return failBiz(res, '线索已被修改，请刷新后再登记跟进。');
+            }
+            const now = new Date().toISOString();
+
+            lead.revision += 1;
+            lead.updatedAt = now;
+            const activity = {
+                id: guid(), orgId: crmOrgId, leadId, commandId: body.commandId, content,
+                occurredAt: body.occurredAt, leadRevision: lead.revision,
+                createdBy: internalUser(req).userId, createdAt: now
+            };
+
+            crmActivities.push(activity);
+            return send(res, 200, { id: activity.id, leadRevision: activity.leadRevision, replayed: false });
+        }
+        if (path.startsWith('/admin/crm/leads/') && req.method === 'GET') {
+            // Core SuccessOrNotFound：详情未命中是 MVC NotFound() → 404 固定文案，不是业务 403
+            const row = crmLeads.find((x) => x.orgId === crmOrgId && x.id === path.split('/')[4]);
+
+            if (!row) return fail(res, 404, '资源不存在。');
+            return send(res, 200, crmLeadDto(row));
+        }
+        if (path === '/admin/crm/leads/save' && req.method === 'POST') {
+            const body = await readBody(req),
+                title = typeof body.title === 'string' ? body.title.trim() : '',
+                companyName = typeof body.companyName === 'string' ? body.companyName.trim() : '';
+
+            if (!title || !companyName) return fail(res, 400, '线索标题和公司名称为必填项');
+            if (title.length > 200 || companyName.length > 200
+                || (body.contactName && body.contactName.length > 100)
+                || (body.contactPhone && body.contactPhone.length > 50)
+                || (body.description && body.description.length > 2000)) {
+                return fail(res, 400, '字段长度超限');
+            }
+            if (!body.ownerUserId || !employees.some((e) => e.orgId === crmOrgId
+                && e.userId === body.ownerUserId && e.state === 1)) {
+                return failBiz(res, '负责人不在当前组织或已离职。');
+            }
+            if (body.id) {
+                const row = crmLeads.find((x) => x.orgId === crmOrgId && x.id === body.id);
+
+                if (!body.expectedRevision) {
+                    return failBiz(res, '编辑线索必须提供当前版本号。');
+                }
+                // 条件更新：版本对不上整体拒绝，保留服务端原内容
+                if (!row || row.revision !== body.expectedRevision) {
+                    return failBiz(res, '线索不存在或已被修改，请刷新后重试。');
+                }
+                Object.assign(row, {
+                    title, companyName,
+                    contactName: body.contactName ? body.contactName.trim() : null,
+                    contactPhone: body.contactPhone ? body.contactPhone.trim() : null,
+                    ownerUserId: body.ownerUserId,
+                    description: body.description ? body.description.trim() : null,
+                    revision: row.revision + 1, updatedAt: new Date().toISOString()
+                });
+                return send(res, 200, { id: row.id, revision: row.revision });
+            }
+            const now = new Date().toISOString(),
+                lead = {
+                    id: guid(), orgId: crmOrgId, title, companyName,
+                    contactName: body.contactName ? body.contactName.trim() : null,
+                    contactPhone: body.contactPhone ? body.contactPhone.trim() : null,
+                    ownerUserId: body.ownerUserId,
+                    description: body.description ? body.description.trim() : null,
+                    revision: 1, createdBy: internalUser(req).userId, createdAt: now, updatedAt: null
+                };
+
+            crmLeads.push(lead);
+            return send(res, 200, { id: lead.id, revision: lead.revision });
+        }
     }
 
     // ===== Workflow / OA：applications + routes 管理端（V2，全局定义，非 org 作用域）=====
@@ -9250,6 +10163,913 @@ const server = http.createServer(async (req, res) => {
             dueAt: body.dueAt || null, status: 'OPEN', revision: 0, createdAt: now, updatedAt: null
         });
         return send(res, 200, oaCirculations[oaCirculations.length - 1].id);
+    }
+
+    // ===== OA 印章台账与用印申请执行（admin/oa/seals + admin/oa/seal-requests）=====
+    // 五条端点的分层照 OaSealAdminController / OaSealRequestAdminController：
+    // 权限码照 043 的两条 UPDATE —— seals 全组与 seal-requests 的读端点是 oa.seal.manage，只有 execute 是 oa.seal.execute；
+    // 门禁排在 401 之后、模型绑定与业务守卫之前（AdminPermissionMiddleware 在 MVC 之前），所以越权不会先撞状态校验。
+    // 业务异常文案逐字取 OaSealAdminService，全部走 403 + code 1300001；详情 404 走 SuccessOrNotFound 的「资源不存在。」。
+    const oaSealOrgId = (u) => u.orgId || 'o-root';
+    const oaSealDenied = (code) => {
+        if (permAllowed(internalUser(req), code)) return false;
+        failPerm(res, '无权限执行该操作。');
+        return true;
+    };
+    // 整数入参按 Core 的 [Range] 语义：缺字段绑定成类型默认 0，非整数或越界才 400
+    const oaSealInt = (value, min, max) => {
+        const n = value === undefined || value === null ? 0 : Number(value);
+
+        return Number.isInteger(n) && n >= min && n <= max ? n : null;
+    };
+
+    if (path === '/admin/oa/seals' && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSealDenied('oa.seal.manage')) return;
+        const orgId = oaSealOrgId(user);
+        const kw = erpText(query.keyword);
+        // Core 是 bool? Enabled：只有显式 true/false 参与过滤，空串回到"不过滤"
+        const enabled = query.enabled === 'true' ? true : query.enabled === 'false' ? false : null;
+        const rows = oaSeals.filter((x) => {
+            if (x.orgId !== orgId) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (kw && !(x.code.includes(kw) || x.name.includes(kw))) return false;
+            return true;
+        }).sort((a, b) => String(a.code).localeCompare(String(b.code)));
+        return send(res, 200, page(rows.map(oaSealDtoOf), query));
+    }
+
+    if (path === '/admin/oa/seals/save' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSealDenied('oa.seal.manage')) return;
+        const body = await readBody(req);
+        if (body.code === undefined || body.code === null || String(body.code) === '') {
+            return fail(res, 400, 'The Code field is required.');
+        }
+        if (String(body.code).length > 40) return fail(res, 400, 'The field Code must be a string with a maximum length of 40.');
+        if (body.name === undefined || body.name === null || String(body.name) === '') {
+            return fail(res, 400, 'The Name field is required.');
+        }
+        if (String(body.name).length > 100) return fail(res, 400, 'The field Name must be a string with a maximum length of 100.');
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const orgId = oaSealOrgId(user);
+        // Core 先 Trim 再 ToUpperInvariant，然后才判空：整串空白会走到「印章编码不能为空。」
+        const code = String(body.code).trim().toUpperCase();
+        const name = String(body.name).trim();
+        if (!code) return failBiz(res, '印章编码不能为空。');
+        if (!name) return failBiz(res, '印章名称不能为空。');
+        // 保管人有效性排在重复编码之前（OaSealAdminService.cs:45-51），顺序错会让前端看到两种不同拦截
+        const keeper = employees.find((e) => e.id === (body.keeperEmployeeId ? String(body.keeperEmployeeId) : '') &&
+            e.orgId === orgId && e.state === 1);
+        if (!keeper) return failBiz(res, '保管人必须是当前组织有效员工。');
+        const id = body.id ? String(body.id) : '';
+        if (oaSeals.some((x) => x.orgId === orgId && x.code === code && (!id || x.id !== id))) {
+            return failBiz(res, '印章编码已存在。');
+        }
+        const now = new Date().toISOString();
+        const enabledVal = body.enabled === undefined || body.enabled === null ? true : Boolean(body.enabled);
+        if (id) {
+            const seal = oaSeals.find((x) => x.id === id && x.orgId === orgId && x.revision === expectedRevision);
+            if (!seal) return failBiz(res, '印章不存在或版本已变化。');
+            Object.assign(seal, {
+                code, name, keeperEmployeeId: keeper.id, enabled: enabledVal,
+                revision: seal.revision + 1, updatedAt: now
+            });
+            return send(res, 200, id);
+        }
+        const created = {
+            id: guid(), orgId, code, name, keeperEmployeeId: keeper.id, enabled: enabledVal,
+            revision: 0, createdAt: now, updatedAt: null
+        };
+        oaSeals.push(created);
+        return send(res, 200, created.id);
+    }
+
+    if (path === '/admin/oa/seal-requests' && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSealDenied('oa.seal.manage')) return;
+        const orgId = oaSealOrgId(user);
+        const kw = erpText(query.keyword);
+        const status = query.status === undefined || query.status === '' ? null : Number(query.status);
+        const sealId = erpText(query.sealId);
+        // Core 对 ExecutionStatus 先 Trim 再 ToUpper，命中等值
+        const executionStatus = erpText(query.executionStatus).toUpperCase();
+        // Inner join 语义：印章行或员工行没了一条都不出，列表与详情同一口径
+        const rows = oaSealRequests.filter((x) => {
+            if (x.orgId !== orgId) return false;
+            if (!oaSeals.some((s) => s.id === x.sealId)) return false;
+            const employee = employees.find((e) => e.id === x.employeeId);
+            if (!employee) return false;
+            if (status !== null && Number.isInteger(status) && x.status !== status) return false;
+            if (sealId && x.sealId !== sealId) return false;
+            if (executionStatus && x.executionStatus !== executionStatus) return false;
+            if (kw && !(x.requestNo.includes(kw) || x.documentTitle.includes(kw) || employee.name.includes(kw))) return false;
+            return true;
+        }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return send(res, 200, page(rows.map(oaSealRequestDtoOf), query));
+    }
+
+    if (/^\/admin\/oa\/seal-requests\/[^/]+$/.test(path) && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSealDenied('oa.seal.manage')) return;
+        const orgId = oaSealOrgId(user);
+        const id = path.split('/')[4];
+        const row = oaSealRequests.find((x) => x.id === id && x.orgId === orgId &&
+            oaSeals.some((s) => s.id === x.sealId) && employees.some((e) => e.id === x.employeeId));
+        if (!row) return fail(res, 404, '资源不存在。');
+        return send(res, 200, oaSealRequestDtoOf(row));
+    }
+
+    if (/^\/admin\/oa\/seal-requests\/[^/]+\/execute$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSealDenied('oa.seal.execute')) return;
+        const body = await readBody(req);
+        const copies = oaSealInt(body.copies, 1, 1000);
+        if (copies === null) return fail(res, 400, 'The field Copies must be between 1 and 1000.');
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const orgId = oaSealOrgId(user);
+        const id = path.split('/')[4];
+        const emptyGuid = '00000000-0000-0000-0000-000000000000';
+        const commandId = body.commandId ? String(body.commandId) : '';
+        if (!commandId || commandId === emptyGuid) return failBiz(res, '执行命令ID不能为空。');
+        // Core 这句在 CommandId 之后、取申请之前，但 [Range(1,1000)] 已经把 0 变成 400，真机走不到这一支
+        if (copies <= 0) return failBiz(res, '实际用印份数必须大于零。');
+        // 申请查表用的是原表而不是 join 视图：员工行被删的孤儿申请在这一支仍然"存在"，只是列表看不到
+        const request = oaSealRequests.find((x) => x.id === id && x.orgId === orgId);
+        if (!request) return failBiz(res, '用印申请不存在。');
+        if (request.executionStatus === 'EXECUTED' && request.executeCommandId === commandId) return send(res, 200, null);
+        if (request.status !== 2) return failBiz(res, '只有审批通过的用印申请可以执行。');
+        if (request.executionStatus !== 'PENDING') return failBiz(res, '当前用印申请已经执行或不可执行。');
+        if (copies > request.copies) return failBiz(res, '实际用印份数不能超过审批申请份数。');
+        const seal = oaSeals.find((x) => x.id === request.sealId && x.orgId === orgId && x.enabled);
+        if (!seal) return failBiz(res, '申请对应印章不存在或已停用。');
+        // 条件更新之外还有部分唯一索引 uk_oa_seal_request_execute_command：
+        // 同一个 commandId 用在另一条申请上会在写库时撞索引，Core 没有前置守卫，真机是未捕获异常 ⇒ 500
+        if (oaSealRequests.some((x) => x.id !== id && x.executeCommandId === commandId)) {
+            return fail(res, 500, '系统内部错误。');
+        }
+        const changed = request.status === 2 && request.executionStatus === 'PENDING' &&
+            request.revision === expectedRevision ? 1 : 0;
+        if (changed > 0) {
+            const now = new Date().toISOString();
+            Object.assign(request, {
+                executionStatus: 'EXECUTED', actualCopies: copies, usedBy: user.userId, usedAt: now,
+                executeCommandId: commandId, revision: request.revision + 1, updatedAt: now
+            });
+            return send(res, 200, null);
+        }
+        if (request.executionStatus === 'EXECUTED' && request.executeCommandId === commandId) return send(res, 200, null);
+        return failBiz(res, '用印申请版本已变化，请刷新后重试。');
+    }
+
+    // ===== OA 车辆台账与派车执行（admin/oa/vehicles + admin/oa/vehicle-requests）=====
+    // 六条端点的分层照 OaVehicleAdminController；权限码照 058 的两条 UPDATE —— vehicles% 与 vehicle-requests% 的
+    // GET 落 oa.vehicle.manage，派车/出车/归车落 oa.vehicle.dispatch；门禁排在 401 之后、模型绑定与业务守卫之前。
+    // 业务异常文案逐字取 OaVehicleAdminService，全部走 403 + code 1300001。
+    const oaVehicleOrgId = (u) => u.orgId || 'o-root';
+    const oaVehicleDenied = (code) => {
+        if (permAllowed(internalUser(req), code)) return false;
+        failPerm(res, '无权限执行该操作。');
+        return true;
+    };
+    // 整数入参按 Core 的 [Range] 语义：缺字段绑定成类型默认 0，非整数或越界才 400
+    const oaVehicleInt = (value, min, max) => {
+        const n = value === undefined || value === null ? 0 : Number(value);
+
+        return Number.isInteger(n) && n >= min && n <= max ? n : null;
+    };
+    // StartKm/EndKm 是 decimal（[Range(0,999999999)]），允许小数
+    const oaVehicleDec = (value, min, max) => {
+        const n = value === undefined || value === null ? 0 : Number(value);
+
+        return Number.isFinite(n) && n >= min && n <= max ? n : null;
+    };
+    const oaVehicleEmptyGuid = '00000000-0000-0000-0000-000000000000';
+    const oaVehicleCommandId = (body) => (body.commandId ? String(body.commandId) : '');
+
+    if (path === '/admin/oa/vehicles' && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaVehicleDenied('oa.vehicle.manage')) return;
+        const orgId = oaVehicleOrgId(user);
+        const kw = erpText(query.keyword);
+        const enabled = query.enabled === 'true' ? true : query.enabled === 'false' ? false : null;
+        const rows = oaVehicles.filter((x) => {
+            if (x.orgId !== orgId) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (kw && !(x.plateNo.includes(kw) || x.name.includes(kw))) return false;
+            return true;
+        }).sort((a, b) => String(a.plateNo).localeCompare(String(b.plateNo)));
+        return send(res, 200, page(rows.map(oaVehicleDtoOf), query));
+    }
+
+    if (path === '/admin/oa/vehicles/save' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaVehicleDenied('oa.vehicle.manage')) return;
+        const body = await readBody(req);
+        if (body.plateNo === undefined || body.plateNo === null || String(body.plateNo) === '') {
+            return fail(res, 400, 'The PlateNo field is required.');
+        }
+        if (String(body.plateNo).length > 30) return fail(res, 400, 'The field PlateNo must be a string with a maximum length of 30.');
+        if (body.name === undefined || body.name === null || String(body.name) === '') {
+            return fail(res, 400, 'The Name field is required.');
+        }
+        if (String(body.name).length > 100) return fail(res, 400, 'The field Name must be a string with a maximum length of 100.');
+        const capacity = oaVehicleInt(body.capacity, 1, 100);
+        if (capacity === null) return fail(res, 400, 'The field Capacity must be between 1 and 100.');
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const orgId = oaVehicleOrgId(user);
+        // Core 先 Trim 再 ToUpperInvariant，然后才判空：整串空白会走到「车牌号和车辆名称不能为空。」
+        const plateNo = String(body.plateNo).trim().toUpperCase();
+        const name = String(body.name).trim();
+        if (!plateNo || !name) return failBiz(res, '车牌号和车辆名称不能为空。');
+        // [Range(1,100)] 已经把 <=0 变成 400，真机走不到这一支
+        if (capacity <= 0) return failBiz(res, '核载人数必须大于零。');
+        const id = body.id ? String(body.id) : '';
+        if (oaVehicles.some((x) => x.id !== id && x.orgId === orgId && x.plateNo === plateNo)) {
+            return failBiz(res, '车牌号已存在。');
+        }
+        const now = new Date().toISOString();
+        const enabledVal = body.enabled === undefined || body.enabled === null ? true : Boolean(body.enabled);
+        if (id) {
+            const vehicle = oaVehicles.find((x) => x.id === id && x.orgId === orgId);
+            if (!vehicle) return failBiz(res, '车辆不存在。');
+            if (vehicle.revision !== expectedRevision) return failBiz(res, '车辆已被其他人修改，请刷新后重试。');
+            const hasHeldBooking = oaVehicleBookings.some((b) =>
+                b.orgId === orgId && b.resourceType === 'vehicle' && b.resourceId === id && b.status === 'HELD');
+            if (hasHeldBooking && (!enabledVal || vehicle.capacity !== capacity))
+                return failBiz(res, '车辆存在未结束派车，不能停用或修改核载人数。');
+            // Core 的条件更新里带 Revision == ExpectedRevision 且改 0 行再报错；这里上一句已卡住版本，该分支不可达
+            Object.assign(vehicle, {
+                plateNo, name, capacity, enabled: enabledVal,
+                revision: vehicle.revision + 1, updatedAt: now
+            });
+            return send(res, 200, id);
+        }
+        const created = {
+            id: guid(), orgId, plateNo, name, capacity, enabled: enabledVal,
+            revision: 0, createdAt: now, updatedAt: null
+        };
+        oaVehicles.push(created);
+        return send(res, 200, created.id);
+    }
+
+    if (path === '/admin/oa/vehicle-requests' && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaVehicleDenied('oa.vehicle.manage')) return;
+        const orgId = oaVehicleOrgId(user);
+        const kw = erpText(query.keyword);
+        const status = query.status === undefined || query.status === '' ? null : Number(query.status);
+        const from = erpText(query.from);
+        const to = erpText(query.to);
+        // Core：From 与 To 同时给且 To <= From 直接业务失败
+        if (from && to && Date.parse(to) <= Date.parse(from)) return failBiz(res, '查询结束时间必须晚于开始时间。');
+        // Core 的 join 是 Inner(Employee) + Left(Vehicle)：申请人员工行缺失即整行不出；车辆行缺失不影响
+        const rows = oaVehicleRequests.filter((x) => {
+            if (x.orgId !== orgId) return false;
+            const applicant = employees.find((e) => e.id === x.employeeId);
+            if (!applicant) return false;
+            if (status !== null && Number.isInteger(status) && x.status !== status) return false;
+            if (from && !(Date.parse(x.endAt) > Date.parse(from))) return false;
+            if (to && !(Date.parse(x.startAt) < Date.parse(to))) return false;
+            if (kw && !(x.requestNo.includes(kw) || x.destination.includes(kw) ||
+                x.purpose.includes(kw) || applicant.name.includes(kw))) return false;
+            return true;
+        }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return send(res, 200, page(rows.map(oaVehicleRequestDtoOf), query));
+    }
+
+    if (/^\/admin\/oa\/vehicle-requests\/[^/]+\/dispatch$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaVehicleDenied('oa.vehicle.dispatch')) return;
+        const body = await readBody(req);
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const commandId = oaVehicleCommandId(body);
+        const vehicleId = body.vehicleId ? String(body.vehicleId) : '';
+        const driverEmployeeId = body.driverEmployeeId ? String(body.driverEmployeeId) : '';
+        // 三个 Guid 都是服务里的非空守卫（不是 [Required]），任一为空给这句
+        if (!commandId || commandId === oaVehicleEmptyGuid || !vehicleId || vehicleId === oaVehicleEmptyGuid ||
+            !driverEmployeeId || driverEmployeeId === oaVehicleEmptyGuid) {
+            return failBiz(res, '派车命令ID、车辆和司机不能为空。');
+        }
+        const orgId = oaVehicleOrgId(user);
+        const requestId = path.split('/')[4];
+        const request = oaVehicleRequests.find((x) => x.id === requestId && x.orgId === orgId);
+        if (!request) return failBiz(res, '用车申请不存在。');
+        const existing = oaVehicleDispatches.find((x) => x.requestId === requestId);
+        if (existing) {
+            // 同命令ID重放同一申请是幂等成功，换命令ID才是"已经派车"
+            if (existing.assignCommandId === commandId) return send(res, 200, existing.id);
+            return failBiz(res, '该用车申请已经派车。');
+        }
+        if (request.status !== 2 || request.bookingId || request.revision !== expectedRevision)
+            return failBiz(res, '用车申请未审批通过、已派车或版本已变化。');
+        const vehicle = oaVehicles.find((x) => x.id === vehicleId && x.orgId === orgId);
+        if (!vehicle) return failBiz(res, '车辆不存在。');
+        if (!vehicle.enabled) return failBiz(res, '车辆已停用，不能派车。');
+        if (vehicle.capacity < request.passengerCount) return failBiz(res, '车辆核载人数不足。');
+        if (!employees.some((e) => e.id === driverEmployeeId && e.orgId === orgId && e.state === 1))
+            return failBiz(res, '司机不是当前组织有效员工。');
+        if (oaVehicleDispatches.some((x) => x.orgId === orgId && x.assignCommandId === commandId))
+            return failBiz(res, '派车命令ID已用于其他申请。');
+        const hasConflict = oaVehicleBookings.some((b) =>
+            b.orgId === orgId && b.resourceType === 'vehicle' && b.resourceId === vehicleId && b.status === 'HELD' &&
+            Date.parse(b.startAt) < Date.parse(request.endAt) && Date.parse(b.endAt) > Date.parse(request.startAt));
+        if (hasConflict) return failBiz(res, '车辆在申请时间段内已被占用。');
+
+        const now = new Date().toISOString();
+        const bookingId = guid();
+        const dispatchId = guid();
+        oaVehicleBookings.push({
+            id: bookingId, orgId, resourceType: 'vehicle', resourceId: vehicleId, bizType: 'oa.vehicle',
+            bizId: requestId, startAt: request.startAt, endAt: request.endAt, status: 'HELD',
+            createdBy: user.userId, createdAt: now
+        });
+        oaVehicleDispatches.push({
+            id: dispatchId, orgId, requestId, vehicleId, driverEmployeeId, bookingId, status: 'ASSIGNED',
+            assignCommandId: commandId, departCommandId: null, returnCommandId: null,
+            departedAt: null, returnedAt: null, startKm: null, endKm: null, revision: 0,
+            createdBy: user.userId, createdAt: now, updatedAt: null
+        });
+        // Core 的条件更新还要求 Approved && BookingId == null && Revision == ExpectedRevision 且改 1 行；
+        // 上面已逐条卡住，那里的 changed != 1 分支不可达
+        Object.assign(request, { vehicleId, bookingId, revision: request.revision + 1, updatedAt: now });
+        return send(res, 200, dispatchId);
+    }
+
+    if (/^\/admin\/oa\/vehicle-dispatches\/[^/]+\/depart$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaVehicleDenied('oa.vehicle.dispatch')) return;
+        const body = await readBody(req);
+        const startKm = oaVehicleDec(body.startKm, 0, 999999999);
+        if (startKm === null) return fail(res, 400, 'The field StartKm must be between 0 and 999999999.');
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const commandId = oaVehicleCommandId(body);
+        if (!commandId || commandId === oaVehicleEmptyGuid) return failBiz(res, '出车命令ID不能为空。');
+        // [Range(0,...)] 已经把负数变成 400，真机走不到这一支
+        if (startKm < 0) return failBiz(res, '出车里程不能小于零。');
+        const orgId = oaVehicleOrgId(user);
+        const dispatchId = path.split('/')[4];
+        const row = oaVehicleDispatches.find((x) => x.id === dispatchId && x.orgId === orgId);
+        if (!row) return failBiz(res, '派车记录不存在。');
+        if (row.departCommandId === commandId) return send(res, 200, null);
+        if (row.revision !== expectedRevision || row.status !== 'ASSIGNED')
+            return failBiz(res, '派车记录版本已变化或当前状态不能出车。');
+        if (oaVehicleDispatches.some((x) => x.id !== dispatchId && x.orgId === orgId && x.departCommandId === commandId))
+            return failBiz(res, '出车命令ID已用于其他派车记录。');
+        const now = new Date().toISOString();
+        Object.assign(row, {
+            status: 'DEPARTED', departedAt: now, startKm, departCommandId: commandId,
+            revision: row.revision + 1, updatedAt: now
+        });
+        return send(res, 200, null);
+    }
+
+    if (/^\/admin\/oa\/vehicle-dispatches\/[^/]+\/return$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaVehicleDenied('oa.vehicle.dispatch')) return;
+        const body = await readBody(req);
+        const endKm = oaVehicleDec(body.endKm, 0, 999999999);
+        if (endKm === null) return fail(res, 400, 'The field EndKm must be between 0 and 999999999.');
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const commandId = oaVehicleCommandId(body);
+        if (!commandId || commandId === oaVehicleEmptyGuid) return failBiz(res, '归车命令ID不能为空。');
+        if (endKm < 0) return failBiz(res, '归车里程不能小于零。');
+        const orgId = oaVehicleOrgId(user);
+        const dispatchId = path.split('/')[4];
+        const row = oaVehicleDispatches.find((x) => x.id === dispatchId && x.orgId === orgId);
+        if (!row) return failBiz(res, '派车记录不存在。');
+        if (row.returnCommandId === commandId) return send(res, 200, null);
+        if (row.revision !== expectedRevision || row.status !== 'DEPARTED')
+            return failBiz(res, '派车记录版本已变化或当前状态不能归车。');
+        if (row.startKm === null || row.startKm === undefined || endKm < row.startKm)
+            return failBiz(res, '归车里程不能小于出车里程。');
+        if (oaVehicleDispatches.some((x) => x.id !== dispatchId && x.orgId === orgId && x.returnCommandId === commandId))
+            return failBiz(res, '归车命令ID已用于其他派车记录。');
+        const now = new Date().toISOString();
+        Object.assign(row, {
+            status: 'RETURNED', returnedAt: now, endKm, returnCommandId: commandId,
+            revision: row.revision + 1, updatedAt: now
+        });
+        const booking = oaVehicleBookings.find((b) =>
+            b.id === row.bookingId && b.orgId === orgId && b.status === 'HELD');
+        if (booking) booking.status = 'RELEASED';
+        return send(res, 200, null);
+    }
+
+    // ===== OA 资产台账与证照台账（admin/oa/assets + admin/oa/certificates）=====
+    // 两域各两条端点、一个页面权限码（056/053 的 UPDATE + ApiActionSyncService.cs:220-221 的同码分支）；
+    // 门禁排在 401 之后、模型绑定与业务守卫之前，拒绝文案是 AdminPermissionMiddleware 那句固定「无权限执行该操作。」（403 + 1200001）。
+    // 业务异常顺序逐字照 OaAssetAdminService.SaveAsync / OaCertificateAdminService.SaveAsync：
+    // 空编号或空名 → 保管人有效性 → 重复编码 → （更新时）对象存在 → 版本比对 → 借出守卫 → 条件更新。
+    const oaLedgerOrgId = (u) => u.orgId || 'o-root';
+    const oaLedgerDenied = (code) => {
+        if (permAllowed(internalUser(req), code)) return false;
+        failPerm(res, '无权限执行该操作。');
+        return true;
+    };
+    const oaLedgerInt = (value, min, max) => {
+        const n = value === undefined || value === null ? 0 : Number(value);
+
+        return Number.isInteger(n) && n >= min && n <= max ? n : null;
+    };
+    // [StringLength] 对 null 放行（可空字段），只卡非空时的长度
+    const oaLedgerLength = (value, max) => value !== undefined && value !== null && String(value).length > max;
+
+    if (path === '/admin/oa/assets' && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaLedgerDenied('oa.asset.manage')) return;
+        const orgId = oaLedgerOrgId(user);
+        const kw = erpText(query.keyword);
+        const enabled = query.enabled === 'true' ? true : query.enabled === 'false' ? false : null;
+        // Inner join：保管人员工行没了的行读不出来，与印章台账的 LeftJoin 相反
+        const rows = oaAssets.filter((x) => {
+            if (x.orgId !== orgId) return false;
+            const custodian = employees.find((e) => e.id === x.custodianEmployeeId);
+            if (!custodian) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (kw && !(x.assetNo.includes(kw) || x.name.includes(kw) || custodian.name.includes(kw))) return false;
+            return true;
+        }).sort((a, b) => String(a.assetNo).localeCompare(String(b.assetNo)));
+        return send(res, 200, page(rows.map(oaAssetDtoOf), query));
+    }
+
+    if (path === '/admin/oa/assets/save' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaLedgerDenied('oa.asset.manage')) return;
+        const body = await readBody(req);
+        if (body.assetNo === undefined || body.assetNo === null || String(body.assetNo) === '') {
+            return fail(res, 400, 'The AssetNo field is required.');
+        }
+        if (oaLedgerLength(body.assetNo, 50)) return fail(res, 400, 'The field AssetNo must be a string with a maximum length of 50.');
+        if (body.name === undefined || body.name === null || String(body.name) === '') {
+            return fail(res, 400, 'The Name field is required.');
+        }
+        if (oaLedgerLength(body.name, 100)) return fail(res, 400, 'The field Name must be a string with a maximum length of 100.');
+        if (oaLedgerLength(body.specification, 200)) return fail(res, 400, 'The field Specification must be a string with a maximum length of 200.');
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const orgId = oaLedgerOrgId(user);
+        // Core 把编号 Trim + ToUpper 后落库，名称只 Trim，规格 Trim 且可空
+        const assetNo = String(body.assetNo).trim().toUpperCase();
+        const name = String(body.name).trim();
+        const specification = body.specification === undefined || body.specification === null
+            ? null : String(body.specification).trim();
+        if (!assetNo || !name) return failBiz(res, '资产编号和名称不能为空。');
+        const custodianId = body.custodianEmployeeId ? String(body.custodianEmployeeId) : '';
+        const custodian = employees.find((e) => e.id === custodianId && e.orgId === orgId && e.state === 1);
+        if (!custodian) return failBiz(res, '资产保管人不是当前组织有效员工。');
+        const id = body.id ? String(body.id) : '';
+        if (oaAssets.some((x) => x.id !== id && x.orgId === orgId && x.assetNo === assetNo)) {
+            return failBiz(res, '资产编号已存在。');
+        }
+        const now = new Date().toISOString();
+        const enabledVal = body.enabled === undefined || body.enabled === null ? true : Boolean(body.enabled);
+        if (id) {
+            const asset = oaAssets.find((x) => x.id === id && x.orgId === orgId);
+            if (!asset) return failBiz(res, '资产不存在。');
+            if (asset.revision !== expectedRevision) return failBiz(res, '资产已被其他人修改，请刷新后重试。');
+            // 借出守卫只看"停用或换保管人"这两种改动，改名称/规格/编号都放行（OaAssetAdminService.cs:67-70）
+            const hasActiveLoan = oaAssetLoans.some((l) => l.assetId === id && l.executionStatus === 'BORROWED');
+            if (hasActiveLoan && (!enabledVal || asset.custodianEmployeeId !== custodianId)) {
+                return failBiz(res, '资产借出期间不能停用或更换保管人。');
+            }
+            Object.assign(asset, {
+                assetNo, name, specification, custodianEmployeeId: custodianId, enabled: enabledVal,
+                revision: asset.revision + 1, updatedAt: now
+            });
+            return send(res, 200, id);
+        }
+        const created = {
+            id: guid(), orgId, assetNo, name, specification, custodianEmployeeId: custodianId,
+            enabled: enabledVal, revision: 0, createdAt: now
+        };
+        oaAssets.push(created);
+        return send(res, 200, created.id);
+    }
+
+    if (path === '/admin/oa/certificates' && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaLedgerDenied('oa.certificate.manage')) return;
+        const orgId = oaLedgerOrgId(user);
+        const kw = erpText(query.keyword);
+        const enabled = query.enabled === 'true' ? true : query.enabled === 'false' ? false : null;
+        const rows = oaCertificates.filter((x) => {
+            if (x.orgId !== orgId) return false;
+            const keeper = employees.find((e) => e.id === x.keeperEmployeeId);
+            if (!keeper) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (kw && !(x.code.includes(kw) || x.name.includes(kw) || keeper.name.includes(kw))) return false;
+            return true;
+        }).sort((a, b) => String(a.code).localeCompare(String(b.code)));
+        return send(res, 200, page(rows.map(oaCertificateDtoOf), query));
+    }
+
+    if (path === '/admin/oa/certificates/save' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaLedgerDenied('oa.certificate.manage')) return;
+        const body = await readBody(req);
+        if (body.code === undefined || body.code === null || String(body.code) === '') {
+            return fail(res, 400, 'The Code field is required.');
+        }
+        if (oaLedgerLength(body.code, 50)) return fail(res, 400, 'The field Code must be a string with a maximum length of 50.');
+        if (body.name === undefined || body.name === null || String(body.name) === '') {
+            return fail(res, 400, 'The Name field is required.');
+        }
+        if (oaLedgerLength(body.name, 150)) return fail(res, 400, 'The field Name must be a string with a maximum length of 150.');
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const orgId = oaLedgerOrgId(user);
+        const code = String(body.code).trim().toUpperCase();
+        const name = String(body.name).trim();
+        if (!code || !name) return failBiz(res, '证照编码和名称不能为空。');
+        const keeperId = body.keeperEmployeeId ? String(body.keeperEmployeeId) : '';
+        const keeper = employees.find((e) => e.id === keeperId && e.orgId === orgId && e.state === 1);
+        if (!keeper) return failBiz(res, '证照保管人不是当前组织有效员工。');
+        const id = body.id ? String(body.id) : '';
+        if (oaCertificates.some((x) => x.id !== id && x.orgId === orgId && x.code === code)) {
+            return failBiz(res, '证照编码已存在。');
+        }
+        // ExpiresOn 是 DateTime?：缺字段/null 存 null，非日期字符串按绑定失败给 400 固定文案
+        let expiresOn = null;
+        if (body.expiresOn !== undefined && body.expiresOn !== null && String(body.expiresOn) !== '') {
+            const parsed = new Date(String(body.expiresOn));
+            if (Number.isNaN(parsed.getTime())) return fail(res, 400, 'The field ExpiresOn must be a date.');
+            expiresOn = parsed.toISOString();
+        }
+        const now = new Date().toISOString();
+        const enabledVal = body.enabled === undefined || body.enabled === null ? true : Boolean(body.enabled);
+        if (id) {
+            const cert = oaCertificates.find((x) => x.id === id && x.orgId === orgId);
+            if (!cert) return failBiz(res, '证照不存在。');
+            if (cert.revision !== expectedRevision) return failBiz(res, '证照已被其他人修改，请刷新后重试。');
+            const hasActiveLoan = oaCertificateLoans.some((l) => l.certificateId === id && l.executionStatus === 'BORROWED');
+            if (hasActiveLoan && (!enabledVal || cert.keeperEmployeeId !== keeperId)) {
+                return failBiz(res, '证照借出期间不能停用或更换保管人。');
+            }
+            Object.assign(cert, {
+                code, name, keeperEmployeeId: keeperId, expiresOn, enabled: enabledVal,
+                revision: cert.revision + 1, updatedAt: now
+            });
+            return send(res, 200, id);
+        }
+        const created = {
+            id: guid(), orgId, code, name, keeperEmployeeId: keeperId, expiresOn,
+            enabled: enabledVal, revision: 0, createdAt: now
+        };
+        oaCertificates.push(created);
+        return send(res, 200, created.id);
+    }
+
+    // ===== OA 访客到访办理（admin/oa/visitors）=====
+    // 三条端点的分层照 OaVisitorAdminController.cs:13-23；权限码照 060 的那一条 UPDATE —— visitors% 的
+    // 列表与两个办理写全落 oa.visitor.manage（ApiActionSyncService.cs:228 同码专属分支），门禁排在 401 之后、
+    // 模型绑定与业务守卫之前。业务异常文案逐字取 OaVisitorAdminService.TransitAsync，全部走 403 + code 1300001。
+    const oaVisitorOrgId = (u) => u.orgId || 'o-root';
+    const oaVisitorDenied = (code) => {
+        if (permAllowed(internalUser(req), code)) return false;
+        failPerm(res, '无权限执行该操作。');
+        return true;
+    };
+    const oaVisitorEmptyGuid = '00000000-0000-0000-0000-000000000000';
+    // ConfirmOaVisitorVisitInput.ExpectedRevision 没有 [Range]：非整数才是绑定错误 400，负数照样绑定成功，
+    // 一路走到版本比对拿「访客申请已被其他人修改…」——不能套用 oaExpectRevision 那条 0..int.MaxValue 的 400
+    const oaVisitorRevision = (value) => {
+        const n = value === undefined || value === null ? 0 : Number(value);
+
+        return Number.isInteger(n) ? n : null;
+    };
+
+    if (path === '/admin/oa/visitors' && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaVisitorDenied('oa.visitor.manage')) return;
+        const orgId = oaVisitorOrgId(user);
+        const kw = erpText(query.keyword);
+        const status = query.status === undefined || query.status === '' ? null : Number(query.status);
+        // Core 对 ExecutionStatus 先 Trim 再 ToUpper（OaVisitorAdminService.cs:18）
+        const executionStatus = erpText(query.executionStatus).toUpperCase();
+        // Inner join 语义：接待人员工行没了整条读不到；关键字命中的是 join 出来的接待人姓名，不是 id
+        const rows = oaVisitorRequests.filter((x) => {
+            if (x.orgId !== orgId) return false;
+            const host = employees.find((e) => e.id === x.hostEmployeeId);
+            if (!host) return false;
+            if (status !== null && Number.isInteger(status) && x.status !== status) return false;
+            if (executionStatus && x.executionStatus !== executionStatus) return false;
+            if (kw && !(x.requestNo.includes(kw) || x.visitorName.includes(kw) || host.name.includes(kw))) return false;
+            return true;
+        }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return send(res, 200, page(rows.map(oaVisitorDtoOf), query));
+    }
+
+    // 到访与离开共用 TransitAsync：守卫顺序一致，只有三处按方向分叉，所以两个路由合成一支
+    const oaVisit = path.match(/^\/admin\/oa\/visitors\/([^/]+)\/(arrive|leave)$/);
+    if (oaVisit && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaVisitorDenied('oa.visitor.manage')) return;
+        const body = await readBody(req);
+        const expectedRevision = oaVisitorRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be a number.');
+        const arrive = oaVisit[2] === 'arrive';
+        const orgId = oaVisitorOrgId(user);
+        const id = oaVisit[1];
+        const commandId = body.commandId ? String(body.commandId) : '';
+        if (!commandId || commandId === oaVisitorEmptyGuid) {
+            return failBiz(res, arrive ? '到访命令ID不能为空。' : '离开命令ID不能为空。');
+        }
+        // TransitAsync 读的是原表：列表被 Inner join 挡掉的孤儿申请在这一支仍然"存在"、也真的能被办掉
+        const row = oaVisitorRequests.find((x) => x.id === id && x.orgId === orgId);
+        if (!row) return failBiz(res, '访客申请不存在。');
+        // 重放短路排在版本与状态校验之前：同一命令ID重复提交一律静默成功，即使期间单据已被别人改过
+        if (arrive && row.arriveCommandId === commandId) return send(res, 200, null);
+        if (!arrive && row.leaveCommandId === commandId) return send(res, 200, null);
+        // 版本比对排在状态校验之前（OaVisitorAdminService.cs:75-78）：驳回/撤销的单子带错版本先报版本，不报状态
+        if (row.revision !== expectedRevision) return failBiz(res, '访客申请已被其他人修改，请刷新后重试。');
+        if (row.status !== 2) return failBiz(res, '只有审批通过的访客申请才能办理到访或离开。');
+        if (arrive && row.executionStatus !== 'PENDING') return failBiz(res, '当前访客申请不能办理到访。');
+        if (!arrive && row.executionStatus !== 'ARRIVED') return failBiz(res, '只有已到访记录才能办理离开。');
+        // 跨申请占用命令ID在 Core 是显式守卫（:84-86/:108-110），与印章那条撞唯一索引出 500 不同
+        if (oaVisitorRequests.some((x) => x.id !== id && x.orgId === orgId &&
+            (arrive ? x.arriveCommandId : x.leaveCommandId) === commandId)) {
+            return failBiz(res, arrive ? '到访命令ID已用于其他申请。' : '离开命令ID已用于其他申请。');
+        }
+        // 真机是 行锁 + 条件更新（changed != 1 才报「访客申请状态已变化，请刷新后重试。」）：
+        // 桩单线程、上面几道守卫已经把三个条件都验过，那一支在本轮不可达，只留注释不留死分支
+        const now = new Date().toISOString();
+        Object.assign(row, arrive
+            ? {
+                executionStatus: 'ARRIVED', arrivedAt: now, arrivedByUserId: user.userId,
+                arriveCommandId: commandId, revision: row.revision + 1, updatedAt: now
+            }
+            : {
+                executionStatus: 'LEFT', leftAt: now, leftByUserId: user.userId,
+                leaveCommandId: commandId, revision: row.revision + 1, updatedAt: now
+            });
+        return send(res, 200, null);
+    }
+
+    // ===== OA 办公用品台账与领用发放（admin/oa/supplies + admin/oa/supply-requests + admin/oa/supply-flows）=====
+    // 七条端点的分层照 OaSupplyAdminController；权限码照 050 的三条 UPDATE —— supplies% 与 supply-requests%、
+    // supply-flows% 的 GET 落 oa.supply.manage，POST supplies/{id}/receive 落 oa.supply.stock-in、
+    // POST supply-requests/{id}/issue 落 oa.supply.issue；门禁排在 401 之后、模型绑定与业务守卫之前。
+    // 业务异常文案逐字取 OaSupplyAdminService，全部走 403 + code 1300001。
+    const oaSupplyOrgId = (u) => u.orgId || 'o-root';
+    const oaSupplyDenied = (code) => {
+        if (permAllowed(internalUser(req), code)) return false;
+        failPerm(res, '无权限执行该操作。');
+        return true;
+    };
+    const oaSupplyEmptyGuid = '00000000-0000-0000-0000-000000000000';
+    const oaSupplyCommandId = (body) => (body.commandId ? String(body.commandId) : '');
+    // Quantity 是 decimal（[Range 0.0001..99999999999999.9999]）：缺字段绑定成 0，越界才 400
+    const oaSupplyDec = (value, min, max) => {
+        const n = value === undefined || value === null ? 0 : Number(value);
+
+        return Number.isFinite(n) && n >= min && n <= max ? n : null;
+    };
+
+    if (path === '/admin/oa/supplies' && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSupplyDenied('oa.supply.manage')) return;
+        const orgId = oaSupplyOrgId(user);
+        const kw = erpText(query.keyword);
+        const enabled = query.enabled === 'true' ? true : query.enabled === 'false' ? false : null;
+        // 命中编码或名称的 Contains；排序按 Code 升序
+        const rows = oaSupplies.filter((x) => {
+            if (x.orgId !== orgId) return false;
+            if (enabled !== null && x.enabled !== enabled) return false;
+            if (kw && !(x.code.includes(kw) || x.name.includes(kw))) return false;
+            return true;
+        }).sort((a, b) => String(a.code).localeCompare(String(b.code)));
+        return send(res, 200, page(rows.map(oaSupplyDtoOf), query));
+    }
+
+    if (path === '/admin/oa/supplies/save' && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSupplyDenied('oa.supply.manage')) return;
+        const body = await readBody(req);
+        if (body.code === undefined || body.code === null || String(body.code) === '') {
+            return fail(res, 400, 'The Code field is required.');
+        }
+        if (String(body.code).length > 50) return fail(res, 400, 'The field Code must be a string with a maximum length of 50.');
+        if (body.name === undefined || body.name === null || String(body.name) === '') {
+            return fail(res, 400, 'The Name field is required.');
+        }
+        if (String(body.name).length > 150) return fail(res, 400, 'The field Name must be a string with a maximum length of 150.');
+        if (body.unit === undefined || body.unit === null || String(body.unit) === '') {
+            return fail(res, 400, 'The Unit field is required.');
+        }
+        if (String(body.unit).length > 20) return fail(res, 400, 'The field Unit must be a string with a maximum length of 20.');
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const orgId = oaSupplyOrgId(user);
+        // Core 先 Trim 再 ToUpperInvariant，判空放在归一化之后：整串空白会走到「编码、名称和单位不能为空。」
+        const code = String(body.code).trim().toUpperCase();
+        const name = String(body.name).trim();
+        const unit = String(body.unit).trim();
+        if (!code || !name || !unit) return failBiz(res, '办公用品编码、名称和单位不能为空。');
+        const id = body.id ? String(body.id) : '';
+        if (oaSupplies.some((x) => x.orgId === orgId && x.code === code && (!id || x.id !== id))) {
+            return failBiz(res, '办公用品编码已存在。');
+        }
+        const now = new Date().toISOString();
+        const enabledVal = body.enabled === undefined || body.enabled === null ? true : Boolean(body.enabled);
+        if (id) {
+            const supply = oaSupplies.find((x) => x.id === id && x.orgId === orgId);
+            // Core 的条件更新把"不存在"和"版本不符"收成同一句
+            if (!supply || supply.revision !== expectedRevision) return failBiz(res, '办公用品不存在或版本已变化。');
+            Object.assign(supply, { code, name, unit, enabled: enabledVal, revision: supply.revision + 1, updatedAt: now });
+            return send(res, 200, id);
+        }
+        const created = {
+            id: guid(), orgId, code, name, unit, balanceQty: 0, enabled: enabledVal,
+            revision: 0, createdAt: now, updatedAt: null
+        };
+        oaSupplies.push(created);
+        return send(res, 200, created.id);
+    }
+
+    if (/^\/admin\/oa\/supplies\/[^/]+\/receive$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSupplyDenied('oa.supply.stock-in')) return;
+        const body = await readBody(req);
+        const quantity = oaSupplyDec(body.quantity, 0.0001, 99999999999999.9999);
+        if (quantity === null) return fail(res, 400, 'The field Quantity must be between 0.0001 and 99999999999999.9999.');
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        const commandId = oaSupplyCommandId(body);
+        const orgId = oaSupplyOrgId(user);
+        const supplyId = path.split('/')[4];
+        // 服务层守卫顺序照 ReceiveAsync：命令ID非空 → 数量>0 → 对象存在 → 幂等重放 → 启用 → 版本 → 落库
+        if (!commandId || commandId === oaSupplyEmptyGuid) return failBiz(res, '入库命令ID不能为空。');
+        // [Range] 已把 <=0 变成 400，真机走不到这一支
+        if (quantity <= 0) return failBiz(res, '入库数量必须大于零。');
+        const supply = oaSupplies.find((x) => x.id === supplyId && x.orgId === orgId);
+        if (!supply) return failBiz(res, '办公用品不存在。');
+        if (oaSupplyFlows.some((f) =>
+            f.orgId === orgId && f.commandId === commandId && f.direction === 'IN' && f.supplyId === supplyId)) {
+            return send(res, 200, null);
+        }
+        if (!supply.enabled) return failBiz(res, '已停用办公用品不能补库存。');
+        if (supply.revision !== expectedRevision) return failBiz(res, '办公用品版本已变化，请刷新后重试。');
+        const now = new Date().toISOString();
+        supply.balanceQty += quantity;
+        supply.revision += 1;
+        supply.updatedAt = now;
+        oaSupplyFlows.push({
+            id: guid(), orgId, supplyId, requestItemId: null, direction: 'IN', quantity,
+            balanceAfter: supply.balanceQty, commandId, operatorUserId: user.userId, occurredAt: now
+        });
+        return send(res, 200, null);
+    }
+
+    if (path === '/admin/oa/supply-requests' && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSupplyDenied('oa.supply.manage')) return;
+        const orgId = oaSupplyOrgId(user);
+        const kw = erpText(query.keyword);
+        const status = shortOrNull(query.status);
+        const executionStatus = erpText(query.executionStatus).toUpperCase();
+        // Core 的 join 是 Inner(Employee)：申请人员工行缺失即整行不出，不按 state 过滤停用员工
+        const rows = oaSupplyRequests.filter((x) => {
+            if (x.orgId !== orgId) return false;
+            const applicant = employees.find((e) => e.id === x.employeeId);
+            if (!applicant) return false;
+            if (status !== null && Number.isInteger(status) && x.status !== status) return false;
+            if (executionStatus && x.executionStatus !== executionStatus) return false;
+            if (kw && !(x.requestNo.includes(kw) || applicant.name.includes(kw) || x.purpose.includes(kw))) return false;
+            return true;
+        }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+        return send(res, 200, page(rows.map(oaSupplyRequestDtoOf), query));
+    }
+
+    if (/^\/admin\/oa\/supply-requests\/[^/]+$/.test(path) && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSupplyDenied('oa.supply.manage')) return;
+        const orgId = oaSupplyOrgId(user);
+        const requestId = path.split('/')[4];
+        const row = oaSupplyRequests.find((x) => x.id === requestId && x.orgId === orgId);
+        const applicant = row ? employees.find((e) => e.id === row.employeeId) : null;
+        // GetRequestAsync 走 SuccessOrNotFound：未命中（含申请人员工行缺失）是 404 包络「资源不存在。」
+        if (!row || !applicant) return fail(res, 404, '资源不存在。');
+        const dto = oaSupplyRequestDtoOf(row);
+        dto.items = oaSupplyRequestItems.filter((i) => i.requestId === requestId)
+            .sort((a, b) => a.lineNo - b.lineNo).map(oaSupplyRequestItemDtoOf);
+        return send(res, 200, dto);
+    }
+
+    if (/^\/admin\/oa\/supply-requests\/[^/]+\/issue$/.test(path) && req.method === 'POST') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSupplyDenied('oa.supply.issue')) return;
+        const body = await readBody(req);
+        const items = Array.isArray(body.items) ? body.items : [];
+        // Items 的 [MinLength(1)]/[MaxLength(200)] 与各行 Quantity [Range] 归 MVC：先 400，
+        // 服务层那句「实际发放明细不能为空且数量必须大于零。」在真机不可达
+        if (items.length === 0) return fail(res, 400, 'The field Items must be a list with a minimum length of 1.');
+        if (items.length > 200) return fail(res, 400, 'The field Items must be a list with a maximum length of 200.');
+        const expectedRevision = oaExpectRevision(body.expectedRevision);
+        if (expectedRevision === null) return fail(res, 400, 'The field ExpectedRevision must be between 0 and 2147483647.');
+        if (items.some((x) => oaSupplyDec(x.quantity, 0.0001, 99999999999999.9999) === null)) {
+            return fail(res, 400, 'The field Quantity must be between 0.0001 and 99999999999999.9999.');
+        }
+        const commandId = oaSupplyCommandId(body);
+        // 服务层守卫顺序照 IssueAsync：命令ID非空 → 明细不重复 → 对象存在 → 幂等重放 → 状态/版本 →
+        // 明细覆盖 → 用品有效/存在 → 逐行余额
+        if (!commandId || commandId === oaSupplyEmptyGuid) return failBiz(res, '发放命令ID不能为空。');
+        const requestItemIds = items.map((x) => (x.requestItemId ? String(x.requestItemId) : ''));
+        if (new Set(requestItemIds).size !== requestItemIds.length) return failBiz(res, '实际发放明细不能重复。');
+        const orgId = oaSupplyOrgId(user);
+        const requestId = path.split('/')[4];
+        const request = oaSupplyRequests.find((x) => x.id === requestId && x.orgId === orgId);
+        if (!request) return failBiz(res, '领用申请不存在。');
+        // 同命令ID重放已发放的申请是幂等成功；换命令ID才是"状态不对"
+        if (request.executionStatus === 'ISSUED' && request.issueCommandId === commandId) return send(res, 200, null);
+        if (request.status !== 2 || request.executionStatus !== 'PENDING')
+            return failBiz(res, '只有审批通过且未发放的领用申请可以执行。');
+        if (request.revision !== expectedRevision) return failBiz(res, '领用申请版本已变化，请刷新后重试。');
+        const requestItems = oaSupplyRequestItems.filter((x) => x.requestId === requestId)
+            .sort((a, b) => a.lineNo - b.lineNo);
+        if (requestItems.length !== items.length) return failBiz(res, '实际发放必须覆盖全部申请明细。');
+        const actualMap = {};
+        items.forEach((x) => { actualMap[x.requestItemId ? String(x.requestItemId) : ''] = Number(x.quantity); });
+        if (requestItems.some((item) => actualMap[item.id] === undefined || actualMap[item.id] > item.quantity))
+            return failBiz(res, '实际发放明细无效或超过审批申请数量。');
+        const supplyIds = [...new Set(requestItems.map((x) => x.supplyId))].sort();
+        const supplies = supplyIds.map((sid) => oaSupplies.find((x) => x.id === sid && x.orgId === orgId)).filter(Boolean);
+        if (supplies.length !== supplyIds.length || supplies.some((x) => !x.enabled))
+            return failBiz(res, '领用申请包含不存在或已停用的办公用品。');
+        const supplyMap = {};
+        supplies.forEach((x) => { supplyMap[x.id] = x; });
+        const now = new Date().toISOString();
+        const flows = [];
+        // 逐行按申请明细顺序累加扣减：同一用品多行时余额判断用的是扣减后的中间值
+        for (const item of requestItems) {
+            const quantity = actualMap[item.id];
+            const supply = supplyMap[item.supplyId];
+            if (supply.balanceQty < quantity)
+                return failBiz(res, `办公用品 ${supply.code} ${supply.name} 库存不足。`);
+            supply.balanceQty -= quantity;
+            supply.revision += 1;
+            supply.updatedAt = now;
+            item.issuedQuantity = quantity;
+            flows.push({
+                id: guid(), orgId, supplyId: supply.id, requestItemId: item.id, direction: 'OUT', quantity,
+                balanceAfter: supply.balanceQty, commandId, operatorUserId: user.userId, occurredAt: now
+            });
+        }
+        oaSupplyFlows.push(...flows);
+        // Core 的条件更新还带 Status==Approved && ExecutionStatus=="PENDING" && Revision==ExpectedRevision 且改 1 行；
+        // 上面已逐条卡住，那里的 changed != 1 分支不可达
+        Object.assign(request, {
+            executionStatus: 'ISSUED', issuedBy: user.userId, issuedAt: now, issueCommandId: commandId,
+            revision: request.revision + 1, updatedAt: now
+        });
+        return send(res, 200, null);
+    }
+
+    if (path === '/admin/oa/supply-flows' && req.method === 'GET') {
+        const user = internalUser(req);
+        if (!user) return fail(res, 401, '未登录');
+        if (oaSupplyDenied('oa.supply.manage')) return;
+        const orgId = oaSupplyOrgId(user);
+        const supplyId = erpText(query.supplyId);
+        const direction = erpText(query.direction).toUpperCase();
+        // Core 的 join 是 Inner(OaSupply)：用品行缺失即流水不出；按 OccurredAt 倒序
+        const rows = oaSupplyFlows.filter((x) => {
+            if (x.orgId !== orgId) return false;
+            if (!oaSupplies.some((s) => s.id === x.supplyId)) return false;
+            if (supplyId && x.supplyId !== supplyId) return false;
+            if (direction && x.direction !== direction) return false;
+            return true;
+        }).sort((a, b) => String(b.occurredAt).localeCompare(String(a.occurredAt)));
+        return send(res, 200, page(rows.map(oaSupplyFlowDtoOf), query));
     }
 
     // ===== OA 申请只读列表 + 会议室维护（admin/oa）=====
@@ -10605,6 +12425,57 @@ const server = http.createServer(async (req, res) => {
                 studentId: body.studentId, status: attendanceStatus, remark, recordedByTeacherId,
                 recordedAt: now, updatedAt: null });
         }
+        return send(res, 200, null);
+    }
+    if (path === '/admin/school/teaching-operation/attendance/changes' && req.method === 'GET') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const rows = schoolAttendanceChangeLogs.filter((x) => {
+            if (query.sessionId && x.sessionId !== query.sessionId) return false;
+            if (query.studentId && x.studentId !== query.studentId) return false;
+            return true;
+        }).sort((a, b) => String(b.changedAt).localeCompare(String(a.changedAt)));
+        return send(res, 200, page(rows.map(attendanceChangeDtoOf), query));
+    }
+    if ((path === '/admin/school/teaching-operation/attendance/correct' ||
+            path === '/admin/school/teaching-operation/attendance/revoke') && req.method === 'POST') {
+        if (!internalUser(req)) return fail(res, 401, '未登录');
+        const body = await readBody(req);
+        const revoking = path.endsWith('/revoke');
+        const record = schoolAttendanceRecords.find((x) => x.sessionId === body.sessionId && x.studentId === body.studentId);
+        if (!record) return failBiz(res, '考勤记录不存在。');
+        const teacher = schoolTeachers.find((x) => x.id === body.changedByTeacherId && x.schoolId === record.schoolId);
+        if (!teacher) return failBiz(res, '操作教师不存在或不属于当前学校。');
+        const reason = body.reason === null || body.reason === undefined ? '' : String(body.reason).trim();
+        if (!reason) return failBiz(res, revoking ? '考勤撤销原因不能为空。' : '考勤更正原因不能为空。');
+        if (reason.length > 500) return fail(res, 400, 'The field Reason must be a string with a maximum length of 500.');
+        const now = new Date().toISOString();
+        if (revoking) {
+            schoolAttendanceChangeLogs.push({
+                id: guid(), sessionId: record.sessionId, studentId: record.studentId, action: 'REVOKE',
+                oldStatus: record.status, newStatus: 'REVOKED', oldRemark: record.remark, newRemark: null,
+                reason, changedByTeacherId: teacher.id, changedAt: now
+            });
+            schoolAttendanceRecords.splice(schoolAttendanceRecords.indexOf(record), 1);
+            return send(res, 200, null);
+        }
+        if (body.status === null || body.status === '') return fail(res, 400, 'The Status field is required.');
+        const attendanceStatus = String(body.status ?? 'NORMAL').trim().toUpperCase();
+        if (!['NORMAL', 'LATE', 'EARLY', 'ABSENT', 'LEAVE'].includes(attendanceStatus)) {
+            return failBiz(res, '考勤状态无效。');
+        }
+        const remark = body.remark === null || body.remark === undefined || String(body.remark).trim() === ''
+            ? null : String(body.remark).trim();
+        if (remark && remark.length > 300) return fail(res, 400, 'The field Remark must be a string with a maximum length of 300.');
+        schoolAttendanceChangeLogs.push({
+            id: guid(), sessionId: record.sessionId, studentId: record.studentId, action: 'CORRECT',
+            oldStatus: record.status, newStatus: attendanceStatus, oldRemark: record.remark, newRemark: remark,
+            reason, changedByTeacherId: teacher.id, changedAt: now
+        });
+        record.status = attendanceStatus;
+        record.remark = remark;
+        record.recordedByTeacherId = teacher.id;
+        record.recordedAt = now;
+        record.updatedAt = now;
         return send(res, 200, null);
     }
 

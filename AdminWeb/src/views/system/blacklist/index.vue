@@ -80,7 +80,7 @@
             <el-button type="primary" link size="small" @click="handleEdit(row as any)">
               修改
             </el-button>
-            <el-button type="danger" link size="small" @click="handleDelete(row as any)">
+            <el-button type="danger" link size="small" :loading="deletingId === row.id" @click="handleDelete(row as any)">
               解除
             </el-button>
           </template>
@@ -192,6 +192,7 @@ import {
 const loading = ref(false)
 const loadError = ref(false)
 const submitting = ref(false)
+const deletingId = ref<string | null>(null)
 const tableData = ref<BlacklistItem[]>([])
 const total = ref(0)
 
@@ -314,12 +315,14 @@ function handleEdit(row: BlacklistItem) {
 }
 
 async function handleDelete(row: BlacklistItem) {
+  if (deletingId.value) return
   try {
     await ElMessageBox.confirm(`确认解除该条封禁规则（${getTypeLabel(row.type)}: ${row.value || row.userId}）吗？`, '解除确认', {
       type: 'warning',
       confirmButtonText: '确认解封',
       cancelButtonText: '取消'
     })
+    deletingId.value = row.id
     await deleteBlacklistApi(row.id)
     ElMessage.success('已成功解除封禁')
     loadData()
@@ -327,6 +330,8 @@ async function handleDelete(row: BlacklistItem) {
     if (err !== 'cancel') {
       console.error(err)
     }
+  } finally {
+    deletingId.value = null
   }
 }
 

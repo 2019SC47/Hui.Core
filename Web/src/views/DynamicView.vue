@@ -53,12 +53,14 @@ const publishing = ref(false);
 const expandedPostId = ref<string | null>(null);
 const commentsMap = ref<Record<string, SpaceCommentDto[]>>({});
 const commentsLoading = ref<Record<string, boolean>>({});
+const commentsError = ref<Record<string, string>>({});
 const commentInputMap = ref<Record<string, string>>({});
 const commentMentionsMap = ref<Record<string, MentionInputDto[]>>({});
 const commentSubmitting = ref<Record<string, boolean>>({});
 
 // 点赞状态本地追踪
 const likedMap = ref<Record<string, boolean>>({});
+const likingMap = ref<Record<string, boolean>>({});
 
 async function loadPosts() {
   loading.value = true;
@@ -82,6 +84,7 @@ async function loadPosts() {
 }
 
 async function handlePublish() {
+  if (publishing.value) return;
   if (!auth.isLogin) {
     ElMessage.warning('请先登录后再发表动态');
     return;
@@ -105,9 +108,7 @@ async function handlePublish() {
     publishContent.value = '';
     publishMentions.value = [];
     pageIndex.value = 1;
-    loadPosts();
-  } catch (err: any) {
-    ElMessage.error(err?.message || '发布动态失败');
+    await loadPosts();
   } finally {
     publishing.value = false;
   }
@@ -118,15 +119,17 @@ async function handleLike(item: SpacePostDto) {
     ElMessage.warning('请先登录后再点赞');
     return;
   }
+  if (likingMap.value[item.id]) return;
 
+  likingMap.value[item.id] = true;
   try {
     const res = await toggleLike(item.id);
     if (res) {
       likedMap.value[item.id] = res.active;
       item.likeCount = res.count;
     }
-  } catch (err: any) {
-    ElMessage.error(err?.message || '操作失败');
+  } finally {
+    likingMap.value[item.id] = false;
   }
 }
 
@@ -143,20 +146,24 @@ async function toggleComments(postId: string) {
 }
 
 async function loadComments(postId: string) {
+  if (commentsLoading.value[postId]) return;
   commentsLoading.value[postId] = true;
+  commentsError.value[postId] = '';
   try {
     const res = await getComments(postId, 1, 30);
     if (res) {
       commentsMap.value[postId] = res.items || [];
     }
   } catch {
-    commentsMap.value[postId] = [];
+    // 加载失败不能当成「没有评论」，保留已有内容并提供重试
+    commentsError.value[postId] = '评论加载失败，请重试';
   } finally {
     commentsLoading.value[postId] = false;
   }
 }
 
 async function handleAddComment(item: SpacePostDto) {
+  if (commentSubmitting.value[item.id]) return;
   if (!auth.isLogin) {
     ElMessage.warning('请先登录后再评论');
     return;
@@ -176,8 +183,6 @@ async function handleAddComment(item: SpacePostDto) {
     commentMentionsMap.value[item.id] = [];
     item.commentCount += 1;
     await loadComments(item.id);
-  } catch (err: any) {
-    ElMessage.error(err?.message || '评论发布失败');
   } finally {
     commentSubmitting.value[item.id] = false;
   }
@@ -295,6 +300,7 @@ onMounted(() => {
                   type="button"
                   class="action-item"
                   :class="{ 'is-liked': likedMap[post.id] }"
+                  :disabled="likingMap[post.id]"
                   @click="handleLike(post)"
                 >
                   <el-icon :size="16"><CircleCheck /></el-icon>
@@ -334,6 +340,10 @@ onMounted(() => {
 
                 <div v-if="commentsLoading[post.id]" class="comments-loading">
                   加载评论中...
+                </div>
+                <div v-else-if="commentsError[post.id]" class="comments-empty">
+                  <span>{{ commentsError[post.id] }}</span>
+                  <button type="button" class="retry-comments-btn" @click="loadComments(post.id)">重试</button>
                 </div>
                 <div
                   v-else-if="!commentsMap[post.id] || !commentsMap[post.id].length"
@@ -643,6 +653,21 @@ onMounted(() => {
   color: var(--text-secondary);
   padding: 10px 0;
   text-align: center;
+}
+
+.retry-comments-btn {
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #00aeec;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.action-item:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .comments-list {

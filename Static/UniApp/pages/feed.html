@@ -195,7 +195,7 @@
             </div>
           </div>
           <div style="display:flex; gap:8px; margin-top:10px;">
-            <input class="input" id="commentInput" placeholder="写下你的专业见解..." style="flex:1;">
+            <input aria-label="写下你的专业见解..." class="input" id="commentInput" placeholder="写下你的专业见解..." style="flex:1;">
             <button class="btn primary" onclick="submitComment()">发送</button>
           </div>
         </div>
@@ -215,7 +215,7 @@
     function openPublishDrawer() {
       AsterStatic.openDrawer('发布新动态', `
         <div style="display:flex; flex-direction:column; gap:12px; font-size:13px;">
-          <textarea class="input" id="newPostContent" placeholder="在此分享工程见解、机台日志或技术突破..." style="height:100px; resize:vertical;"></textarea>
+          <textarea aria-label="在此分享工程见解、机台日志或技术突破..." class="input" id="newPostContent" placeholder="在此分享工程见解、机台日志或技术突破..." style="height:100px; resize:vertical;"></textarea>
           <div style="display:flex; gap:8px;">
             <button class="btn small" onclick="AsterStatic.toast('已选择上传现场拓扑图', 'info')">📷 附图</button>
             <button class="btn small" onclick="AsterStatic.toast('已插入基准代码块', 'info')">💻 代码块</button>

@@ -31,6 +31,8 @@ interface UIItem {
   folderId?: string;
   contentType: string;
   contentId: string;
+  authorId: string | null;
+  available: boolean;
   title: string;
   cover: string | null;
   up: string;
@@ -59,6 +61,8 @@ const dialogVisible = ref(false);
 const newName = ref('');
 const loading = ref(false);
 const error = ref(false);
+/** 收藏夹列表失败要能被看见，不能只把 folders 清空伪装成「只有全部收藏」 */
+const folderError = ref(false);
 
 const current = computed(() => folders.value.find((f) => f.id === activeId.value) ?? null);
 
@@ -80,22 +84,32 @@ async function loadData() {
       desc: f.description || '',
       updatedAt: f.updatedAt ? new Date(f.updatedAt).toLocaleDateString() : '最近',
     }));
+    folderError.value = false;
     await loadItems();
   } catch {
     folders.value = [];
+    folderError.value = true;
   }
 }
 
+/** 连续切换收藏夹时先发出的响应可能后到，用票号丢弃旧列表 */
+let itemsTicket = 0;
+
 async function loadItems() {
+  const ticket = ++itemsTicket;
+  const folderId = activeId.value;
   loading.value = true;
   error.value = false;
   try {
-    if (activeId.value === '0') {
+    if (folderId === '0') {
       const res = await getFavorites({ pageIndex: pageIndex.value, pageSize: pageSize.value });
+      if (ticket !== itemsTicket) return;
       items.value = (res.items || []).map((x: UserContentActivityDto) => ({
         id: `${x.contentType}-${x.contentId}`,
         contentType: x.contentType,
         contentId: x.contentId,
+        authorId: x.authorId || null,
+        available: x.available !== false,
         title: x.title || '无标题内容',
         cover: x.cover || null,
         up: x.authorName || '创作者',
@@ -103,12 +117,15 @@ async function loadItems() {
       }));
       totalCount.value = res.totalCount || 0;
     } else {
-      const res = await getFavoriteFolderItems(activeId.value, { pageIndex: pageIndex.value, pageSize: pageSize.value });
+      const res = await getFavoriteFolderItems(folderId, { pageIndex: pageIndex.value, pageSize: pageSize.value });
+      if (ticket !== itemsTicket) return;
       items.value = (res.items || []).map((x: UserContentActivityDto) => ({
-        id: `${activeId.value}-${x.contentId}`,
-        folderId: activeId.value,
+        id: `${folderId}-${x.contentId}`,
+        folderId,
         contentType: x.contentType,
         contentId: x.contentId,
+        authorId: x.authorId || null,
+        available: x.available !== false,
         title: x.title || '无标题内容',
         cover: x.cover || null,
         up: x.authorName || '创作者',
@@ -117,11 +134,13 @@ async function loadItems() {
       totalCount.value = res.totalCount || res.items.length;
     }
   } catch {
-    items.value = [];
-    totalCount.value = 0;
-    error.value = true;
+    if (ticket === itemsTicket) {
+      items.value = [];
+      totalCount.value = 0;
+      error.value = true;
+    }
   } finally {
-    loading.value = false;
+    if (ticket === itemsTicket) loading.value = false;
   }
 }
 
@@ -138,6 +157,10 @@ function handlePageChange(page: number) {
 }
 
 function openItem(item: UIItem) {
+  if (!item.available) {
+    ElMessage.info('该内容已下架或无权访问');
+    return;
+  }
   if (item.contentType === 'video') {
     router.push(`/video/${item.contentId}`);
   } else if (item.contentType === 'blog') {
@@ -145,7 +168,9 @@ function openItem(item: UIItem) {
   } else if (item.contentType === 'forum') {
     router.push(`/forum/topic/${item.contentId}`);
   } else if (item.contentType === 'space') {
-    router.push(`/space/${item.contentId}`);
+    // 收藏存的是动态 id，Web 只有作者空间路由，按作者打开而不是把动态 id 当 userId
+    if (item.authorId) router.push(`/space/${item.authorId}`);
+    else ElMessage.info('该动态暂不支持在网页端打开');
   } else if (item.contentType === 'podcast') {
     router.push(`/podcast/${item.contentId}`);
   } else if (item.contentType === 'game') {
@@ -153,15 +178,17 @@ function openItem(item: UIItem) {
   } else if (item.contentType === 'product' || item.contentType === 'mall') {
     router.push(`/mall/product/${item.contentId}`);
   } else {
-    router.push(`/video/${item.contentId}`);
+    ElMessage.info('该内容暂不支持在网页端打开');
   }
 }
 
 async function removeItem(item: UIItem) {
+  if (activeId.value === '0') {
+    ElMessage.info('「全部收藏」不支持直接移出，请到内容页取消收藏');
+    return;
+  }
   try {
-    if (activeId.value !== '0') {
-      await removeFavoriteFolderItem(activeId.value, item.contentType, item.contentId);
-    }
+    await removeFavoriteFolderItem(activeId.value, item.contentType, item.contentId);
     ElMessage.success('已移出收藏');
     await loadItems();
     await loadData();
@@ -284,6 +311,10 @@ onMounted(() => {
           <span class="folder-name">{{ folder.name }}</span>
           <span class="folder-count">{{ folder.count }}</span>
         </button>
+        <p v-if="folderError" class="folder-error">
+          收藏夹加载失败
+          <button type="button" class="folder-retry" @click="loadData">重试</button>
+        </p>
       </aside>
 
       <section class="fav-main">
@@ -320,6 +351,7 @@ onMounted(() => {
               v-for="item in items"
               :key="`${item.folderId || 'all'}-${item.id}`"
               class="item-card"
+              :class="{ 'is-dead': !item.available }"
             >
               <div class="cover-wrap" @click="openItem(item)">
                 <img v-if="item.cover" class="item-cover" :src="item.cover" :alt="item.title" />
@@ -327,6 +359,7 @@ onMounted(() => {
                   <span>{{ item.contentType === 'video' ? '🎬' : item.contentType === 'blog' ? '📝' : '💬' }}</span>
                 </div>
                 <span v-if="item.duration" class="item-duration">{{ item.duration }}</span>
+                <span v-if="!item.available" class="item-dead">已失效</span>
                 <button
                   type="button"
                   class="remove-btn"
@@ -470,6 +503,25 @@ onMounted(() => {
   color: var(--text-secondary);
 }
 
+.folder-error {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--el-color-danger-light-9);
+  font-size: 12px;
+  color: var(--el-color-danger);
+}
+
+.folder-retry {
+  margin-left: 6px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--el-color-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
 .fav-main {
   flex: 1;
   min-width: 0;
@@ -601,6 +653,26 @@ onMounted(() => {
 
 .cover-wrap:hover .remove-btn {
   opacity: 1;
+}
+
+.item-card.is-dead .item-cover,
+.item-card.is-dead .item-cover-placeholder {
+  opacity: 0.5;
+}
+
+.item-card.is-dead .item-title {
+  color: var(--text-secondary);
+}
+
+.item-dead {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 11px;
 }
 
 .item-title {

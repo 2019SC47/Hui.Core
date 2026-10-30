@@ -57,6 +57,36 @@
     <ProjectReference Include="..\..\modules\Partner\Hui.Core.Partner.Admin.HttpApi\Hui.Core.Partner.Admin.HttpApi.csproj" />
     <ProjectReference Include="..\..\modules\Partner\Hui.Core.Partner.Application\Hui.Core.Partner.Application.csproj" />
     <ProjectReference Include="..\..\modules\Partner\Hui.Core.Partner.Admin.Application\Hui.Core.Partner.Admin.Application.csproj" />
+    <ProjectReference Include="..\..\modules\CRM\Hui.Core.CRM.Admin.HttpApi\Hui.Core.CRM.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\CRM\Hui.Core.CRM.Admin.Application\Hui.Core.CRM.Admin.Application.csproj" />
+    <ProjectReference Include="..\..\modules\QMS\Hui.Core.QMS.Admin.HttpApi\Hui.Core.QMS.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\QMS\Hui.Core.QMS.Admin.Application\Hui.Core.QMS.Admin.Application.csproj" />
+    <ProjectReference Include="..\..\modules\WMS\Hui.Core.WMS.HttpApi\Hui.Core.WMS.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\WMS\Hui.Core.WMS.Application\Hui.Core.WMS.Application.csproj" />
+    <ProjectReference Include="..\..\modules\WMS\Hui.Core.WMS.Admin.HttpApi\Hui.Core.WMS.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\WMS\Hui.Core.WMS.Admin.Application\Hui.Core.WMS.Admin.Application.csproj" />
+    <ProjectReference Include="..\..\modules\SRM\Hui.Core.SRM.HttpApi\Hui.Core.SRM.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\SRM\Hui.Core.SRM.Application\Hui.Core.SRM.Application.csproj" />
+    <ProjectReference Include="..\..\modules\SRM\Hui.Core.SRM.Admin.HttpApi\Hui.Core.SRM.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\SRM\Hui.Core.SRM.Admin.Application\Hui.Core.SRM.Admin.Application.csproj" />
+    <ProjectReference Include="..\..\modules\HRM\Hui.Core.HRM.HttpApi\Hui.Core.HRM.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\HRM\Hui.Core.HRM.Application\Hui.Core.HRM.Application.csproj" />
+    <ProjectReference Include="..\..\modules\HRM\Hui.Core.HRM.Admin.HttpApi\Hui.Core.HRM.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\HRM\Hui.Core.HRM.Admin.Application\Hui.Core.HRM.Admin.Application.csproj" />
+    <ProjectReference Include="..\..\modules\MES\Hui.Core.MES.HttpApi\Hui.Core.MES.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\MES\Hui.Core.MES.Application\Hui.Core.MES.Application.csproj" />
+    <ProjectReference Include="..\..\modules\MES\Hui.Core.MES.Admin.HttpApi\Hui.Core.MES.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\MES\Hui.Core.MES.Admin.Application\Hui.Core.MES.Admin.Application.csproj" />
+    <ProjectReference Include="..\..\modules\TMS\Hui.Core.TMS.Admin.HttpApi\Hui.Core.TMS.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\TMS\Hui.Core.TMS.Admin.Application\Hui.Core.TMS.Admin.Application.csproj" />
+    <ProjectReference Include="..\..\modules\ServiceDesk\Hui.Core.ServiceDesk.HttpApi\Hui.Core.ServiceDesk.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\ServiceDesk\Hui.Core.ServiceDesk.Application\Hui.Core.ServiceDesk.Application.csproj" />
+    <ProjectReference Include="..\..\modules\ServiceDesk\Hui.Core.ServiceDesk.Admin.HttpApi\Hui.Core.ServiceDesk.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\ServiceDesk\Hui.Core.ServiceDesk.Admin.Application\Hui.Core.ServiceDesk.Admin.Application.csproj" />
+    <ProjectReference Include="..\..\modules\Document\Hui.Core.Document.HttpApi\Hui.Core.Document.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Document\Hui.Core.Document.Application\Hui.Core.Document.Application.csproj" />
+    <ProjectReference Include="..\..\modules\Drawing\Hui.Core.Drawing.Admin.HttpApi\Hui.Core.Drawing.Admin.HttpApi.csproj" />
+    <ProjectReference Include="..\..\modules\Drawing\Hui.Core.Drawing.Admin.Application\Hui.Core.Drawing.Admin.Application.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.12" />
     <PackageReference Include="Volo.Abp.AspNetCore.Mvc" Version="10.6.1" />
     <PackageReference Include="Volo.Abp.Autofac" Version="10.6.1" />

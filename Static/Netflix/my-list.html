@@ -54,15 +54,15 @@
   
   <div class="nf-modal-backdrop" id="nfModalBackdrop">
     <div class="nf-modal-container">
-      <button class="nf-modal-close" onclick="closeModal()">✕</button>
+      <button aria-label="关闭" class="nf-modal-close" onclick="closeModal()">✕</button>
       <div class="nf-modal-hero" style="background-image:linear-gradient(rgba(0,0,0,0.3), rgba(20,20,20,0.9)), radial-gradient(circle, #2E1065, #141414);">
         <div class="nf-modal-hero-overlay"></div>
         <div style="position:relative; z-index:2;">
           <h2 id="modalTitle" style="font-size:36px; font-weight:900; margin:0 0 10px;">剧集详情</h2>
           <div style="display:flex; gap:12px; align-items:center;">
             <a class="nf-btn nf-btn-play" href="watch.html">▶ 继续播放 S1:E1</a>
-            <button class="nf-action-circle" onclick="toggleMyList(this)">+</button>
-            <button class="nf-action-circle">👍</button>
+            <button aria-label="加入片单" class="nf-action-circle" onclick="toggleMyList(this)">+</button>
+            <button aria-label="点赞" class="nf-action-circle">👍</button>
           </div>
         </div>
       </div>

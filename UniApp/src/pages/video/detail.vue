@@ -10,6 +10,7 @@
         <view class="player">
           <!-- 原生 video 双端同一标签；弹幕层绝对定位叠加在画面上，不吃指针事件 -->
           <video
+            :key="playbackKey"
             id="video-player"
             class="player__video"
             :src="playUrl"
@@ -17,6 +18,7 @@
             controls
             object-fit="contain"
             show-center-play-btn
+            @error="onPlaybackError"
             @timeupdate="onTimeUpdate"
             @play="onPlay"
             @pause="onPause"
@@ -31,6 +33,10 @@
               :style="danmakuStyle(row)"
               @tap.stop="tapDanmaku(row)"
             >{{ row.content }}</text>
+          </view>
+          <view v-if="playbackFailed" class="player__failed">
+            <text class="player__failed-text">暂时无法播放，请重试</text>
+            <view class="player__retry" hover-class="hui-press" @tap="retryPlayback">重新播放</view>
           </view>
         </view>
 
@@ -282,6 +288,7 @@ import { canReport } from '@/utils/report';
 import { usePagedList, type ListState } from '@/composables/use-paged-list';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { formatCount, formatDuration, formatTime, timeAgo, toFileUrl } from '@/utils/format';
+import { PLAYBACK_AUTO_RETRY_DELAY_MS, shouldAutoRetryPlayback, stallResumeSeconds } from '@/utils/videoPlayback';
 import { navigateBack } from '@/utils/navigate';
 import {
   MENTION_LIMIT_MESSAGE,
@@ -351,6 +358,15 @@ const pool = ref<VideoDanmaku[]>([]);
 const flying = ref<FlyingDanmaku[]>([]);
 /** 播放进度由 timeupdate 事件维护，发弹幕也取它作为时间点。 */
 const lastTime = ref(0);
+/**
+ * 真实播放位置锚点：下拉刷新会重置弹幕时间轴（lastTime 归零），
+ * 弱网失败后的自动重试判定与续播点必须仍按这里的位置算。
+ */
+let lastKnownTime = 0;
+const playbackFailed = ref(false);
+const playbackKey = ref(0);
+let playbackAttempt = 0;
+let playbackRetryTimer = 0;
 let poolCursor = 0;
 let laneCursor = 0;
 let spawnSeq = 0;
@@ -480,6 +496,9 @@ interface TimeUpdateEvent {
 function onTimeUpdate(event: Event): void {
   const payload = event as unknown as TimeUpdateEvent;
   const current = Number(payload.detail?.currentTime ?? 0);
+  if (Number.isFinite(current)) {
+    lastKnownTime = current;
+  }
   applyPendingResume(current);
   if (isTimelineJump(lastTime.value, current)) {
     // 拖动进度条后旧弹幕不再属于当前时间轴，清空并从新位置重新起播。
@@ -502,7 +521,40 @@ function onTimeUpdate(event: Event): void {
   due.items.forEach((row) => spawn(row));
 }
 
+function onPlaybackError(): void {
+  if (!playUrl.value) {
+    return;
+  }
+  if (shouldAutoRetryPlayback(playbackAttempt, lastKnownTime)) {
+    playbackAttempt += 1;
+    clearTimeout(playbackRetryTimer);
+    playbackRetryTimer = setTimeout(() => {
+      queueResumeFromStall();
+      playbackKey.value += 1;
+    }, PLAYBACK_AUTO_RETRY_DELAY_MS) as unknown as number;
+    return;
+  }
+  playbackFailed.value = true;
+}
+
+function retryPlayback(): void {
+  clearTimeout(playbackRetryTimer);
+  playbackAttempt = 1;
+  playbackFailed.value = false;
+  queueResumeFromStall();
+  playbackKey.value += 1;
+}
+
+function queueResumeFromStall(): void {
+  const target = stallResumeSeconds(lastKnownTime);
+  if (target !== null) {
+    pendingResume.value = target;
+  }
+}
+
 function onPlay(): void {
+  clearTimeout(playbackRetryTimer);
+  playbackFailed.value = false;
   applyPendingResume(lastTime.value);
 }
 
@@ -935,6 +987,7 @@ onHide(() => {
 onUnload(() => {
   settleOnLeave();
   clearTimeout(resumeHintTimer);
+  clearTimeout(playbackRetryTimer);
   clearFlying();
 });
 </script>
@@ -970,6 +1023,32 @@ onUnload(() => {
     height: 240rpx;
     overflow: hidden;
     pointer-events: none;
+  }
+
+  &__failed {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16rpx;
+    background: rgb(0 0 0 / 72%);
+  }
+
+  &__failed-text {
+    color: #fff;
+    font-size: $hui-font-size-sm;
+    line-height: 1.4;
+  }
+
+  &__retry {
+    padding: 10rpx 28rpx;
+    border-radius: $hui-radius-pill;
+    background: #fff;
+    color: #202632;
+    font-size: $hui-font-size-sm;
   }
 }
 

@@ -95,7 +95,8 @@
                   type="danger"
                   link
                   size="small"
-                  :disabled="!!row.relationCount"
+                  :disabled="!!row.relationCount || actingId === row.id"
+                  :loading="actingId === row.id"
                   @click="handleDeleteFile(row as any)"
                 >
                   物理删除
@@ -104,7 +105,8 @@
             </el-table-column>
 
             <template #empty>
-              <EmptyState description="存储池中暂无文件记录" />
+              <ErrorState v-if="fileError" @retry="loadFiles" />
+              <EmptyState v-else description="存储池中暂无文件记录" />
             </template>
           </el-table>
 
@@ -178,6 +180,8 @@
                   type="danger"
                   link
                   size="small"
+                  :loading="actingId === row.id"
+                  :disabled="!!actingId"
                   @click="handleDeleteRelation(row as any)"
                 >
                   解除关联
@@ -186,7 +190,8 @@
             </el-table-column>
 
             <template #empty>
-              <EmptyState description="暂无业务关联记录" />
+              <ErrorState v-if="relationError" @retry="loadRelations" />
+              <EmptyState v-else description="暂无业务关联记录" />
             </template>
           </el-table>
 
@@ -196,7 +201,7 @@
               :page-index="relationQuery.pageIndex ?? 1"
               :page-size="relationQuery.pageSize ?? 20"
               :total="relationTotal"
-              @change="handlePageChange"
+              @change="handleRelationPageChange"
               @refresh="loadRelations"
             />
           </div>
@@ -209,6 +214,8 @@
 <script setup lang="ts">
 import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -227,6 +234,7 @@ const activeTab = ref<'physical' | 'relations'>('physical')
 
 // Tab 1: Physical Files
 const fileLoading = ref<boolean>(false)
+const fileError = ref<boolean>(false)
 const fileList = ref<StorageFileItem[]>([])
 const fileTotal = ref<number>(0)
 const fileQuery = reactive<StorageFileQuery>({
@@ -234,9 +242,11 @@ const fileQuery = reactive<StorageFileQuery>({
   pageSize: 20,
   keyword: ''
 })
+const actingId = ref<string | null>(null)
 
 // Tab 2: Relations
 const relationLoading = ref<boolean>(false)
+const relationError = ref<boolean>(false)
 const relationList = ref<FileRelationItem[]>([])
 const relationTotal = ref<number>(0)
 const relationQuery = reactive<FileRelationQuery>({
@@ -259,14 +269,32 @@ function handlePageChange(page: { pageIndex: number; pageSize: number }) {
   loadFiles()
 }
 
+function handleRelationPageChange(page: { pageIndex: number; pageSize: number }) {
+  relationQuery.pageIndex = page.pageIndex
+  relationQuery.pageSize = page.pageSize
+  loadRelations()
+}
+
+/** 查询或翻页比请求快时，先发出的响应可能后到，用票号丢弃旧页 */
+let fileLoadTicket = 0
+
 async function loadFiles() {
+  const ticket = ++fileLoadTicket
   fileLoading.value = true
+  fileError.value = false
   try {
     const res = await getStorageFilesApi(fileQuery)
+    if (ticket !== fileLoadTicket) return
     fileList.value = res.items
     fileTotal.value = res.totalCount
+  } catch {
+    if (ticket === fileLoadTicket) {
+      fileError.value = true
+      fileList.value = []
+      fileTotal.value = 0
+    }
   } finally {
-    fileLoading.value = false
+    if (ticket === fileLoadTicket) fileLoading.value = false
   }
 }
 
@@ -276,30 +304,48 @@ function resetFileQuery() {
   loadFiles()
 }
 
-function handleDeleteFile(row: StorageFileItem) {
-  ElMessageBox.confirm(`确定要彻底删除物理存储记录 "${row.fileName}" 吗？此操作不可撤销。`, '物理清理确认', {
-    confirmButtonText: '确定物理删除',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(async () => {
-    try {
-      await deleteStorageFileApi(row.id)
-      ElMessage.success('物理文件记录已清理')
-      await loadFiles()
-    } catch (err: unknown) {
-      ElMessage.error(err instanceof Error ? err.message : '删除失败')
-    }
-  })
+async function handleDeleteFile(row: StorageFileItem) {
+  if (actingId.value) return
+  try {
+    await ElMessageBox.confirm(`确定要彻底删除物理存储记录 "${row.fileName}" 吗？此操作不可撤销。`, '物理清理确认', {
+      confirmButtonText: '确定物理删除',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  actingId.value = row.id
+  try {
+    await deleteStorageFileApi(row.id)
+    ElMessage.success('物理文件记录已清理')
+    await loadFiles()
+  } catch {
+    // 错误提示由请求层统一处理
+  } finally {
+    actingId.value = null
+  }
 }
 
+let relationLoadTicket = 0
+
 async function loadRelations() {
+  const ticket = ++relationLoadTicket
   relationLoading.value = true
+  relationError.value = false
   try {
     const res = await getFileRelationsApi(relationQuery)
+    if (ticket !== relationLoadTicket) return
     relationList.value = res.items
     relationTotal.value = res.totalCount
+  } catch {
+    if (ticket === relationLoadTicket) {
+      relationError.value = true
+      relationList.value = []
+      relationTotal.value = 0
+    }
   } finally {
-    relationLoading.value = false
+    if (ticket === relationLoadTicket) relationLoading.value = false
   }
 }
 
@@ -309,16 +355,27 @@ function resetRelationQuery() {
   loadRelations()
 }
 
-function handleDeleteRelation(row: FileRelationItem) {
-  ElMessageBox.confirm(`确定要解除该业务引用关联吗？`, '解除确认', {
-    confirmButtonText: '确定解除',
-    cancelButtonText: '取消',
-    type: 'warning'
-  }).then(async () => {
+async function handleDeleteRelation(row: FileRelationItem) {
+  if (actingId.value) return
+  try {
+    await ElMessageBox.confirm(`确定要解除该业务引用关联吗？`, '解除确认', {
+      confirmButtonText: '确定解除',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch {
+    return
+  }
+  actingId.value = row.id
+  try {
     await deleteFileRelationApi(row.id)
     ElMessage.success('业务引用已解除')
     await loadRelations()
-  })
+  } catch {
+    // 错误提示由请求层统一处理
+  } finally {
+    actingId.value = null
+  }
 }
 
 function handleTabChange(tabName: string | number) {

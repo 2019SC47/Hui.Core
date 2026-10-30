@@ -1,0 +1,22 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const assert = require('node:assert/strict')
+
+const root = path.resolve(__dirname, '..')
+const view = fs.readFileSync(path.join(root, 'src/views/content/forum-board/index.vue'), 'utf8')
+const api = fs.readFileSync(path.join(root, 'src/api/forum.ts'), 'utf8')
+
+assert.match(api, /export function saveForumBoardManagerApi/)
+assert.match(api, /'\/admin\/forum\/board-managers'/)
+assert.match(view, /saveForumBoardManagerApi/)
+assert.match(view, /getUsersApi/)
+assert.match(view, /输入账号或姓名搜索/)
+assert.match(view, /没有匹配的启用用户/)
+assert.match(view, /请选择版主/)
+assert.match(view, /item\.state === 1/)
+assert.match(view, /userSearchSeq/)
+assert.doesNotMatch(view, /版主用户 ID/)
+assert.doesNotMatch(view, /唯一 GUID/)
+assert.doesNotMatch(view, /\/system\/user/)
+
+console.log('[PASS] AdminWeb 版块指派版主改为启用用户搜索，不再粘贴 GUID')

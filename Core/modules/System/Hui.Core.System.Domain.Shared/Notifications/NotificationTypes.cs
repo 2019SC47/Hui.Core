@@ -22,6 +22,7 @@ public static class NotificationBizTypes
 
     public const string OaNotice = "oa.notice";
     public const string OaMeeting = "oa.meeting";
+    public const string OaCirculation = "oa.circulation";
     public const string OaLeave = "oa.leave";
     public const string OaTrip = "oa.trip";
     public const string OaExpense = "oa.expense";

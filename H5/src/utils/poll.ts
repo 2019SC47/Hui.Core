@@ -72,8 +72,7 @@ export function validatePollDraft(draft: PollDraft): string | null {
 }
 
 /** 单选固定 1 选 1；多选按草稿的 min/max */
-export function toCreatePollInput(draft: PollDraft): CreatePollInput {
-  const multiple = draft.choiceMode === 'multiple';
+export function toCreatePollInput(draft: PollDraft): CreatePollInput {  const multiple = draft.choiceMode === 'multiple';
   const options = draft.options.map((option) => option.trim()).filter(Boolean);
 
   return {
@@ -86,4 +85,44 @@ export function toCreatePollInput(draft: PollDraft): CreatePollInput {
     resultPolicy: 'always',
     options: options.map((text) => ({ text })),
   };
+}
+
+/** 投票窗口的时间态：页面用定时器推进 now，避免停留期间跨过起止时间而状态不更新 */
+export interface PollWindowState {
+  opened: boolean;
+  notStarted: boolean;
+}
+
+export function resolvePollWindow(
+  poll: { status: string; startsAt?: string | null; endsAt?: string | null },
+  now: number,
+): PollWindowState {
+  if (poll.status !== 'published') {
+    return { opened: false, notStarted: false };
+  }
+
+  const startsAt = poll.startsAt ? new Date(poll.startsAt).getTime() : Number.NaN;
+  const endsAt = poll.endsAt ? new Date(poll.endsAt).getTime() : Number.NaN;
+  const notStarted = Number.isFinite(startsAt) && startsAt > now;
+  const ended = Number.isFinite(endsAt) && endsAt < now;
+
+  return { opened: !notStarted && !ended, notStarted };
+}
+
+/**
+ * 结果未展示时的提示，与 Core PollResultPolicies 四个取值对齐。
+ * 不能统一写「暂时未公布」：admin_only 是永远不给看，after_vote 是投票后就能看，
+ * 两者告诉用户「暂时」都会让人一直等。
+ */
+export function pollResultHint(resultPolicy: string | null | undefined, hasVoted: boolean): string {
+  switch (resultPolicy) {
+    case 'after_vote':
+      return hasVoted ? '投票结果暂不可见' : '投票后可查看结果';
+    case 'after_end':
+      return '结果将在投票截止后公布';
+    case 'admin_only':
+      return '结果仅管理员可见';
+    default:
+      return '结果暂时未公布';
+  }
 }

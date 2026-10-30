@@ -92,8 +92,16 @@
               <el-tag :type="statusTag(row.status)" size="small">{{ statusText(row.status) }}</el-tag>
             </template>
           </el-table-column>
+          <el-table-column label="版本" width="80" align="center">
+            <template #default="{ row }">{{ row.versionNo ? `V${row.versionNo}` : '—' }}</template>
+          </el-table-column>
           <el-table-column label="创建时间" width="170" align="center">
             <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="90" align="center">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="openReview(row as ErpDocumentRow)">回看</el-button>
+            </template>
           </el-table-column>
           <template #empty>
             <EmptyState description="该询价单暂无报价" />
@@ -125,6 +133,7 @@
     </el-dialog>
 
     <InquiryFormDialog v-model:visible="formVisible" :inquiry-id="inquiryId" @saved="loadDetail" />
+    <QuotationReviewDrawer v-model="reviewVisible" :quotation-id="reviewId" :line-labels="reviewLineLabels" />
   </div>
 </template>
 
@@ -141,6 +150,7 @@ import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 import InquiryFormDialog from './InquiryFormDialog.vue'
 import InquiryComparison from './InquiryComparison.vue'
+import QuotationReviewDrawer from './QuotationReviewDrawer.vue'
 
 type TagType = 'success' | 'warning' | 'info' | 'danger' | 'primary'
 
@@ -176,6 +186,23 @@ const supplierSearching = ref(false)
 const inviteVisible = ref(false)
 const inviteSupplierIds = ref<string[]>([])
 const formVisible = ref(false)
+const reviewVisible = ref(false)
+const reviewId = ref<string | null>(null)
+const reviewLineLabels = computed(() => {
+  const labels: Record<string, string> = {}
+  for (const item of detail.value?.items ?? []) {
+    if (!item.id) continue
+    labels[item.id] = item.materialName
+      ? `${item.materialName}${item.materialCode ? `（${item.materialCode}）` : ''}`
+      : item.materialId
+  }
+  return labels
+})
+
+function openReview(row: ErpDocumentRow) {
+  reviewId.value = row.id
+  reviewVisible.value = true
+}
 
 async function loadDetail() {
   if (!inquiryId.value) return

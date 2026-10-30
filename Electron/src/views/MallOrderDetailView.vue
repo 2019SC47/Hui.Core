@@ -5,12 +5,15 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 
 import * as mallApi from '@/api/modules/mall';
 import MallPayDialog from '@/components/MallPayDialog.vue';
+import { openExternal } from '@/platform/desktop';
+import { buildTrackingUrl } from '@/utils/mallTracking';
 import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import {
   MallAfterSaleStatuses,
   MallOrderStatuses,
+  type MallDeliveryCompanyDto,
   type MallOrderDetailDto,
 } from '@/types/mall';
 
@@ -21,9 +24,20 @@ const router = useRouter();
 const orderId = computed(() => String(router.currentRoute.value.params.id ?? ''));
 
 const order = ref<MallOrderDetailDto | null>(null);
+const companies = ref<MallDeliveryCompanyDto[]>([]);
+const companiesFailed = ref(false);
 const loading = ref(true);
 const failed = ref(false);
 const acting = ref(false);
+
+const trackingUrl = computed(() => {
+  const delivery = order.value?.delivery;
+  if (!delivery?.deliveryCompanyId) {
+    return null;
+  }
+  const company = companies.value.find((item) => item.id === delivery.deliveryCompanyId);
+  return buildTrackingUrl(company?.trackingUrlTemplate, delivery.trackingNo);
+});
 
 const STATUS_LABELS: Record<number, string> = {
   [MallOrderStatuses.PendingPayment]: '待付款',
@@ -179,12 +193,36 @@ async function applyAfterSale() {
 async function load() {
   loading.value = true;
   failed.value = false;
+  companiesFailed.value = false;
   try {
-    order.value = await mallApi.getOrder(orderId.value);
+    const detail = await mallApi.getOrder(orderId.value);
+    order.value = detail;
+    const companyId = detail.delivery?.deliveryCompanyId;
+    if (!companyId) {
+      companies.value = [];
+    } else {
+      try {
+        companies.value = await mallApi.getDeliveryCompanies();
+      } catch {
+        companies.value = [];
+        companiesFailed.value = true;
+      }
+    }
   } catch {
     failed.value = true;
   } finally {
     loading.value = false;
+  }
+}
+
+async function openTracking(): Promise<void> {
+  if (!trackingUrl.value) {
+    return;
+  }
+  try {
+    await openExternal(trackingUrl.value);
+  } catch {
+    ElMessage.error('无法打开物流跟踪页面');
   }
 }
 
@@ -290,6 +328,13 @@ onMounted(() => {
               {{ AFTER_SALE_STATUS_LABELS[order.afterSaleStatus] ?? '未知' }}
             </span>
           </p>
+          <el-button
+            v-if="order.afterSaleId"
+            size="small"
+            @click="router.push({ name: 'mall-after-sale-detail', params: { id: order.afterSaleId } })"
+          >
+            查看售后详情
+          </el-button>
         </section>
 
         <section class="card">
@@ -306,6 +351,12 @@ onMounted(() => {
           <h3 class="card-title">物流信息</h3>
           <p class="info-line">
             {{ order.delivery.company }} · {{ order.delivery.trackingNo }} · 发货于 {{ formatTime(order.delivery.shippedAt) }}
+          </p>
+          <p v-if="trackingUrl" class="info-line">
+            <button type="button" class="track-link" @click="openTracking">查看物流轨迹</button>
+          </p>
+          <p v-else-if="companiesFailed && order.delivery.deliveryCompanyId" class="info-line track-hint">
+            物流跟踪地址没有加载成功，运单号仍可交给承运商查询。
           </p>
         </section>
 
@@ -480,6 +531,19 @@ onMounted(() => {
 
 .info-line:last-child {
   margin-bottom: 0;
+}
+
+.track-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--el-color-primary, #1677ff);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.track-hint {
+  color: var(--text-secondary);
 }
 
 .receiver {

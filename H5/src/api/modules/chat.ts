@@ -202,10 +202,19 @@ export async function leaveSession(sessionId: string): Promise<void> {
   await http.post<void, void>(`/v1/chat/sessions/${sessionId}/leave`);
 }
 
-/** 附件字节走 Chat 受权代理（会话成员可取）；Storage content 端点对非上传者 403，群聊成员会全挂。图片 hydrate、文件下载、语音播放共用它 */
-export async function downloadAttachment(sessionId: string, messageId: string): Promise<Blob> {
+/**
+ * 附件字节走 Chat 受权代理（会话成员可取）；Storage content 端点对非上传者 403，群聊成员会全挂。
+ * 图片 hydrate、文件下载、语音播放共用它。silentError 供图片自动重试用：失败由气泡内的
+ * 可点击重试态表达，不能每次重试都弹一次网络 Toast。
+ */
+export async function downloadAttachment(
+  sessionId: string,
+  messageId: string,
+  silentError = false,
+): Promise<Blob> {
   return await http.get<Blob, Blob>(`/v1/chat/sessions/${sessionId}/messages/${messageId}/file`, {
     responseType: 'blob',
+    silentError,
   });
 }
 

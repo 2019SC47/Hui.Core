@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 
 import type { MallSaleType } from '@/types/shop';
+import { registerUserCacheReset } from '@/utils/userCache';
 
 /**
  * 结算/立即购买带入确认页的商品行快照。
@@ -41,3 +42,6 @@ export const useCheckoutStore = defineStore('checkout', {
     },
   },
 });
+
+// 结算快照属于上一个账号的购物动作，换号后不能带到确认页
+registerUserCacheReset(() => useCheckoutStore().clear());

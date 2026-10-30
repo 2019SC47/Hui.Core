@@ -56,6 +56,10 @@
             <el-button v-if="(row as OaVisitorRow).status === 2 && (row as OaVisitorRow).executionStatus === 'ARRIVED'" link type="warning" @click="handle((row as OaVisitorRow), 'leave')">离开登记</el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无访客申请" />
+        </template>
       </el-table>
       <PaginationBar
         :page-index="query.pageIndex ?? 1"
@@ -79,12 +83,15 @@ import {
   type OaVisitorRow, type OaVisitorQuery
 } from '@/api/oa-admin'
 import { fmtDateTime } from '@/views/erp/purchase/shared'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 
 const EXEC_TEXT: Record<string, string> = { PENDING: '待到访', ARRIVED: '已到访', LEFT: '已离开' }
 function execText(status: string): string { return EXEC_TEXT[status] ?? status }
 function execTag(status: string): 'warning' | 'primary' | 'success' { return status === 'PENDING' ? 'warning' : status === 'ARRIVED' ? 'primary' : 'success' }
 
 const loading = ref(false)
+const loadError = ref(false)
 
 const query = reactive<OaVisitorQuery>({ pageIndex: 1, pageSize: 20 })
 const rows = ref<OaVisitorRow[]>([])
@@ -98,10 +105,15 @@ function handlePageChange(page: { pageIndex: number; pageSize: number }) {
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const result = await getVisitorsApi(query)
     rows.value = result.items
     total.value = result.totalCount
+  } catch {
+    loadError.value = true
+    rows.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }

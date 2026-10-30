@@ -48,7 +48,7 @@
   <div style="position:relative; height:240px; background:radial-gradient(circle at center, #1e1b4b 0%, #09090b 80%, #000 100%); display:flex; align-items:center; justify-content:center;">
     <div style="position:absolute; top:12px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:center;">
       <div style="display:flex; align-items:center; gap:8px;">
-        <a href="../index.html" style="color:#fff; text-decoration:none; font-weight:700; font-size:18px;">‹</a>
+        <a aria-label="返回" href="../index.html" style="color:#fff; text-decoration:none; font-weight:700; font-size:18px;">‹</a>
         <span class="tag" style="background:#e11d48; color:#fff; border:none; font-weight:700;">● 正在直播</span>
         <span style="font-size:11px; color:#cbd5e1;" id="onlineViewers">1,624 人在线</span>
       </div>
@@ -94,11 +94,11 @@
         <button class="btn small" style="background:rgba(255,255,255,0.06); color:#fff; border-radius:999px;" onclick="sendGift('☕ 赞助咖啡')">☕ 赞助咖啡</button>
         <button class="btn small" style="background:rgba(255,255,255,0.06); color:#fff; border-radius:999px;" onclick="sendGift('🚀 发射技术火箭')">🚀 发送火箭</button>
         <button class="btn small" style="background:rgba(255,255,255,0.06); color:#fff; border-radius:999px;" onclick="sendGift('⭐ 投送星标')">⭐ 投送星标</button>
-        <button id="likeHeartBtn" style="margin-left:auto; width:36px; height:36px; border-radius:50%; background:#e11d48; border:none; color:#fff; font-size:18px; cursor:pointer; display:grid; place-items:center;" onclick="spawnHeart()">❤️</button>
+        <button aria-label="点赞" id="likeHeartBtn" style="margin-left:auto; width:36px; height:36px; border-radius:50%; background:#e11d48; border:none; color:#fff; font-size:18px; cursor:pointer; display:grid; place-items:center;" onclick="spawnHeart()">❤️</button>
       </div>
 
       <div style="display:flex; gap:8px;">
-        <input class="input" id="danmakuInput" placeholder="发条技术弹幕与架构师讨论..." style="flex:1; background:#18181b; color:#fff; border:1px solid #27272a; height:38px; border-radius:8px;">
+        <input aria-label="发条技术弹幕与架构师讨论..." class="input" id="danmakuInput" placeholder="发条技术弹幕与架构师讨论..." style="flex:1; background:#18181b; color:#fff; border:1px solid #27272a; height:38px; border-radius:8px;">
         <button class="btn primary" style="background:#2563eb; padding:0 16px; border-radius:8px;" onclick="sendDanmaku()">发送</button>
       </div>
     </div>

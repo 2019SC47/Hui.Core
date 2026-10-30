@@ -86,20 +86,28 @@ function goPublish() {
 
 const subscribedActive = computed(() => activeBoardOption.value?.subscribed === true);
 
+/** 订阅与取消订阅是同一对反向写操作，在途时不能再按旧状态发第二次 */
+const subscribeBusy = ref(false);
+
 /** 订阅态由 boards/tree 的 subscribed 字段驱动；匿名点击先走登录引导 */
 async function toggleSubscribe() {
   const board = activeBoardOption.value;
-  if (!board || !requireLogin()) {
+  if (!board || subscribeBusy.value || !requireLogin()) {
     return;
   }
   const wasSubscribed = board.subscribed === true;
-  if (wasSubscribed) {
-    await forumApi.unsubscribeBoard(board.id);
-  } else {
-    await forumApi.subscribeBoard(board.id);
+  subscribeBusy.value = true;
+  try {
+    if (wasSubscribed) {
+      await forumApi.unsubscribeBoard(board.id);
+    } else {
+      await forumApi.subscribeBoard(board.id);
+    }
+    board.subscribed = !wasSubscribed;
+    showToast(wasSubscribed ? '已取消订阅' : '已订阅该版块');
+  } finally {
+    subscribeBusy.value = false;
   }
-  board.subscribed = !wasSubscribed;
-  showToast(wasSubscribed ? '已取消订阅' : '已订阅该版块');
 }
 </script>
 

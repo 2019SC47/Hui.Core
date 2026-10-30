@@ -108,6 +108,7 @@ import { onLoad } from '@dcloudio/uni-app';
 import { createCircle, getCircle, updateCircle, type SaveCircleInput } from '@/api/circle';
 import { uploadPublicFile } from '@/api/storage';
 import { CIRCLE_JOIN_POLICY_TEXT, CIRCLE_VISIBILITY_TEXT, circleCoverUrl } from '@/utils/circle';
+import { toastError } from '@/utils/ui';
 
 const circleId = ref('');
 const isEdit = computed(() => circleId.value !== '');
@@ -191,6 +192,7 @@ async function pickAndUpload(target: 'avatar' | 'cover'): Promise<void> {
   }
   uploading.value = true;
   uni.showLoading({ title: '上传中' });
+  let failure: unknown = null;
   try {
     const file = await uploadPublicFile(filePath);
     if (target === 'avatar') {
@@ -198,9 +200,14 @@ async function pickAndUpload(target: 'avatar' | 'cover'): Promise<void> {
     } else {
       form.value.coverFileId = file.id;
     }
+  } catch (error) {
+    failure = error;
   } finally {
     uni.hideLoading();
     uploading.value = false;
+  }
+  if (failure) {
+    toastError(failure, '图片上传失败，请重试');
   }
 }
 
@@ -232,6 +239,7 @@ async function submit(): Promise<void> {
 
   saving.value = true;
   uni.showLoading({ title: '保存中' });
+  let failure: unknown = null;
   try {
     const input: SaveCircleInput = {
       name: form.value.name.trim(),
@@ -252,9 +260,14 @@ async function submit(): Promise<void> {
     setTimeout(() => {
       uni.redirectTo({ url: `/pages/circle/detail?id=${id}` });
     }, 600);
+  } catch (error) {
+    failure = error;
   } finally {
     uni.hideLoading();
     saving.value = false;
+  }
+  if (failure) {
+    toastError(failure, '保存失败，请稍后重试');
   }
 }
 

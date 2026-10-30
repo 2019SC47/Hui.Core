@@ -1,7 +1,7 @@
 /**
  * 仓间调拨：查询条 + 主表（服务端分页）+ 只读详情弹窗 + 新增调拨弹窗 + 过账/取消动作。
  * 字段与 Core 的 ErpStockTransferDto / ErpStockTransferLineDto / Create/Post/CancelErpStockTransferInput 对齐。
- * 调拨只有 create + cancel + post（无编辑/删除）；DRAFT 行给「过账」(高风险 erp.stock.transfer.post) 与「取消」，POSTED/CANCELED 只读。
+ * 调拨只有 create + cancel + post（无编辑/删除）；DRAFT 行给「过账」(高风险 erp.stock.transfer.post，无该动作码时不渲染入口) 与「取消」，POSTED/CANCELED 只读。
  * 过账/取消都走乐观并发 expectedRevision（过账另带 commandId）；调出仓与调入仓不能相同，行按物料+数量。
  */
 Ext.define('Hui.view.erp.stock.Transfer', {
@@ -69,6 +69,10 @@ Ext.define('Hui.view.erp.stock.Transfer', {
 
                 return value.toString(16);
             });
+        }
+
+        function can(code) {
+            return !!(window.AppPermissions && window.AppPermissions.can(code));
         }
 
         //#region 查询控件
@@ -223,7 +227,12 @@ Ext.define('Hui.view.erp.stock.Transfer', {
                 text: '操作', width: 150, menuDisabled: true,
                 renderer: function (value, meta, record) {
                     if (record.get('status') === 'DRAFT') {
-                        return '<a class="hui-link" data-act="post">过账</a><span class="hui-col-sep">|</span>' +
+                        // 过账是独立动作码 erp.stock.transfer.post（039 第五组 UPDATE），取消仍只需菜单码
+                        var post = can('erp.stock.transfer.post')
+                            ? '<a class="hui-link" data-act="post">过账</a>'
+                            : '<span class="hui-cell-sub">无过账权限</span>';
+
+                        return post + '<span class="hui-col-sep">|</span>' +
                             '<a class="hui-link" data-act="cancel">取消</a><span class="hui-col-sep">|</span>' +
                             '<a class="hui-link" data-act="detail">详情</a>';
                     }

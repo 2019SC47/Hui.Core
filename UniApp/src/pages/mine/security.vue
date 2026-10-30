@@ -97,6 +97,7 @@ import { useAuthStore } from '@/stores/auth';
 import { LOGIN_PAGE, navigateBack } from '@/utils/navigate';
 import { requireLogin } from '@/utils/auth-guard';
 import { showConfirm, showToast, toastError } from '@/utils/ui';
+import { clearNotificationBadge } from '@/utils/notification-badge';
 import { DEACTIVATE_NOTICE, PASSWORD_MAX_LENGTH, validateChangePassword } from '@/utils/security';
 
 const authStore = useAuthStore();
@@ -146,6 +147,7 @@ async function submitChangePassword(): Promise<void> {
     );
     if (reloginNow) {
       await authStore.logout();
+      clearNotificationBadge();
       uni.reLaunch({ url: LOGIN_PAGE });
     } else {
       showToast('修改成功，会话到期后需重新登录', 'success');
@@ -211,6 +213,7 @@ async function submitDeactivate(): Promise<void> {
     await deactivateAccount(deactivatePassword.value);
     deactivatePassword.value = '';
     authStore.reset();
+    clearNotificationBadge();
     showToast(DEACTIVATE_NOTICE);
     uni.reLaunch({ url: LOGIN_PAGE });
   } catch (error) {

@@ -1,6 +1,6 @@
 <template>
   <view class="notices">
-    <state-block :state="list.state.value" :error-text="list.errorText.value" @retry="list.load(true)" empty-text="暂无公告">
+    <state-block :state="list.state.value" :error-text="list.errorText.value" @retry="() => list.beginLoad(true)" empty-text="暂无公告">
       <view class="list">
         <view
           v-for="row in list.items.value"
@@ -47,12 +47,12 @@ const list = usePagedList<OaNotice>((pageIndex, pageSize) => listOaNotices(pageI
 
 onShow(() => {
   // 从详情返回时刷新已读状态
-  void list.load(true);
+  list.beginLoad(true);
 });
 
 onPullDownRefresh(async () => {
   try {
-    await list.load(true);
+    await list.loadQuiet(true);
   } finally {
     uni.stopPullDownRefresh();
   }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { computed, onMounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 
 import PageContainer from '@/components/PageContainer.vue';
@@ -37,9 +37,23 @@ const SEARCH_SIZE = 20;
 type GroupKey = 'all' | 'none' | string;
 
 const router = useRouter();
+const route = useRoute();
 const auth = useAuthStore();
 
-const activeTab = ref('friends');
+/** tab 与 el-tab-pane 的 name 一致；好友申请通知带 ?tab=received 直接落到待处理请求 */
+const FRIEND_TABS = ['friends', 'received', 'sent', 'search'];
+const requestedTab = typeof route.query.tab === 'string' ? route.query.tab : '';
+const activeTab = ref(FRIEND_TABS.includes(requestedTab) ? requestedTab : 'friends');
+
+// 已经停在本页时再点通知只会改 query，组件不会重建，必须跟着 query 切页签
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (typeof tab === 'string' && FRIEND_TABS.includes(tab)) {
+      activeTab.value = tab;
+    }
+  },
+);
 const friends = ref<FriendDto[]>([]);
 const groups = ref<ContactGroupDto[]>([]);
 const received = ref<FriendRequestDto[]>([]);

@@ -11,6 +11,7 @@ import StateLoading from '@/components/StateLoading.vue';
 import UserAvatar from '@/components/UserAvatar.vue';
 import { NOTIFICATION_TYPES, type NotificationDto } from '@/types/notification';
 import { formatRelativeTime } from '@/utils/format';
+import { DESKTOP_NOTIFICATION_FALLBACK, notificationRoute } from '@/utils/notificationRoute';
 
 /** 通知中心：走 Core /api/v1/notifications，按类型细分与已读管理 */
 
@@ -111,29 +112,20 @@ async function clearRead() {
   await load(true);
 }
 
-/** 按业务类型跳转到对应内容，没有落地页的类型只标记已读 */
+/** 先标记已读。桌面有页面才跳转；生产管理和没有主页的类型给出退路。 */
 async function openItem(item: NotificationDto) {
-  await markRead(item);
-  const bizType = item.bizType?.toLowerCase() ?? '';
-  if (bizType === 'blog' && item.bizId) {
-    void router.push({ name: 'blog-detail', params: { id: item.bizId } });
+  try {
+    await markRead(item);
+  } catch {
+    ElMessage.error('标记已读失败');
     return;
   }
-  if (bizType === 'forum' && item.bizId) {
-    void router.push({ name: 'forum-topic', params: { id: item.bizId } });
+  const target = notificationRoute(item.bizType, item.bizId);
+  if (!target) {
+    ElMessage.info(DESKTOP_NOTIFICATION_FALLBACK);
     return;
   }
-  if (bizType === 'video' && item.bizId) {
-    void router.push({ name: 'video-detail', params: { id: item.bizId } });
-    return;
-  }
-  if (bizType === 'space') {
-    void router.push({ name: 'dynamic' });
-    return;
-  }
-  if (bizType === 'chat') {
-    void router.push({ name: 'messages' });
-  }
+  await router.push(target);
 }
 
 onMounted(async () => {

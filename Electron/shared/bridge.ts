@@ -38,6 +38,7 @@ export const IPC = {
   notificationShow: 'aster:notification:show',
   notificationClicked: 'aster:notification:clicked',
   traySetBadge: 'aster:tray:set-badge',
+  systemResume: 'aster:system:resume',
 } as const;
 
 export type DesktopPlatform = 'win32' | 'darwin' | 'linux' | string;
@@ -118,6 +119,8 @@ export interface DesktopDownloadInput {
   headers?: Record<string, string>;
   /** 期望文件名，主进程仍会做路径清洗 */
   fileName?: string;
+  /** 服务端声明的 SHA-256 hex 摘要（如 DiskEntryDto.fileHash），完成时主进程据此校验内容 */
+  expectedSha256?: string;
 }
 
 export type DesktopDownloadStatus = 'completed' | 'cancelled' | 'interrupted';
@@ -185,6 +188,8 @@ export interface DesktopBridge {
   };
   system: {
     setAutoStart(enabled: boolean): Promise<void>;
+    /** 系统从休眠/睡眠恢复后由主进程推送，渲染进程据此续期并重连 */
+    onResume(handler: () => void): () => void;
   };
   shell: {
     openExternal(url: string): Promise<boolean>;

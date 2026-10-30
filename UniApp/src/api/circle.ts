@@ -158,3 +158,23 @@ export function changeCircleMemberRole(id: string, userId: string, roleCode: str
 export function removeCircleMember(id: string, userId: string): Promise<void> {
   return del<void>(API_PATHS.circle.memberRemove(id, userId));
 }
+
+/** 关闭圈子：仅圈主，带 revision CAS */
+export function closeCircle(id: string, expectedRevision: number): Promise<void> {
+  return post<void>(API_PATHS.circle.close(id), { expectedRevision });
+}
+
+/** 转让圈主：仅圈主，新圈主必须是圈子成员，带 revision CAS */
+export function transferCircleOwner(id: string, newOwnerUserId: string, expectedRevision: number): Promise<void> {
+  return post<void>(API_PATHS.circle.transferOwner(id), { newOwnerUserId, expectedRevision });
+}
+
+/** 圈子当前主投票 Id；未绑定或无权查看时回 null */
+export function getCircleLatestPoll(id: string): Promise<string | null> {
+  return get<string | null>(API_PATHS.circle.latestPoll(id));
+}
+
+/** 把已有投票绑为圈子主投票：授权由 Core 的投票绑定服务判定 */
+export function bindCirclePoll(id: string, pollId: string): Promise<void> {
+  return post<void>(API_PATHS.circle.bindPoll(id, pollId));
+}

@@ -39,6 +39,7 @@
                     <TextBlock Grid.Row="1" Text="修改密码" Foreground="{DynamicResource MutedTextBrush}" />
                     <TextBlock Grid.Row="1" Grid.Column="1" Text="在「我的」页操作" Foreground="{DynamicResource TextBrush}" />
                 </Grid>
+                <Button Margin="0,14,0,0" HorizontalAlignment="Left" Padding="14,6" Content="退出登录" Click="SignOut_Click" />
             </StackPanel>
         </Border>
 

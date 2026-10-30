@@ -1,6 +1,7 @@
 /** 与 Core/modules/Blog 用户端 Controller（/api/v1/blog）一一对应 */
 
 import type { MentionDto, MentionInput } from './mention';
+import type { TopicBriefDto } from './topic';
 
 /** Core 列表只认三种排序：缺省（最新发布）、hot（点赞+评论热度）、mostViewed（浏览量） */
 export type BlogSort = 'latest' | 'hot' | 'mostViewed';
@@ -42,6 +43,9 @@ export interface BlogPostDto {
 
 export interface BlogPostDetailDto extends BlogPostDto {
   content: string;
+  /** 已绑定话题；保存时回传 topicIds 由 Core 的 TopicBinding 重算绑定 */
+  topicIds: string[];
+  topics: TopicBriefDto[];
   liked: boolean;
   favorited: boolean;
 }
@@ -95,4 +99,5 @@ export interface SaveBlogPostInput {
   cover?: string | null;
   status: number;
   tagIds: string[];
+  topicIds: string[];
 }

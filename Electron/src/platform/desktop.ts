@@ -144,6 +144,11 @@ export function onNotificationClicked(handler: () => void): () => void {
   return BRIDGE?.notification.onClicked(handler) ?? (() => {});
 }
 
+/** 系统从休眠恢复；浏览器调试态没有该事件，返回空 disposer */
+export function onSystemResume(handler: () => void): () => void {
+  return BRIDGE?.system.onResume(handler) ?? (() => {});
+}
+
 export async function setTrayBadge(count: number): Promise<void> {
   await BRIDGE?.tray.setBadge(count);
 }
@@ -176,8 +181,15 @@ export async function takeDeepLink(): Promise<string | null> {
   return BRIDGE ? await BRIDGE.app.takeDeepLink() : null;
 }
 
+/** 深链唤起：链接先由主进程缓存，这里收到唤醒后取走缓存，登录页期间到达的链接不会丢 */
 export function onDeepLink(handler: (url: string) => void): () => void {
-  return BRIDGE?.app.onDeepLink(handler) ?? (() => {});
+  return BRIDGE?.app.onDeepLink(() => {
+    void takeDeepLink().then((url) => {
+      if (url) {
+        handler(url);
+      }
+    });
+  }) ?? (() => {});
 }
 
 export async function showInFolder(fullPath: string): Promise<void> {

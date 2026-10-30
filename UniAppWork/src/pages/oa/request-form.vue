@@ -426,6 +426,8 @@ async function save(): Promise<void> {
         expectedRevision: revision.value,
       });
       finish();
+    } catch (error) {
+      toastError(error, '用车申请提交失败，请稍后重试');
     } finally {
       saving.value = false;
     }
@@ -462,6 +464,8 @@ async function save(): Promise<void> {
         expectedRevision: revision.value,
       });
       finish();
+    } catch (error) {
+      toastError(error, '用印申请提交失败，请稍后重试');
     } finally {
       saving.value = false;
     }
@@ -499,6 +503,8 @@ async function save(): Promise<void> {
         expectedRevision: revision.value,
       });
       finish();
+    } catch (error) {
+      toastError(error, '访客申请提交失败，请稍后重试');
     } finally {
       saving.value = false;
     }
@@ -524,6 +530,8 @@ async function save(): Promise<void> {
         expectedRevision: revision.value,
       });
       finish();
+    } catch (error) {
+      toastError(error, '证照借用申请提交失败，请稍后重试');
     } finally {
       saving.value = false;
     }
@@ -554,6 +562,8 @@ async function save(): Promise<void> {
         expectedRevision: revision.value,
       });
       finish();
+    } catch (error) {
+      toastError(error, '资产借用申请提交失败，请稍后重试');
     } finally {
       saving.value = false;
     }
@@ -592,6 +602,8 @@ async function save(): Promise<void> {
       items: entries,
     });
     finish();
+  } catch (error) {
+    toastError(error, '物资领用申请提交失败，请稍后重试');
   } finally {
     saving.value = false;
   }

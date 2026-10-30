@@ -149,7 +149,7 @@ export function registerIpcHandlers(): void {
     if (!window) {
       return;
     }
-    registerPendingDownload(input.id, input.url, input.fileName ?? '');
+    registerPendingDownload(input.id, input.url, input.fileName ?? '', input.expectedSha256 ?? '');
     window.webContents.downloadURL(input.url, { headers: input.headers ?? {} });
   });
 

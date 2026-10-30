@@ -111,7 +111,7 @@
       <div class="panel-title" style="display:flex; justify-content:space-between; align-items:center;">
         <h2>当前采购订单池</h2>
         <div style="display:flex; gap:8px;">
-          <input class="input" placeholder="输入订单号、物料名称过滤..." id="poKeywordInput" style="width:240px; font-size:12px;">
+          <input aria-label="输入订单号、物料名称过滤..." class="input" placeholder="输入订单号、物料名称过滤..." id="poKeywordInput" style="width:240px; font-size:12px;">
           <button class="btn small" onclick="searchPoOrders()">查询</button>
         </div>
       </div>
@@ -120,7 +120,7 @@
         <table id="poTable">
           <thead>
             <tr>
-              <th style="width:40px;"><input type="checkbox" id="selectAllPo"></th>
+              <th style="width:40px;"><input type="checkbox" id="selectAllPo" aria-label="全选采购订单"></th>
               <th>订单编号</th>
               <th>采购单位</th>
               <th>发布时刻</th>
@@ -132,8 +132,7 @@
           </thead>
           <tbody>
             <tr class="table-row-po" onclick="selectPoDetail('PO-20261003-018', '福州制造总部 · 原料仓 A', '2026-10-18', '¥ 286,400.00', '待接单确认')">
-              <td><input type="checkbox" class="po-chk"></td>
-              <td><b style="color:var(--accent);">PO-20261003-018</b></td>
+              <td><input type="checkbox" class="po-chk" aria-label="选择采购订单 PO-20261003-018"></td>
               <td>福州智能制造中心</td>
               <td>2026-10-03 09:26</td>
               <td>2026-10-18</td>
@@ -145,8 +144,7 @@
               </td>
             </tr>
             <tr class="table-row-po" onclick="selectPoDetail('PO-20260928-009', '厦门高精数控总装厂', '2026-10-12', '¥ 540,000.00', '排产在制中')">
-              <td><input type="checkbox" class="po-chk"></td>
-              <td><b style="color:var(--accent);">PO-20260928-009</b></td>
+              <td><input type="checkbox" class="po-chk" aria-label="选择采购订单 PO-20260928-009"></td>
               <td>厦门数控制造基地</td>
               <td>2026-09-28 14:15</td>
               <td>2026-10-12</td>
@@ -158,8 +156,7 @@
               </td>
             </tr>
             <tr class="table-row-po" onclick="selectPoDetail('PO-20260925-004', '福州特种加工车间', '2026-10-10', '¥ 128,800.00', '已发货在途')">
-              <td><input type="checkbox" class="po-chk"></td>
-              <td><b style="color:var(--accent);">PO-20260925-004</b></td>
+              <td><input type="checkbox" class="po-chk" aria-label="选择采购订单 PO-20260925-004"></td>
               <td>福州特种工艺分厂</td>
               <td>2026-09-25 11:40</td>
               <td>2026-10-10</td>
@@ -170,8 +167,7 @@
               </td>
             </tr>
             <tr class="table-row-po" onclick="selectPoDetail('PO-20260918-002', '泉州智能仓储中心', '2026-10-05', '¥ 96,000.00', '已全部验收结清')">
-              <td><input type="checkbox" class="po-chk"></td>
-              <td><b style="color:var(--accent);">PO-20260918-002</b></td>
+              <td><input type="checkbox" class="po-chk" aria-label="选择采购订单 PO-20260918-002"></td>
               <td>泉州自动化总成仓</td>
               <td>2026-09-18 16:30</td>
               <td>2026-10-05</td>

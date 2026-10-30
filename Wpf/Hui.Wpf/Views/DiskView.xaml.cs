@@ -120,7 +120,17 @@ public partial class DiskView : UserControl
     private readonly ObservableCollection<TransferItem> _transfers = [];
     private Guid? _currentParentId;
     private bool _loaded;
+    private bool _busy;
+    private bool _navigating;
+    private int _loadVersion;
     private DiskViewMode _mode = DiskViewMode.Files;
+
+    // 回收站与分享是分页接口，桌面端此前只拉第一页，超过 20 条的对象无法恢复或撤销
+    private const int PageSize = 20;
+    private int _recyclePage = 1;
+    private int _recyclePageCount = 1;
+    private int _sharePage = 1;
+    private int _sharePageCount = 1;
 
     private enum DiskViewMode
     {
@@ -161,6 +171,8 @@ public partial class DiskView : UserControl
         EmptyRecycleButton.Visibility = mode == DiskViewMode.Recycle ? Visibility.Visible : Visibility.Collapsed;
         RecycleList.Visibility = mode == DiskViewMode.Recycle ? Visibility.Visible : Visibility.Collapsed;
         ShareList.Visibility = mode == DiskViewMode.Shares ? Visibility.Visible : Visibility.Collapsed;
+        RecyclePager.Visibility = mode == DiskViewMode.Recycle ? Visibility.Visible : Visibility.Collapsed;
+        SharePager.Visibility = mode == DiskViewMode.Shares ? Visibility.Visible : Visibility.Collapsed;
         EmptyHint.Visibility = Visibility.Collapsed;
         RecycleEmptyHint.Visibility = Visibility.Collapsed;
         ShareEmptyHint.Visibility = Visibility.Collapsed;
@@ -168,12 +180,14 @@ public partial class DiskView : UserControl
 
     private async Task LoadAsync(Guid? parentId)
     {
+        var version = ++_loadVersion;
         _currentParentId = parentId;
         RefreshBreadcrumb();
         LoadingText.Visibility = Visibility.Visible;
         try
         {
             var entries = await _disk.GetEntriesAsync(parentId);
+            if (version != _loadVersion) return;
             _entries.Clear();
             foreach (var entry in entries
                 .OrderByDescending(entry => IsFolder(entry.EntryType))
@@ -184,27 +198,41 @@ public partial class DiskView : UserControl
             EmptyHint.Visibility = _entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
             var usage = await _disk.GetUsageAsync();
+            if (version != _loadVersion) return;
             UsageBar.Value = usage.QuotaBytes > 0 ? Math.Min(100d, usage.TotalBytes * 100d / usage.QuotaBytes) : 0d;
             UsageText.Text = $"已用 {FormatSize(usage.TotalBytes)} / {FormatSize(usage.QuotaBytes)} · {usage.FileCount} 个文件";
         }
         catch (Exception error) when (IsRequestError(error))
         {
-            MessageBox.Show(error.Message, "网盘加载失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (version == _loadVersion)
+            {
+                MessageBox.Show(error.Message, "网盘加载失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
         finally
         {
-            LoadingText.Visibility = Visibility.Collapsed;
+            if (version == _loadVersion) LoadingText.Visibility = Visibility.Collapsed;
         }
     }
 
-    private async Task LoadRecycleAsync()
+    private async Task LoadRecycleAsync(int page = 1)
     {
+        var version = ++_loadVersion;
         LoadingText.Visibility = Visibility.Visible;
         try
         {
-            var page = await _disk.GetRecycleBinPageAsync(1);
+            var result = await _disk.GetRecycleBinPageAsync(Math.Max(page, 1), PageSize);
+            if (version != _loadVersion) return;
+            var pageCount = PageCountOf(result.TotalCount);
+            if (page > pageCount && pageCount != page)
+            {
+                await LoadRecycleAsync(pageCount);
+                return;
+            }
+            _recyclePage = Math.Max(page, 1);
+            _recyclePageCount = pageCount;
             _recycleEntries.Clear();
-            foreach (var entry in page.Items)
+            foreach (var entry in result.Items)
             {
                 var folder = IsFolder(entry.EntryType);
                 _recycleEntries.Add(new DiskRecycleRow
@@ -217,25 +245,39 @@ public partial class DiskView : UserControl
                 });
             }
             RecycleEmptyHint.Visibility = _recycleEntries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateRecyclePager();
         }
         catch (Exception error) when (IsRequestError(error))
         {
-            MessageBox.Show(error.Message, "回收站加载失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (version == _loadVersion)
+            {
+                MessageBox.Show(error.Message, "回收站加载失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
         finally
         {
-            LoadingText.Visibility = Visibility.Collapsed;
+            if (version == _loadVersion) LoadingText.Visibility = Visibility.Collapsed;
         }
     }
 
-    private async Task LoadSharesAsync()
+    private async Task LoadSharesAsync(int page = 1)
     {
+        var version = ++_loadVersion;
         LoadingText.Visibility = Visibility.Visible;
         try
         {
-            var page = await _disk.GetSharesPageAsync(1);
+            var result = await _disk.GetSharesPageAsync(Math.Max(page, 1), PageSize);
+            if (version != _loadVersion) return;
+            var pageCount = PageCountOf(result.TotalCount);
+            if (page > pageCount && pageCount != page)
+            {
+                await LoadSharesAsync(pageCount);
+                return;
+            }
+            _sharePage = Math.Max(page, 1);
+            _sharePageCount = pageCount;
             _shares.Clear();
-            foreach (var share in page.Items)
+            foreach (var share in result.Items)
             {
                 var expired = share.ExpiresAt.HasValue && share.ExpiresAt.Value <= DateTime.Now;
                 _shares.Add(new DiskShareRow
@@ -251,15 +293,36 @@ public partial class DiskView : UserControl
                 });
             }
             ShareEmptyHint.Visibility = _shares.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateSharePager();
         }
         catch (Exception error) when (IsRequestError(error))
         {
-            MessageBox.Show(error.Message, "分享列表加载失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (version == _loadVersion)
+            {
+                MessageBox.Show(error.Message, "分享列表加载失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
         }
         finally
         {
-            LoadingText.Visibility = Visibility.Collapsed;
+            if (version == _loadVersion) LoadingText.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private static int PageCountOf(int totalCount) =>
+        Math.Max(1, (int)Math.Ceiling(totalCount / (double)PageSize));
+
+    private void UpdateRecyclePager()
+    {
+        RecyclePageText.Text = $"第 {_recyclePage} / {_recyclePageCount} 页";
+        RecyclePrevButton.IsEnabled = _recyclePage > 1;
+        RecycleNextButton.IsEnabled = _recyclePage < _recyclePageCount;
+    }
+
+    private void UpdateSharePager()
+    {
+        SharePageText.Text = $"第 {_sharePage} / {_sharePageCount} 页";
+        SharePrevButton.IsEnabled = _sharePage > 1;
+        ShareNextButton.IsEnabled = _sharePage < _sharePageCount;
     }
 
     private static DiskEntryRow ToRow(DiskEntryDto entry)
@@ -313,9 +376,17 @@ public partial class DiskView : UserControl
     private async void Crumb_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as System.Windows.Controls.Button)?.DataContext is not CrumbRow crumb) return;
-        if (crumb.Index >= _path.Count - 1) return;
-        _path.RemoveRange(crumb.Index + 1, _path.Count - crumb.Index - 1);
-        await LoadAsync(crumb.Id);
+        if (crumb.Index >= _path.Count - 1 || _navigating) return;
+        _navigating = true;
+        try
+        {
+            _path.RemoveRange(crumb.Index + 1, _path.Count - crumb.Index - 1);
+            await LoadAsync(crumb.Id);
+        }
+        finally
+        {
+            _navigating = false;
+        }
     }
 
     private async void EntryList_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
@@ -334,8 +405,17 @@ public partial class DiskView : UserControl
 
     private async Task EnterFolderAsync(DiskEntryRow row)
     {
-        _path.Add(new CrumbRow { Id = row.Id, Name = row.Name });
-        await LoadAsync(row.Id);
+        if (_navigating) return;
+        _navigating = true;
+        try
+        {
+            _path.Add(new CrumbRow { Id = row.Id, Name = row.Name });
+            await LoadAsync(row.Id);
+        }
+        finally
+        {
+            _navigating = false;
+        }
     }
 
     private static DiskEntryRow? RowOf(object sender) =>
@@ -357,7 +437,8 @@ public partial class DiskView : UserControl
     {
         if (RowOf(sender) is not { } row) return;
         var name = InputWindow.Prompt("重命名", "新名称", row.Name);
-        if (string.IsNullOrWhiteSpace(name) || name == row.Name) return;
+        if (string.IsNullOrWhiteSpace(name) || name == row.Name || _busy) return;
+        _busy = true;
         try
         {
             await _disk.RenameEntryAsync(row.Id, name);
@@ -366,6 +447,31 @@ public partial class DiskView : UserControl
         catch (Exception error) when (IsRequestError(error))
         {
             MessageBox.Show(error.Message, "重命名失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async void MoveEntry_Click(object sender, RoutedEventArgs e)
+    {
+        if (RowOf(sender) is not { } row || _busy) return;
+        var dialog = new DiskMoveWindow(_disk, row.Id, row.Name, _currentParentId) { Owner = Window.GetWindow(this) };
+        if (dialog.ShowDialog() != true) return;
+        _busy = true;
+        try
+        {
+            await _disk.MoveEntryAsync(row.Id, dialog.TargetParentId);
+            await LoadAsync(_currentParentId);
+        }
+        catch (Exception error) when (IsRequestError(error))
+        {
+            MessageBox.Show(error.Message, "移动失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 
@@ -376,6 +482,8 @@ public partial class DiskView : UserControl
             ? $"将文件夹「{row.Name}」及其全部内容移入回收站？"
             : $"将「{row.Name}」移入回收站？";
         if (MessageBox.Show(tip, "删除", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (_busy) return;
+        _busy = true;
         try
         {
             await _disk.DeleteEntryAsync(row.Id);
@@ -385,12 +493,17 @@ public partial class DiskView : UserControl
         {
             MessageBox.Show(error.Message, "删除失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async void NewFolder_Click(object sender, RoutedEventArgs e)
     {
         var name = InputWindow.Prompt("新建文件夹", "文件夹名称");
-        if (string.IsNullOrWhiteSpace(name)) return;
+        if (string.IsNullOrWhiteSpace(name) || _busy) return;
+        _busy = true;
         try
         {
             await _disk.CreateFolderAsync(name, _currentParentId);
@@ -400,22 +513,35 @@ public partial class DiskView : UserControl
         {
             MessageBox.Show(error.Message, "新建失败", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async void Upload_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new Microsoft.Win32.OpenFileDialog { Multiselect = true, Title = "选择要上传的文件" };
-        if (dialog.ShowDialog() != true) return;
-        var uploaded = false;
-        foreach (var file in dialog.FileNames)
+        if (dialog.ShowDialog() != true || _busy) return;
+        _busy = true;
+        try
         {
-            var item = Enqueue("上传", Path.GetFileName(file));
-            if (item is null) continue;
-            TransferPanel.Visibility = Visibility.Visible;
-            await RunTransferAsync(item, (progress, token) => _disk.UploadFileAsync(file, _currentParentId, progress, token));
-            if (item.Status == "已完成") uploaded = true;
+            var parentId = _currentParentId;
+            var uploaded = false;
+            foreach (var file in dialog.FileNames)
+            {
+                var item = Enqueue("上传", Path.GetFileName(file));
+                if (item is null) continue;
+                TransferPanel.Visibility = Visibility.Visible;
+                await RunTransferAsync(item, (progress, token) => _disk.UploadFileAsync(file, parentId, progress, token));
+                if (item.Status == "已完成") uploaded = true;
+            }
+            if (uploaded) await LoadAsync(parentId);
         }
-        if (uploaded) await LoadAsync(_currentParentId);
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async Task DownloadAsync(DiskEntryRow row)
@@ -438,10 +564,10 @@ public partial class DiskView : UserControl
         switch (_mode)
         {
             case DiskViewMode.Recycle:
-                await LoadRecycleAsync();
+                await LoadRecycleAsync(_recyclePage);
                 break;
             case DiskViewMode.Shares:
-                await LoadSharesAsync();
+                await LoadSharesAsync(_sharePage);
                 break;
             default:
                 await LoadAsync(_currentParentId);
@@ -452,13 +578,37 @@ public partial class DiskView : UserControl
     private async void ShowRecycle_Click(object sender, RoutedEventArgs e)
     {
         ShowMode(DiskViewMode.Recycle);
-        await LoadRecycleAsync();
+        await LoadRecycleAsync(1);
     }
 
     private async void ShowShares_Click(object sender, RoutedEventArgs e)
     {
         ShowMode(DiskViewMode.Shares);
-        await LoadSharesAsync();
+        await LoadSharesAsync(1);
+    }
+
+    private async void RecyclePrev_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recyclePage <= 1) return;
+        await LoadRecycleAsync(_recyclePage - 1);
+    }
+
+    private async void RecycleNext_Click(object sender, RoutedEventArgs e)
+    {
+        if (_recyclePage >= _recyclePageCount) return;
+        await LoadRecycleAsync(_recyclePage + 1);
+    }
+
+    private async void SharePrev_Click(object sender, RoutedEventArgs e)
+    {
+        if (_sharePage <= 1) return;
+        await LoadSharesAsync(_sharePage - 1);
+    }
+
+    private async void ShareNext_Click(object sender, RoutedEventArgs e)
+    {
+        if (_sharePage >= _sharePageCount) return;
+        await LoadSharesAsync(_sharePage + 1);
     }
 
     private async void BackToFiles_Click(object sender, RoutedEventArgs e)
@@ -469,15 +619,20 @@ public partial class DiskView : UserControl
 
     private async void RestoreRecycle_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as System.Windows.Controls.Button)?.DataContext is not DiskRecycleRow row) return;
+        if ((sender as System.Windows.Controls.Button)?.DataContext is not DiskRecycleRow row || _busy) return;
+        _busy = true;
         try
         {
             await _disk.RestoreAsync(row.Id);
-            await LoadRecycleAsync();
+            await LoadRecycleAsync(_recyclePage);
         }
         catch (Exception error) when (IsRequestError(error))
         {
             MessageBox.Show(error.Message, "恢复失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 
@@ -486,14 +641,20 @@ public partial class DiskView : UserControl
         if ((sender as System.Windows.Controls.Button)?.DataContext is not DiskRecycleRow row) return;
         if (MessageBox.Show($"将永久删除「{row.Name}」，此操作不可恢复。", "彻底删除",
                 MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        if (_busy) return;
+        _busy = true;
         try
         {
             await _disk.PermanentlyDeleteAsync(row.Id);
-            await LoadRecycleAsync();
+            await LoadRecycleAsync(_recyclePage);
         }
         catch (Exception error) when (IsRequestError(error))
         {
             MessageBox.Show(error.Message, "删除失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 
@@ -501,14 +662,20 @@ public partial class DiskView : UserControl
     {
         if (MessageBox.Show("将永久删除回收站中的全部内容，此操作不可恢复。", "清空回收站",
                 MessageBoxButton.OKCancel, MessageBoxImage.Warning) != MessageBoxResult.OK) return;
+        if (_busy) return;
+        _busy = true;
         try
         {
             await _disk.EmptyRecycleBinAsync();
-            await LoadRecycleAsync();
+            await LoadRecycleAsync(1);
         }
         catch (Exception error) when (IsRequestError(error))
         {
             MessageBox.Show(error.Message, "清空失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 
@@ -524,14 +691,20 @@ public partial class DiskView : UserControl
         if ((sender as System.Windows.Controls.Button)?.DataContext is not DiskShareRow row) return;
         if (MessageBox.Show($"撤销「{row.Name}」的分享？撤销后链接立即失效。", "撤销分享",
                 MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (_busy) return;
+        _busy = true;
         try
         {
             await _disk.RevokeShareAsync(row.Id);
-            await LoadSharesAsync();
+            await LoadSharesAsync(_sharePage);
         }
         catch (Exception error) when (IsRequestError(error))
         {
             MessageBox.Show(error.Message, "撤销失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 

@@ -110,6 +110,8 @@
           <template #default="{ row }">
             <el-switch
               :model-value="(row as any).status === 1"
+              :loading="statusUpdatingId === row.id"
+              :disabled="!!statusUpdatingId"
               @change="(val: string | number | boolean) => handleToggleStatus(row as any, val === 1 || val === true)"
             />
           </template>
@@ -117,9 +119,18 @@
 
         <el-table-column label="操作" width="200" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="handleOpenSkuDrawer(row as any)">规格/SKU</el-button>
+            <el-button link type="primary" size="small" :disabled="!!statusUpdatingId" @click="handleOpenSkuDrawer(row as any)">规格/SKU</el-button>
             <el-button link type="primary" size="small" @click="handleOpenProductEdit(row as any)">编辑</el-button>
-            <el-button link type="danger" size="small" @click="handleDeleteProduct(row as any)">删除</el-button>
+            <el-button
+              link
+              type="danger"
+              size="small"
+              :loading="deletingId === row.id"
+              :disabled="!!deletingId"
+              @click="handleDeleteProduct(row as any)"
+            >
+              删除
+            </el-button>
           </template>
         </el-table-column>
         <template #empty>
@@ -194,12 +205,27 @@
           </el-col>
         </el-row>
         <el-form-item label="图文详情">
-          <el-input v-model="productForm.detailContent" type="textarea" :rows="4" placeholder="支持简易富文本或 HTML 描述" />
+          <div v-if="productDetailLoading" class="detail-loading">
+            <el-icon class="is-loading"><Loading /></el-icon>
+            <span>正在加载商品详情…</span>
+          </div>
+          <div v-else-if="productDetailError" class="detail-error">
+            <span>商品详情加载失败，已暂停保存以免覆盖正文</span>
+            <el-button link type="primary" size="small" @click="reloadProductDetail">重试</el-button>
+          </div>
+          <el-input v-else v-model="productForm.detailContent" type="textarea" :rows="4" placeholder="支持简易富文本或 HTML 描述" />
         </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="productDialogVisible = false">取消</el-button>
-        <el-button type="primary" :loading="productSubmitting" @click="submitProduct">保存商品</el-button>
+        <el-button
+          type="primary"
+          :loading="productSubmitting"
+          :disabled="productDetailLoading || productDetailError"
+          @click="submitProduct"
+        >
+          保存商品
+        </el-button>
       </template>
     </el-dialog>
 
@@ -211,7 +237,7 @@
           <el-button type="primary" size="small" :icon="Plus" @click="handleOpenSkuEdit()">添加 SKU 规格</el-button>
         </div>
 
-        <el-table :data="skuList" border stripe style="width: 100%; margin-top: 12px;">
+        <el-table v-loading="skuLoading" :data="skuList" border stripe style="width: 100%; margin-top: 12px;">
           <el-table-column prop="skuName" label="规格型号" min-width="160" />
           <el-table-column prop="price" label="销售价 (元)" width="100" align="right">
             <template #default="{ row }">
@@ -235,9 +261,22 @@
           <el-table-column label="操作" width="120" align="center" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" size="small" @click="handleOpenSkuEdit(row as any)">编辑</el-button>
-              <el-button link type="danger" size="small" @click="handleDeleteSku(row as any)">删除</el-button>
+              <el-button
+                link
+                type="danger"
+                size="small"
+                :loading="deletingId === row.id"
+                :disabled="!!deletingId"
+                @click="handleDeleteSku(row as any)"
+              >
+                删除
+              </el-button>
             </template>
           </el-table-column>
+          <template #empty>
+            <ErrorState v-if="skuError" @retry="reloadSkuList" />
+            <EmptyState v-else description="该商品暂无 SKU 规格" />
+          </template>
         </el-table>
       </div>
     </el-drawer>
@@ -290,11 +329,13 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import { ref, reactive, computed, onMounted } from 'vue'
-import { Search, Refresh, Plus, Download } from '@element-plus/icons-vue'
+import { Search, Refresh, Plus, Download, Loading } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { exportToCsv } from '@/utils/export'
 import type { GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 import {
   getMallProductsApi,
   getMallProductDetailApi,
@@ -344,7 +385,6 @@ function handleExport() {
   exportToCsv(
     productList.value,
     [
-      { prop: 'id', label: '商品ID' },
       { prop: 'name', label: '商品名称' },
       { prop: 'subtitle', label: '副标题卖点' },
       { prop: 'categoryName', label: '所属分类' },
@@ -406,14 +446,42 @@ const productFormStatusBool = computed({
   }
 })
 
+/** 编辑商品时正文只存在于详情接口，未取回前不能保存，否则会把 detailContent 覆盖成 null */
+const productDetailLoading = ref(false)
+const productDetailError = ref(false)
+let productDetailTicket = 0
+
+async function loadProductDetail(productId: string) {
+  const ticket = ++productDetailTicket
+  productDetailLoading.value = true
+  productDetailError.value = false
+  try {
+    const detail = await getMallProductDetailApi(productId)
+    if (ticket !== productDetailTicket) return
+    productForm.detailContent = detail.detailContent || ''
+  } catch {
+    if (ticket === productDetailTicket) productDetailError.value = true
+  } finally {
+    if (ticket === productDetailTicket) productDetailLoading.value = false
+  }
+}
+
+function reloadProductDetail() {
+  if (productForm.id) loadProductDetail(productForm.id)
+}
+
 // SKU 抽屉
 const skuDrawerVisible = ref(false)
 const currentProduct = ref<MallProductItem | null>(null)
 const skuList = ref<MallSkuItem[]>([])
+const skuLoading = ref(false)
+const skuError = ref(false)
 
 // SKU 表单
 const skuDialogVisible = ref(false)
 const skuSubmitting = ref(false)
+const deletingId = ref<string | null>(null)
+const statusUpdatingId = ref<string | null>(null)
 const skuForm = reactive({
   id: undefined as string | undefined,
   productId: '',
@@ -436,7 +504,11 @@ async function fetchOptions() {
   }
 }
 
+/** 查询或翻页比请求快时，先发出的响应可能后到，用票号丢弃旧页 */
+let loadTicket = 0
+
 async function fetchData() {
+  const ticket = ++loadTicket
   loading.value = true
   loadError.value = false
   try {
@@ -445,12 +517,13 @@ async function fetchData() {
       pageIndex: pagination.pageIndex,
       pageSize: pagination.pageSize
     })
+    if (ticket !== loadTicket) return
     productList.value = res.items
     totalCount.value = res.totalCount
   } catch {
-    loadError.value = true
+    if (ticket === loadTicket) loadError.value = true
   } finally {
-    loading.value = false
+    if (ticket === loadTicket) loading.value = false
   }
 }
 
@@ -476,7 +549,11 @@ function handleReset() {
 
 // 快速上下架
 async function handleToggleStatus(row: MallProductItem, enabled: boolean) {
+  if (statusUpdatingId.value) return
+  statusUpdatingId.value = row.id
   try {
+    // 上下架同样走商品整单保存，不回带详情正文会把它清空
+    const detail = await getMallProductDetailApi(row.id)
     await saveMallProductApi({
       id: row.id,
       categoryId: row.categoryId,
@@ -484,6 +561,7 @@ async function handleToggleStatus(row: MallProductItem, enabled: boolean) {
       name: row.name,
       subtitle: row.subtitle,
       cover: row.cover,
+      detailContent: detail.detailContent ?? null,
       saleType: row.saleType,
       status: enabled ? 1 : 0,
       isRecommend: row.isRecommend,
@@ -493,7 +571,9 @@ async function handleToggleStatus(row: MallProductItem, enabled: boolean) {
     row.status = enabled ? 1 : 0
     ElMessage.success(enabled ? '商品已成功上架' : '商品已下架')
   } catch {
-    ElMessage.error('更新状态失败')
+    // 失败时开关按 model-value 回弹旧值，提示由请求层统一处理
+  } finally {
+    statusUpdatingId.value = null
   }
 }
 
@@ -512,24 +592,30 @@ function handleOpenProductEdit(row?: MallProductItem) {
     productForm.isRecommend = row.isRecommend
     productForm.isNew = row.isNew
     productForm.sort = row.sort || 1
-  } else {
-    productForm.id = undefined
-    productForm.categoryId = categoryOptions.value[0]?.id || ''
-    productForm.ipId = null
-    productForm.name = ''
-    productForm.subtitle = ''
-    productForm.cover = ''
-    productForm.detailContent = ''
-    productForm.saleType = 1
-    productForm.status = 1
-    productForm.isRecommend = false
-    productForm.isNew = true
-    productForm.sort = (productList.value.length + 1)
+    productDialogVisible.value = true
+    loadProductDetail(row.id)
+    return
   }
+  productDetailTicket++
+  productDetailLoading.value = false
+  productDetailError.value = false
+  productForm.id = undefined
+  productForm.categoryId = categoryOptions.value[0]?.id || ''
+  productForm.ipId = null
+  productForm.name = ''
+  productForm.subtitle = ''
+  productForm.cover = ''
+  productForm.detailContent = ''
+  productForm.saleType = 1
+  productForm.status = 1
+  productForm.isRecommend = false
+  productForm.isNew = true
+  productForm.sort = (productList.value.length + 1)
   productDialogVisible.value = true
 }
 
 async function submitProduct() {
+  if (productSubmitting.value) return
   if (!productForm.name.trim()) {
     ElMessage.warning('请输入商品名称')
     return
@@ -557,36 +643,67 @@ async function submitProduct() {
     ElMessage.success('商品保存成功！')
     productDialogVisible.value = false
     fetchData()
+  } catch {
+    // 失败保留弹窗内容，提示由请求层统一处理
   } finally {
     productSubmitting.value = false
   }
 }
 
 async function handleDeleteProduct(row: MallProductItem) {
+  if (deletingId.value) return
   try {
     await ElMessageBox.confirm(`确定删除商品【${row.name}】及其所有 SKU 吗？`, '删除确认', {
       type: 'warning',
       confirmButtonText: '确定删除',
       cancelButtonText: '取消'
     })
+  } catch {
+    return
+  }
+  deletingId.value = row.id
+  try {
     await deleteMallProductApi(row.id)
     ElMessage.success('商品已删除')
     fetchData()
   } catch {
-    // canceled
+    // 错误提示由请求层统一处理
+  } finally {
+    deletingId.value = null
+  }
+}
+
+/** 连续切换商品时，先发出的详情可能后到，用票号丢弃旧响应 */
+let skuTicket = 0
+
+async function loadSkuList(productId: string) {
+  const ticket = ++skuTicket
+  skuLoading.value = true
+  skuError.value = false
+  try {
+    const detail = await getMallProductDetailApi(productId)
+    if (ticket !== skuTicket) return
+    skuList.value = detail.skus || []
+  } catch {
+    if (ticket === skuTicket) {
+      skuError.value = true
+      skuList.value = []
+    }
+  } finally {
+    if (ticket === skuTicket) skuLoading.value = false
   }
 }
 
 // 打开 SKU 抽屉
 async function handleOpenSkuDrawer(row: MallProductItem) {
   currentProduct.value = row
-  try {
-    const detail = await getMallProductDetailApi(row.id)
-    skuList.value = detail.skus || []
-  } catch {
-    skuList.value = []
-  }
+  skuList.value = []
   skuDrawerVisible.value = true
+  await loadSkuList(row.id)
+}
+
+function reloadSkuList() {
+  if (currentProduct.value) loadSkuList(currentProduct.value.id)
 }
 
 function handleOpenSkuEdit(row?: MallSkuItem) {
@@ -616,11 +733,13 @@ function handleOpenSkuEdit(row?: MallSkuItem) {
 }
 
 async function submitSku() {
+  if (skuSubmitting.value) return
   if (!skuForm.skuName.trim()) {
     ElMessage.warning('请输入规格名称')
     return
   }
   skuSubmitting.value = true
+  let saved = false
   try {
     await saveMallSkuApi({
       id: skuForm.id,
@@ -633,34 +752,44 @@ async function submitSku() {
       enabled: skuForm.enabled,
       sort: skuForm.sort
     })
+    saved = true
     ElMessage.success('SKU 规格保存成功！')
     skuDialogVisible.value = false
-    if (currentProduct.value) {
-      const detail = await getMallProductDetailApi(currentProduct.value.id)
-      skuList.value = detail.skus || []
-      fetchData() // 刷新商品最低售价
-    }
+  } catch {
+    // 失败保留弹窗内容，提示由请求层统一处理
   } finally {
     skuSubmitting.value = false
+  }
+  if (!saved) return
+  if (currentProduct.value) {
+    await loadSkuList(currentProduct.value.id)
+    fetchData() // 刷新商品最低售价
   }
 }
 
 async function handleDeleteSku(row: MallSkuItem) {
+  if (deletingId.value) return
   try {
     await ElMessageBox.confirm(`确定删除规格【${row.skuName}】吗？`, '删除确认', {
       type: 'warning',
       confirmButtonText: '确定删除',
       cancelButtonText: '取消'
     })
+  } catch {
+    return
+  }
+  deletingId.value = row.id
+  try {
     await deleteMallSkuApi(row.id)
     ElMessage.success('规格已删除')
     if (currentProduct.value) {
-      const detail = await getMallProductDetailApi(currentProduct.value.id)
-      skuList.value = detail.skus || []
+      await loadSkuList(currentProduct.value.id)
       fetchData()
     }
   } catch {
-    // canceled
+    // 错误提示由请求层统一处理
+  } finally {
+    deletingId.value = null
   }
 }
 
@@ -765,6 +894,23 @@ onMounted(() => {
       color: var(--el-text-color-placeholder);
       text-decoration: line-through;
     }
+  }
+
+  .detail-loading,
+  .detail-error {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    font-size: 12px;
+  }
+
+  .detail-loading {
+    color: var(--el-text-color-secondary);
+  }
+
+  .detail-error {
+    color: var(--el-color-danger);
   }
 
   .text-muted {

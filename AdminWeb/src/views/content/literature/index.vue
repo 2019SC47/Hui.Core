@@ -3,7 +3,7 @@
     <div class="page-header">
       <div class="header-info">
         <h2 class="page-title">小说治理</h2>
-        <p class="page-desc">下架或恢复已发布作品和章节。本页只看目录和状态，不展示正文。</p>
+        <p class="page-desc">下架或恢复已发布作品和章节。本页只看目录和状态，不展示正文。下架和恢复单独授权；没有该动作时，按钮不出现。</p>
       </div>
       <div class="header-actions">
         <GridColumnSetting grid-key="content-literature" :columns="columns" @change="columns = $event" />
@@ -45,9 +45,10 @@
             <el-tag size="small" :type="statusTag(row.status)">{{ literatureStatusLabel(row.status) }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right" align="center">
+        <el-table-column label="操作" width="220" fixed="right" align="center">
           <template #default="{ row }">
             <el-button link type="primary" size="small" @click="openChapters(row as LiteratureWork)">章节</el-button>
+            <el-button link type="primary" size="small" @click="openComments(row as LiteratureWork)">书评</el-button>
             <el-button
               v-if="literatureGovernanceAction(row.status)"
               v-permission="'literature.audit'"
@@ -112,6 +113,12 @@
       </el-table>
     </el-drawer>
 
+    <!-- 书评治理抽屉 -->
+    <LiteratureCommentDrawer
+      v-model="commentVisible"
+      :work="selectedCommentWork"
+    />
+
     <el-dialog v-model="statusVisible" :title="pending?.label || '调整状态'" width="480px">
       <el-form ref="formRef" :model="form" :rules="rules" label-width="72px">
         <el-form-item label="对象">
@@ -146,6 +153,7 @@ import {
   type LiteratureWorkQuery
 } from '@/api/literature'
 import { literatureGovernanceAction, literatureStatusLabel } from './governance'
+import LiteratureCommentDrawer from './components/LiteratureCommentDrawer.vue'
 
 const statusOptions = [
   { value: 0, label: '草稿' },
@@ -171,6 +179,11 @@ const chapterLoading = ref(false)
 const chapterError = ref(false)
 const chapters = ref<LiteratureChapter[]>([])
 const selectedWork = ref<LiteratureWork | null>(null)
+
+// 书评抽屉
+const commentVisible = ref(false)
+const selectedCommentWork = ref<LiteratureWork | null>(null)
+
 const statusVisible = ref(false)
 const submitting = ref(false)
 const formRef = ref<FormInstance>()
@@ -252,6 +265,11 @@ function openChapters(work: LiteratureWork) {
   selectedWork.value = work
   chapterVisible.value = true
   loadChapters()
+}
+
+function openComments(work: LiteratureWork) {
+  selectedCommentWork.value = work
+  commentVisible.value = true
 }
 
 function openStatus(kind: 'work' | 'chapter', row: LiteratureWork | LiteratureChapter) {

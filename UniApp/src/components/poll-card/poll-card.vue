@@ -47,21 +47,27 @@
           {{ hasVoted ? '更新我的投票' : '投票' }}
         </view>
         <text v-else-if="hasVoted" class="poll__note">已投票{{ poll.allowChange ? '（已截止修改）' : '' }}</text>
+        <text v-else-if="notStarted" class="poll__note">投票尚未开始</text>
         <text v-else-if="poll.status === 'closed'" class="poll__note">投票已截止</text>
+        <text v-else-if="poll.status === 'cancelled'" class="poll__note">投票已取消</text>
+        <!-- published 但已过 endsAt：服务端 Job 尚未把状态改成 closed，动作区不能留白 -->
+        <text v-else-if="poll.status === 'published'" class="poll__note">投票已截止</text>
       </view>
 
       <text v-if="!showResult && poll.status !== 'draft'" class="poll__policy-hint">
-        {{ poll.resultPolicy === 'after_end' ? '结果将在投票截止后公布' : '结果暂时未公布' }}
+        {{ resultHint }}
       </text>
     </view>
   </view>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { getMyBallot, getPoll, getPollResult, submitPollBallot, type Poll, type PollBallot, type PollResult } from '@/api/poll';
 import { useAuthStore } from '@/stores/auth';
 import { requireLogin } from '@/utils/auth-guard';
+import { resolvePollWindow, pollResultHint } from '@/utils/poll';
+import { toastError } from '@/utils/ui';
 
 const props = defineProps<{ pollId: string }>();
 
@@ -75,23 +81,17 @@ const loadError = ref(false);
 const errorText = ref('加载失败');
 const submitting = ref(false);
 const selected = ref<string[]>([]);
+/** 页面停留时会跨过投票起止时间，靠定时器推进它重建窗口状态 */
+const now = ref(Date.now());
+let clockTimer: ReturnType<typeof setInterval> | 0 = 0;
 
 const enabledOptions = computed(() => (poll.value?.options || []).filter((option) => option.enabled));
 
 /** 投票窗口：published 且在起止时间内 */
-const isOpen = computed(() => {
-  if (!poll.value || poll.value.status !== 'published') {
-    return false;
-  }
-  const now = Date.now();
-  if (poll.value.startsAt && new Date(poll.value.startsAt).getTime() > now) {
-    return false;
-  }
-  if (poll.value.endsAt && new Date(poll.value.endsAt).getTime() < now) {
-    return false;
-  }
-  return true;
-});
+const isOpen = computed(() => !!poll.value && resolvePollWindow(poll.value, now.value).opened);
+
+/** 已发布但未到开始时间：既不能投票，也不该被当成已截止（与 H5 PollCard 同口径） */
+const notStarted = computed(() => !!poll.value && resolvePollWindow(poll.value, now.value).notStarted);
 
 const hasVoted = computed(() => !!myBallot.value && myBallot.value.optionIds.length > 0);
 
@@ -100,6 +100,9 @@ const canVoteNow = computed(() => isOpen.value && (!hasVoted.value || !!poll.val
 
 /** 结果展示交给服务端 visible 裁决（resultPolicy：always / after_vote / after_end / admin_only） */
 const showResult = computed(() => !!result.value?.visible);
+
+/** 结果未展示时的提示，按 resultPolicy 精确区分，不能一律说「暂时未公布」 */
+const resultHint = computed(() => pollResultHint(poll.value?.resultPolicy, hasVoted.value));
 
 const totalVotes = computed(() => result.value?.totalBallots ?? 0);
 
@@ -194,12 +197,23 @@ async function submit(): Promise<void> {
     });
     uni.showToast({ title: hasVoted.value ? '投票已更新' : '投票成功', icon: 'none' });
     await loadAll();
+  } catch (error) {
+    // 请求层只 reject 不弹提示：这里不接就等于点了按钮毫无反馈（409 已截止、403 无权限、网络异常都会走到）
+    toastError(error, '投票失败，请稍后重试');
   } finally {
     submitting.value = false;
   }
 }
 
-onMounted(loadAll);
+onMounted(() => {
+  void loadAll();
+  clockTimer = setInterval(() => { now.value = Date.now(); }, 30000);
+});
+
+onUnmounted(() => {
+  if (clockTimer) clearInterval(clockTimer);
+  clockTimer = 0;
+});
 </script>
 
 <style scoped>

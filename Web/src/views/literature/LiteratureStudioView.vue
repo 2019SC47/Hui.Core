@@ -9,8 +9,8 @@ import StateError from '@/components/StateError.vue';
 import {
   createLiteratureChapter, createLiteratureVolume, createLiteratureWork,
   getLiteratureChapterDraft, getLiteratureWork, getMyLiteratureWorks,
-  publishLiteratureChapter, saveLiteratureDraft, updateLiteratureWork,
-  type LiteratureChapterSummary, type LiteratureWork, type LiteratureWorkDetail,
+  publishLiteratureChapter, saveLiteratureDraft, updateLiteratureVolume, updateLiteratureWork,
+  type LiteratureChapterSummary, type LiteratureVolume, type LiteratureWork, type LiteratureWorkDetail,
 } from '@/api/modules/literature';
 import { useAuthStore } from '@/stores/auth';
 
@@ -26,10 +26,14 @@ const saving = ref(false);
 const chapterLoading = ref(false);
 const chapterFailed = ref(false);
 let chapterRequest = 0;
+// 作品列表与作品详情共用票号，切作品/切列表时丢弃先发后到的响应。
+let loadTicket = 0;
 const chapterId = ref('');
 const chapterRevision = ref(0);
 const activeVolumeId = ref('');
 const volumeTitle = ref('');
+const renamingVolumeId = ref('');
+const renamingTitle = ref('');
 const newChapterTitle = ref('');
 const workForm = reactive({ title: '', summary: '', categoryName: 'default' });
 const draft = reactive({ title: '', sortOrder: 0, content: '' });
@@ -41,29 +45,37 @@ const canPublish = computed(() => isDraftEditable.value && work.value?.status !=
 const dirty = computed(() => isDraftEditable.value && JSON.stringify(draft) !== savedDraft.value);
 
 async function loadWorks() {
+  const request = ++loadTicket;
   loading.value = true;
   failed.value = false;
   try {
     const page = await getMyLiteratureWorks({ pageIndex: 1, pageSize: 100 });
+    if (request !== loadTicket) return;
     works.value = page.items;
   } catch {
-    failed.value = true;
+    if (request === loadTicket) failed.value = true;
   } finally {
-    loading.value = false;
+    if (request === loadTicket) loading.value = false;
   }
 }
 
-async function loadWork() {
-  chapterRequest += 1;
-  chapterId.value = '';
-  chapterRevision.value = 0;
-  chapterLoading.value = false;
-  chapterFailed.value = false;
-  savedDraft.value = '';
-  loading.value = true;
-  failed.value = false;
+async function loadWork(silent = false) {
+  const request = ++loadTicket;
+  if (!silent) {
+    chapterRequest += 1;
+    chapterId.value = '';
+    chapterRevision.value = 0;
+    renamingVolumeId.value = '';
+    renamingTitle.value = '';
+    chapterLoading.value = false;
+    chapterFailed.value = false;
+    savedDraft.value = '';
+    loading.value = true;
+    failed.value = false;
+  }
   try {
     const detail = await getLiteratureWork(workId.value);
+    if (request !== loadTicket) return;
     if (detail.authorId !== auth.userId) {
       failed.value = true;
       return;
@@ -72,11 +84,14 @@ async function loadWork() {
     workForm.title = detail.title;
     workForm.summary = detail.summary ?? '';
     workForm.categoryName = detail.categoryName;
-    activeVolumeId.value = detail.volumes[0]?.id ?? '';
+    // 写后静默刷新保留当前分卷，避免新建章节落到别的分卷。
+    activeVolumeId.value = detail.volumes.some((volume) => volume.id === activeVolumeId.value)
+      ? activeVolumeId.value
+      : detail.volumes[0]?.id ?? '';
   } catch {
-    failed.value = true;
+    if (request === loadTicket && !silent) failed.value = true;
   } finally {
-    loading.value = false;
+    if (request === loadTicket && !silent) loading.value = false;
   }
 }
 
@@ -85,7 +100,8 @@ async function saveWork() {
     ElMessage.warning('请先保存当前章节草稿');
     return;
   }
-  if (saving.value || !workForm.title.trim()) {
+  if (saving.value) return;
+  if (!workForm.title.trim()) {
     ElMessage.warning('请填写作品名称');
     return;
   }
@@ -97,7 +113,7 @@ async function saveWork() {
     };
     if (work.value) {
       await updateLiteratureWork(work.value.id, input);
-      await loadWork();
+      await loadWork(true);
       ElMessage.success('作品信息已保存');
     } else {
       const result = await createLiteratureWork(input);
@@ -117,10 +133,80 @@ async function addVolume() {
   if (!work.value || !volumeTitle.value.trim() || saving.value) return;
   saving.value = true;
   try {
-    await createLiteratureVolume(work.value.id, volumeTitle.value.trim(), work.value.volumes.length + 1);
+    const sortOrder = Math.max(0, ...work.value.volumes.map((item) => item.sortOrder)) + 1;
+    await createLiteratureVolume(work.value.id, volumeTitle.value.trim(), sortOrder);
     volumeTitle.value = '';
-    await loadWork();
+    await loadWork(true);
     ElMessage.success('分卷已添加');
+  } finally {
+    saving.value = false;
+  }
+}
+
+function beginRenameVolume(volume: LiteratureVolume) {
+  if (dirty.value) {
+    ElMessage.warning('请先保存当前章节草稿');
+    return;
+  }
+  if (saving.value) return;
+  renamingVolumeId.value = volume.id;
+  renamingTitle.value = volume.title;
+}
+
+async function saveVolumeName() {
+  if (dirty.value) {
+    ElMessage.warning('请先保存当前章节草稿');
+    return;
+  }
+  const volume = work.value?.volumes.find((item) => item.id === renamingVolumeId.value);
+  if (!volume || saving.value) return;
+  const title = renamingTitle.value.trim();
+  if (!title) {
+    ElMessage.warning('请填写分卷名称');
+    return;
+  }
+  saving.value = true;
+  try {
+    await updateLiteratureVolume(volume.id, title, volume.sortOrder);
+    renamingVolumeId.value = '';
+    renamingTitle.value = '';
+    await loadWork(true);
+    ElMessage.success('分卷名称已保存');
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function moveVolume(volume: LiteratureVolume, direction: -1 | 1) {
+  if (dirty.value) {
+    ElMessage.warning('请先保存当前章节草稿');
+    return;
+  }
+  if (renamingVolumeId.value) {
+    ElMessage.warning('请先保存或取消分卷改名');
+    return;
+  }
+  if (!work.value || saving.value) return;
+  const volumes = work.value.volumes;
+  const index = volumes.findIndex((item) => item.id === volume.id);
+  const target = index + direction;
+  if (index < 0 || target < 0 || target >= volumes.length) return;
+  const ordered = volumes.slice();
+  const [moved] = ordered.splice(index, 1);
+  if (!moved) return;
+  ordered.splice(target, 0, moved);
+  const changes = ordered.flatMap((item, position) => {
+    const sortOrder = position + 1;
+    return item.sortOrder === sortOrder ? [] : [{ id: item.id, title: item.title, sortOrder }];
+  });
+  if (changes.length === 0) return;
+  saving.value = true;
+  try {
+    for (const change of changes) {
+      await updateLiteratureVolume(change.id, change.title, change.sortOrder);
+    }
+    await loadWork(true);
+    ElMessage.success('分卷顺序已保存');
   } finally {
     saving.value = false;
   }
@@ -133,19 +219,21 @@ async function addChapter() {
   }
   if (!work.value || !activeVolumeId.value || !newChapterTitle.value.trim() || saving.value) return;
   saving.value = true;
+  let createdId = '';
   try {
     const volume = work.value.volumes.find((item) => item.id === activeVolumeId.value);
-    const sortOrder = (volume?.chapters.length ?? 0) + 1;
+    const sortOrder = Math.max(0, ...(volume?.chapters.map((chapter) => chapter.sortOrder) ?? [])) + 1;
     const result = await createLiteratureChapter(
       work.value.id, activeVolumeId.value, newChapterTitle.value.trim(), sortOrder,
     );
+    createdId = result.id;
     newChapterTitle.value = '';
-    await loadWork();
-    await selectChapter(result.id);
-    ElMessage.success('草稿章节已创建');
+    await loadWork(true);
   } finally {
     saving.value = false;
   }
+  await selectChapter(createdId);
+  ElMessage.success('草稿章节已创建');
 }
 
 async function selectChapter(id: string) {
@@ -213,8 +301,10 @@ async function publishChapter() {
   saving.value = true;
   try {
     await publishLiteratureChapter(chapterId.value, chapterRevision.value);
+    // 发布同样会让服务端修订号加一，本地不同步会导致下一次保存被判为修订冲突。
+    chapterRevision.value += 1;
     ElMessage.success('章节已发布');
-    await loadWork();
+    await loadWork(true);
   } finally {
     saving.value = false;
   }
@@ -293,8 +383,20 @@ onBeforeRouteUpdate(confirmLeave);
       <div class="editor-grid">
         <div class="panel">
           <h2>分卷与章节</h2>
-          <div v-for="volume in work.volumes" :key="volume.id" class="volume">
-            <h3>{{ volume.title }}</h3>
+          <div v-for="(volume, index) in work.volumes" :key="volume.id" class="volume">
+            <div class="volume-head">
+              <h3>{{ volume.title }}</h3>
+              <div class="volume-actions">
+                <el-button :disabled="saving || index === 0" @click="moveVolume(volume, -1)">上移</el-button>
+                <el-button :disabled="saving || index === work.volumes.length - 1" @click="moveVolume(volume, 1)">下移</el-button>
+                <el-button :disabled="saving" @click="beginRenameVolume(volume)">改名</el-button>
+              </div>
+            </div>
+            <div v-if="renamingVolumeId === volume.id" class="add-row">
+              <el-input v-model="renamingTitle" maxlength="100" placeholder="分卷名称" />
+              <el-button :loading="saving" @click="saveVolumeName">保存名称</el-button>
+              <el-button :disabled="saving" @click="renamingVolumeId = ''">取消</el-button>
+            </div>
             <button v-for="chapter in volume.chapters" :key="chapter.id" type="button"
               class="chapter-entry" :class="{ selected: chapter.id === chapterId }" :disabled="saving || chapterLoading" @click="selectChapter(chapter.id)">
               <span>{{ chapter.title }}</span>
@@ -341,7 +443,10 @@ onBeforeRouteUpdate(confirmLeave);
 h1 { font-size:24px; margin:0 0 8px; }
 .topbar p { margin:0; color:var(--text-secondary); font-size:13px; }
 h2 { margin:0 0 18px; font-size:18px; }
-h3 { font-size:15px; margin:14px 0; }
+h3 { font-size:15px; margin:0; }
+.volume-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:14px 0; }
+.volume-head h3 { min-width:0; }
+.volume-actions { display:flex; flex-wrap:wrap; gap:8px; }
 .panel { padding:22px; background:var(--bg-card); border:1px solid var(--border-line); border-radius:8px; margin-bottom:18px; display:flex; flex-direction:column; gap:12px; min-width:0; }
 .editor-grid { display:grid; grid-template-columns:minmax(270px,1fr) minmax(0,2fr); gap:18px; align-items:start; }
 .chapter-entry,.work-entry { background:none; border:0; padding:10px; color:var(--text-primary); display:flex; justify-content:space-between; gap:12px; text-align:left; cursor:pointer; border-radius:5px; }

@@ -122,16 +122,27 @@ function openFollowList(type: 'following' | 'followers') {
 async function handleFollow() {
   if (followSubmitting.value) return;
   if (!requireLogin()) return;
+  const targetUserId = routeUserId.value;
+  const shouldFollow = !following.value;
+  const followedBy = followState.value?.isFollowedBy ?? false;
   followSubmitting.value = true;
   try {
-    if (following.value) {
-      await socialApi.unfollow(routeUserId.value);
-      ElMessage.success('已取消关注');
-    } else {
-      await socialApi.follow(routeUserId.value);
+    if (shouldFollow) {
+      await socialApi.follow(targetUserId);
       ElMessage.success('关注成功');
+    } else {
+      await socialApi.unfollow(targetUserId);
+      ElMessage.success('已取消关注');
     }
+    // 统计刷新是第二次请求，弱网下可能失败；写操作已成功时不能把按钮显示回相反状态
     await loadFollowInfo();
+    if (!followState.value && auth.isLogin && routeUserId.value === targetUserId) {
+      followState.value = {
+        userId: targetUserId,
+        isFollowing: shouldFollow,
+        isFollowedBy: followedBy,
+      };
+    }
   } finally {
     followSubmitting.value = false;
   }
@@ -204,6 +215,7 @@ const postsFailed = ref(false);
 
 // 列表 DTO 无 liked，点赞态本地维护
 const likedMap = ref<Record<string, boolean>>({});
+const likingIds = ref(new Set<string>());
 const expandedPostId = ref('');
 const commentsByPost = ref<Record<string, SpaceCommentDto[]>>({});
 const commentsLoading = ref<Record<string, boolean>>({});
@@ -273,10 +285,15 @@ async function submitPost() {
 }
 
 async function handleLike(post: SpacePostDto) {
-  if (!requireLogin()) return;
-  const result = await toggleLike(post.id);
-  post.likeCount = result.count;
-  likedMap.value[post.id] = result.active;
+  if (!requireLogin() || likingIds.value.has(post.id)) return;
+  likingIds.value.add(post.id);
+  try {
+    const result = await toggleLike(post.id);
+    post.likeCount = result.count;
+    likedMap.value[post.id] = result.active;
+  } finally {
+    likingIds.value.delete(post.id);
+  }
 }
 
 async function handleDeletePost(post: SpacePostDto) {
@@ -321,9 +338,18 @@ async function loadComments(postId: string, reset = true) {
   }
 }
 
-async function handleCommentAdd(postId: string, payload: AddSpaceCommentInput) {
-  if (!requireLogin()) return;
-  await addComment(postId, payload);
+async function handleCommentAdd(postId: string, payload: AddSpaceCommentInput, done: (succeeded: boolean) => void) {
+  if (!requireLogin()) {
+    done(false);
+    return;
+  }
+  try {
+    await addComment(postId, payload);
+  } catch {
+    done(false);
+    return;
+  }
+  done(true);
   ElMessage.success('评论成功');
   await loadComments(postId);
   syncCommentCount(postId);
@@ -539,7 +565,13 @@ onMounted(resetAndLoad);
                 <img v-for="(img, index) in post.images" :key="index" :src="img" loading="lazy" alt="" />
               </div>
               <div class="post-actions">
-                <button type="button" class="action-btn" :class="{ active: likedMap[post.id] }" @click="handleLike(post)">
+                <button
+                  type="button"
+                  class="action-btn"
+                  :class="{ active: likedMap[post.id] }"
+                  :disabled="likingIds.has(post.id)"
+                  @click="handleLike(post)"
+                >
                   点赞 {{ formatCount(post.likeCount) }}
                 </button>
                 <button type="button" class="action-btn" @click="toggleComments(post)">
@@ -551,7 +583,7 @@ onMounted(resetAndLoad);
                 <template v-else>
                   <CommentList
                     :comments="commentsByPost[post.id] ?? []"
-                    @add="(payload) => handleCommentAdd(post.id, payload)"
+                    @add="(payload, done) => handleCommentAdd(post.id, payload, done)"
                     @remove="(commentId) => handleCommentRemove(post.id, commentId)"
                   />
                   <div v-if="(commentsByPost[post.id] ?? []).length < (commentTotals[post.id] ?? 0)" class="comment-more">

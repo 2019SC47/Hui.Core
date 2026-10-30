@@ -238,10 +238,22 @@ export interface MallOrderDetailDto extends MallOrderDto {
   receiverAddress: string;
   remark: string | null;
   delivery: {
+    deliveryCompanyId: string | null;
     company: string;
     trackingNo: string;
     shippedAt: string;
   } | null;
+}
+
+/** GET /v1/mall/delivery-companies；只回启用中的承运商 */
+export interface MallDeliveryCompanyDto {
+  id: string;
+  code: string;
+  name: string;
+  website: string | null;
+  trackingUrlTemplate: string | null;
+  sort: number;
+  enabled: boolean;
 }
 
 /** GET /v1/mall/orders 查询参数；status 为订单主状态单值，不筛选必须省略 */

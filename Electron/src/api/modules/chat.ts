@@ -9,6 +9,7 @@ import type {
   ChatSessionDto,
   ChatSessionSettingsDto,
   ChatAiStateDto,
+  ChatMessageSyncResult,
   CreateGroupChatInput,
   CreateRoomInput,
   SendChatMessageInput,
@@ -48,6 +49,21 @@ export async function getMessages(sessionId: string, pageIndex: number, pageSize
 
 export async function sendMessage(sessionId: string, input: SendChatMessageInput): Promise<ChatMessageDto> {
   return await http.post<ChatMessageDto, ChatMessageDto>(`/v1/chat/sessions/${sessionId}/messages`, input);
+}
+
+/**
+ * 断线补拉：服务端按 ChangeSequence > afterChangeSequence 升序返回，limit 必须在 1-100（ChatService.SyncMessagesAsync）。
+ * 只传 afterChangeSequence：撤回是改写同一条并抬高 ChangeSequence，靠 sequence 判重则看不到，会漏撤回。
+ */
+export async function syncMessages(
+  sessionId: string,
+  afterChangeSequence: number,
+  limit: number,
+): Promise<ChatMessageSyncResult> {
+  return await http.get<ChatMessageSyncResult, ChatMessageSyncResult>(
+    `/v1/chat/sessions/${sessionId}/messages/sync`,
+    { params: { afterChangeSequence, limit } },
+  );
 }
 
 export async function markRead(sessionId: string, messageId: string): Promise<void> {

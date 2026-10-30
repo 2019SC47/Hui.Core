@@ -43,7 +43,7 @@
               <view class="stepper">
                 <view
                   class="stepper__btn"
-                  :class="{ 'is-off': item.quantity <= 1 }"
+                  :class="{ 'is-off': item.quantity <= 1 || quantityActing.includes(item.skuId) }"
                   hover-class="hui-press"
                   @tap="changeQuantity(item, -1)"
                 >
@@ -52,7 +52,9 @@
                 <text class="stepper__num">{{ item.quantity }}</text>
                 <view
                   class="stepper__btn"
-                  :class="{ 'is-off': item.quantity >= item.availableStock }"
+                  :class="{
+                    'is-off': item.quantity >= item.availableStock || quantityActing.includes(item.skuId),
+                  }"
                   hover-class="hui-press"
                   @tap="changeQuantity(item, 1)"
                 >
@@ -107,13 +109,18 @@ import {
 import { toFileUrl } from '@/utils/format';
 import { formatMoney } from '@/utils/mall';
 import { navigateTo } from '@/utils/navigate';
-import { showConfirm, toastError, showToast } from '@/utils/ui';
+import { hideLoading, showConfirm, showLoading, toastError, showToast } from '@/utils/ui';
 import type { ListState } from '@/composables/use-paged-list';
 
 const items = ref<MallCartItem[]>([]);
 const checked = ref<string[]>([]);
 const state = ref<ListState>('loading');
 const errorText = ref('加载失败');
+/** 数量写与删除各自按 skuId 占锁：同一行请求未回来前连点直接忽略。 */
+const quantityActing = ref<string[]>([]);
+const removingSku = ref('');
+/** 加载票号：onShow / 下拉 / 写后静默刷新可能重叠，只让最后一次响应落地。 */
+let loadTicket = 0;
 
 const checkedItems = computed(() => items.value.filter((item) => checked.value.includes(item.skuId)));
 const checkedCount = computed(() => checkedItems.value.length);
@@ -141,16 +148,32 @@ const totalText = computed(() => {
   return preorderCount.value ? `定金合计 ${formatMoney(deposit)}` : `合计 ${formatMoney(normal)}`;
 });
 
-async function loadCart(): Promise<void> {
-  state.value = 'loading';
+/** silent 用于写操作后的刷新：保留当前列表，不把整页切回加载态。 */
+async function loadCart(silent = false): Promise<void> {
+  const ticket = ++loadTicket;
+  if (!silent) {
+    state.value = 'loading';
+  }
+
   try {
-    items.value = await getCart();
+    const rows = await getCart();
+    if (ticket !== loadTicket) {
+      return;
+    }
+
+    items.value = rows;
     // 每次全量刷新后重置勾选，避免上一次结算过的 skuId 残留。
-    checked.value = items.value.map((item) => item.skuId);
-    state.value = items.value.length ? 'ready' : 'empty';
+    checked.value = rows.map((item) => item.skuId);
+    state.value = rows.length ? 'ready' : 'empty';
   } catch (error) {
-    errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
-    state.value = 'error';
+    if (ticket !== loadTicket) {
+      return;
+    }
+
+    if (!silent || !items.value.length) {
+      errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
+      state.value = 'error';
+    }
   }
 }
 
@@ -166,34 +189,59 @@ function toggleAll(): void {
 
 /** POST cart 是覆盖写绝对数量，成功后直接改本地行。 */
 async function changeQuantity(item: MallCartItem, delta: number): Promise<void> {
+  if (quantityActing.value.includes(item.skuId)) {
+    return;
+  }
+
   const next = item.quantity + delta;
   if (next < 1 || next > item.availableStock) {
     return;
   }
 
+  quantityActing.value = [...quantityActing.value, item.skuId];
   try {
     await addToCart(item.skuId, next);
-    item.quantity = next;
+    // 请求期间列表可能已被静默刷新，行对象不一定还是原来那条，按 skuId 落值。
+    const row = items.value.find((entry) => entry.skuId === item.skuId);
+    if (row) {
+      row.quantity = next;
+    }
   } catch (error) {
     toastError(error, '修改数量失败');
-    void loadCart();
+    void loadCart(true);
+  } finally {
+    quantityActing.value = quantityActing.value.filter((id) => id !== item.skuId);
   }
 }
 
 async function removeItem(item: MallCartItem): Promise<void> {
-  if (!(await showConfirm(`从购物车移除「${item.productName}」？`))) {
+  if (removingSku.value) {
     return;
   }
 
+  // 锁在确认框之前：连点不会叠出两个确认框，取消后也能正常释放。
+  removingSku.value = item.skuId;
   try {
-    await removeCartItem(item.skuId);
-    items.value = items.value.filter((row) => row.skuId !== item.skuId);
-    checked.value = checked.value.filter((id) => id !== item.skuId);
-    if (!items.value.length) {
-      void loadCart();
+    const confirmed = await showConfirm(`从购物车移除「${item.productName}」？`);
+    if (!confirmed) {
+      return;
     }
-  } catch (error) {
-    toastError(error, '移除失败');
+
+    showLoading('移除中');
+    try {
+      await removeCartItem(item.skuId);
+      items.value = items.value.filter((row) => row.skuId !== item.skuId);
+      checked.value = checked.value.filter((id) => id !== item.skuId);
+      if (!items.value.length) {
+        void loadCart(true);
+      }
+    } catch (error) {
+      toastError(error, '移除失败');
+    } finally {
+      hideLoading();
+    }
+  } finally {
+    removingSku.value = '';
   }
 }
 

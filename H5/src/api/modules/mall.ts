@@ -12,6 +12,7 @@ import type {
   MallCartItemDto,
   MallCategoryDto,
   MallCountryDto,
+  MallDeliveryCompanyDto,
   MallIpDto,
   MallRegionDto,
   MallOrderDetailDto,
@@ -38,6 +39,11 @@ export async function getIps(): Promise<MallIpDto[]> {
 /** 国家字典（公开）；服务端只回 Enabled，按 Sort→Name 排序 */
 export async function getCountries(): Promise<MallCountryDto[]> {
   return await http.get<MallCountryDto[], MallCountryDto[]>('/v1/mall/countries');
+}
+
+/** 启用中的承运商。跟踪地址模板用 {trackingNo} 表示运单号。 */
+export async function getDeliveryCompanies(): Promise<MallDeliveryCompanyDto[]> {
+  return await http.get<MallDeliveryCompanyDto[], MallDeliveryCompanyDto[]>('/v1/mall/delivery-companies');
 }
 
 /**

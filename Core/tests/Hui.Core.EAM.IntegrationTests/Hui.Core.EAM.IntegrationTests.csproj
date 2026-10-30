@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../modules/EAM/Hui.Core.EAM.Admin.HttpApi/Hui.Core.EAM.Admin.HttpApi.csproj" />
+  </ItemGroup>
+</Project>

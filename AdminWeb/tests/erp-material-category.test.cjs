@@ -1,0 +1,22 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const assert = require('node:assert/strict')
+
+const root = path.join(__dirname, '..')
+const apiSource = fs.readFileSync(path.join(root, 'src/api/erp-master.ts'), 'utf8')
+const viewSource = fs.readFileSync(path.join(root, 'src/views/erp/master/MaterialCategory.vue'), 'utf8')
+
+assert.match(apiSource, /get<ErpMaterialCategoryDto\[\]>\('\/admin\/erp\/material-categories\/tree'/)
+assert.match(apiSource, /post<string>\('\/admin\/erp\/material-categories\/save'/)
+assert.match(apiSource, /`\/admin\/erp\/material-categories\/\$\{id\}`/)
+assert.match(viewSource, /getErpMaterialCategoriesApi/)
+assert.match(viewSource, /saveErpMaterialCategoryApi/)
+assert.match(viewSource, /deleteErpMaterialCategoryApi/)
+assert.match(viewSource, /上级不能选自己或下级/)
+assert.match(viewSource, /没有找到符合条件的物料分类/)
+assert.match(viewSource, /还没有物料分类/)
+assert.match(viewSource, /上级不在当前组织/)
+assert.match(viewSource, /:tree-props="\{ children: 'children' \}"/)
+assert.doesNotMatch(viewSource, /label="主键"|prop="id"|prop="parentId"/)
+
+console.log('erp-material-category.test.cjs passed')

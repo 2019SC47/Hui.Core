@@ -15,6 +15,7 @@ const goBack = useNavBack();
 const shares = ref<DiskShareDto[]>([]);
 const loading = ref(true);
 const error = ref(false);
+const revokingId = ref('');
 
 async function load() {
   loading.value = true;
@@ -31,6 +32,10 @@ async function load() {
 onMounted(load);
 
 async function copyLink(share: DiskShareDto) {
+  if (isExpired(share, Date.now())) {
+    showToast('分享已过期，链接不可再使用');
+    return;
+  }
   const href = shareLinkFor(share, window.location.origin);
   try {
     await navigator.clipboard.writeText(href);
@@ -41,17 +46,28 @@ async function copyLink(share: DiskShareDto) {
 }
 
 async function revoke(share: DiskShareDto) {
+  if (revokingId.value) {
+    return;
+  }
+  revokingId.value = share.id;
   try {
     await showConfirmDialog({
       title: '撤销分享',
       message: `撤销后“${share.entryName}”的链接立即失效，文件本身不受影响。`,
     });
   } catch {
+    revokingId.value = '';
     return;
   }
-  await diskApi.revokeShare(share.id);
-  shares.value = shares.value.filter((item) => item.id !== share.id);
-  showToast('已撤销');
+  try {
+    await diskApi.revokeShare(share.id);
+    shares.value = shares.value.filter((item) => item.id !== share.id);
+    showToast('已撤销');
+  } catch {
+    // 失败提示由 http 层统一 Toast，记录保留在列表
+  } finally {
+    revokingId.value = '';
+  }
 }
 </script>
 
@@ -82,8 +98,22 @@ async function revoke(share: DiskShareDto) {
               </p>
             </div>
             <div class="share-ops">
-              <button type="button" class="share-op" @click="copyLink(share)">复制链接</button>
-              <button type="button" class="share-op share-op--danger" @click="revoke(share)">撤销</button>
+              <button
+                type="button"
+                class="share-op"
+                :disabled="isExpired(share, Date.now())"
+                @click="copyLink(share)"
+              >
+                复制链接
+              </button>
+              <button
+                type="button"
+                class="share-op share-op--danger"
+                :disabled="revokingId === share.id"
+                @click="revoke(share)"
+              >
+                {{ revokingId === share.id ? '撤销中…' : '撤销' }}
+              </button>
             </div>
           </div>
         </div>
@@ -177,6 +207,10 @@ async function revoke(share: DiskShareDto) {
 
 .share-op:active {
   background: var(--h5-fill);
+}
+
+.share-op[disabled] {
+  opacity: 0.4;
 }
 
 .share-op--danger {

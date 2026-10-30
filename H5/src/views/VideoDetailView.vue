@@ -26,6 +26,7 @@ import {
   type KnownMention,
 } from '@/utils/mention';
 import { RECOMMEND_CONTENT_TYPE } from '@/utils/recommend-track';
+import { PLAYBACK_AUTO_RETRY_DELAY_MS, shouldAutoRetryPlayback } from '@/utils/videoPlayback';
 import { resolveResumeSeconds, shouldReportProgress } from '@/utils/videoProgress';
 
 const route = useRoute();
@@ -50,6 +51,11 @@ const favoriting = ref(false);
 const folderPickerOpen = ref(false);
 
 const videoEl = ref<HTMLVideoElement | null>(null);
+const playbackFailed = ref(false);
+const playbackKey = ref(0);
+const playbackPosition = ref(0);
+let playbackAttempt = 0;
+let playbackRetryTimer = 0;
 const layerEl = ref<HTMLElement | null>(null);
 /** 观者侧的弹幕显隐，与 UP 主的 danmakuEnabled 是两个层面 */
 const showDanmaku = ref(true);
@@ -191,12 +197,56 @@ function flushProgress() {
   }
 }
 
+function rememberPlaybackPosition() {
+  const current = videoEl.value?.currentTime ?? 0;
+  if (Number.isFinite(current) && current > 0) {
+    playbackPosition.value = current;
+  }
+}
+
+function onPlaybackError() {
+  if (!video.value?.videoUrl) {
+    return;
+  }
+  rememberPlaybackPosition();
+  if (shouldAutoRetryPlayback(playbackAttempt, playbackPosition.value)) {
+    playbackAttempt += 1;
+    window.clearTimeout(playbackRetryTimer);
+    playbackRetryTimer = window.setTimeout(() => {
+      playbackRetryTimer = 0;
+      playbackKey.value += 1;
+    }, PLAYBACK_AUTO_RETRY_DELAY_MS);
+    return;
+  }
+  playbackFailed.value = true;
+}
+
+function retryPlayback() {
+  window.clearTimeout(playbackRetryTimer);
+  playbackRetryTimer = 0;
+  // 手动重试不恢复自动重试额度，避免网络持续失败时无限重建播放器
+  playbackAttempt = 1;
+  playbackFailed.value = false;
+  playbackKey.value += 1;
+}
+
+function onPlaybackPlaying() {
+  window.clearTimeout(playbackRetryTimer);
+  playbackRetryTimer = 0;
+  playbackFailed.value = false;
+}
+
 function onLoadedMetadata() {
   const element = videoEl.value;
   if (!element || !video.value) {
     return;
   }
-  const target = resolveResumeSeconds(video.value.progressSeconds, video.value.durationSeconds);
+  const mediaDuration = Number.isFinite(element.duration) ? element.duration : 0;
+  const duration = video.value.durationSeconds > 0 ? video.value.durationSeconds : mediaDuration;
+  const stalled = playbackPosition.value;
+  const target = stalled >= 1
+    ? stalled
+    : resolveResumeSeconds(video.value.progressSeconds, duration);
   if (target == null) {
     return;
   }
@@ -301,14 +351,30 @@ async function load() {
   }
 }
 
-onMounted(load);
+/** 切后台不一定触发 pause；隐藏时补报一次进度，回前台时把隐藏期间坏掉的媒体重新标成失败 */
+function onVisibilityChange() {
+  if (document.visibilityState === 'hidden') {
+    flushProgress();
+    return;
+  }
+  if (videoEl.value?.error && !playbackRetryTimer) {
+    playbackFailed.value = true;
+  }
+}
+
+onMounted(() => {
+  void load();
+  document.addEventListener('visibilitychange', onVisibilityChange);
+});
 
 // 停留时长与草稿同理：只有已发布且加载成功才计算
 useDwellTrack(RECOMMEND_CONTENT_TYPE.video, () => (video.value?.status === 1 ? videoId : null));
 
 onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange);
   flushProgress();
   window.clearTimeout(resumeTipTimer);
+  window.clearTimeout(playbackRetryTimer);
   clearFlying();
 });
 
@@ -508,6 +574,7 @@ async function removeVideo() {
         <div class="player">
           <!-- 播放地址是 Core 的公开 Storage 直链；原生控制条负责进度与音量，弹幕层只吃指针事件之外的空间 -->
           <video
+            :key="playbackKey"
             ref="videoEl"
             class="player-video"
             :src="video.videoUrl"
@@ -515,6 +582,8 @@ async function removeVideo() {
             preload="metadata"
             playsinline
             controls
+            @error="onPlaybackError"
+            @playing="onPlaybackPlaying"
             @timeupdate="onTimeUpdate"
             @seeked="onSeeked"
             @loadedmetadata="onLoadedMetadata"
@@ -533,6 +602,10 @@ async function removeVideo() {
           <div v-if="resumeTip" class="resume-tip">
             <span>{{ resumeTip }}</span>
             <van-icon name="cross" class="resume-tip-close" @click="dismissResumeTip" />
+          </div>
+          <div v-if="playbackFailed" class="playback-failed">
+            <p>暂时无法播放，请重试</p>
+            <button type="button" class="playback-retry" @click="retryPlayback">重新播放</button>
           </div>
         </div>
 
@@ -591,6 +664,16 @@ async function removeVideo() {
           <p v-if="video.description" class="detail-desc">{{ video.description }}</p>
           <div v-if="video.tags.length" class="detail-tags">
             <span v-for="tag in video.tags" :key="tag" class="chip">{{ tag }}</span>
+          </div>
+          <div v-if="video.topics.length" class="detail-topics">
+            <router-link
+              v-for="topic in video.topics"
+              :key="topic.id"
+              class="detail-topic"
+              :to="{ name: 'hashtag-detail', params: { id: topic.id } }"
+            >
+              #{{ topic.name }}
+            </router-link>
           </div>
           <div v-if="video.status !== 1" class="detail-status">
             <span class="chip chip--accent">{{ video.status === 0 ? '草稿' : '已下架' }}</span>
@@ -768,6 +851,34 @@ async function removeVideo() {
   background: #000;
 }
 
+.playback-failed {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: rgb(0 0 0 / 72%);
+  color: #fff;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.playback-failed p {
+  margin: 0;
+}
+
+.playback-retry {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: var(--h5-radius-pill);
+  background: #fff;
+  color: #202632;
+  font-size: 13px;
+}
+
 .danmaku-layer {
   position: absolute;
   top: 0;
@@ -935,6 +1046,28 @@ async function removeVideo() {
   flex-wrap: wrap;
   gap: var(--h5-gap-xs);
   margin-top: var(--h5-gap-md);
+}
+
+.detail-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--h5-gap-sm);
+  margin-top: var(--h5-gap-sm);
+}
+
+.detail-topic {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 var(--h5-gap-sm);
+  border-radius: var(--h5-radius-chip);
+  background: var(--h5-primary-soft);
+  color: var(--h5-primary);
+  font-size: 12px;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .detail-status {

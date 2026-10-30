@@ -1,0 +1,23 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const assert = require('node:assert/strict')
+
+const root = path.join(__dirname, '..')
+const apiSource = fs.readFileSync(path.join(root, 'src/api/erp-master.ts'), 'utf8')
+const viewSource = fs.readFileSync(path.join(root, 'src/views/erp/master/Warehouse.vue'), 'utf8')
+
+assert.match(apiSource, /get<PagedResult<ErpWarehouseDto>>\('\/admin\/erp\/warehouses'/)
+assert.match(apiSource, /post<string>\('\/admin\/erp\/warehouses\/save'/)
+assert.match(apiSource, /`\/admin\/erp\/warehouses\/\$\{id\}`/)
+assert.doesNotMatch(apiSource, /\/admin\/erp\/warehouses\/\$\{id\}\/enable/)
+assert.match(viewSource, /getErpWarehousesApi/)
+assert.match(viewSource, /saveErpWarehouseApi/)
+assert.match(viewSource, /deleteErpWarehouseApi/)
+assert.match(viewSource, /state: 1/)
+assert.match(viewSource, /没有找到符合条件的仓库/)
+assert.match(viewSource, /还没有仓库/)
+assert.match(viewSource, /不在当前在职名单/)
+assert.match(viewSource, /已经用到这个仓库的单据不会自动清理/)
+assert.doesNotMatch(viewSource, /label="主键"|prop="managerUserId"/)
+
+console.log('erp-warehouse-master.test.cjs passed')

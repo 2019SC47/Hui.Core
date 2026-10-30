@@ -39,6 +39,8 @@ async function unfavorite(topic: ForumFavoriteDto) {
     await forumApi.toggleFavorite(topic.id);
     drop((item) => item.id === topic.id);
     showToast('已取消收藏');
+  } catch {
+    // 拦截器已提示；失败保留这行收藏
   } finally {
     busyId.value = '';
   }
@@ -104,7 +106,7 @@ async function unfavorite(topic: ForumFavoriteDto) {
                 :disabled="busyId === topic.id"
                 @click="unfavorite(topic)"
               >
-                取消收藏
+                {{ busyId === topic.id ? '正在取消' : '取消收藏' }}
               </button>
             </div>
           </van-list>

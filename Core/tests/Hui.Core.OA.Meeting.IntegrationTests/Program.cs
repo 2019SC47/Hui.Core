@@ -9,9 +9,11 @@ using Volo.Abp;
 
 string? schema = null;
 NpgsqlConnection? admin = null;
-var stage = "configuration";
+var stage = "loan visibility contract";
 try
 {
+    LoanVisibilityChecks.CheckContracts();
+    stage = "configuration";
     var connection = Environment.GetEnvironmentVariable("ASTER_OA_MEETING_TEST_CONNECTION");
     if (string.IsNullOrWhiteSpace(connection))
     {
@@ -22,15 +24,21 @@ try
     }
     var settings = new NpgsqlConnectionStringBuilder(connection);
     if (settings.Host is not ("localhost" or "127.0.0.1" or "::1") || settings.Database != "aster") return 2;
-    schema = "oa_meeting_test_" + IdGenerator.New().ToString("N");
+    var schemaName = "oa_meeting_test_" + IdGenerator.New().ToString("N");
     admin = new NpgsqlConnection(settings.ConnectionString);
     await admin.OpenAsync();
-    await ExecuteAsync(admin, $"create schema {schema}");
+    await ExecuteAsync(admin, $"create schema {schemaName}");
+    schema = schemaName;
     settings.SearchPath = schema;
     using var db = new SqlSugarClient(new ConnectionConfig { ConnectionString = settings.ConnectionString,
         DbType = SqlSugar.DbType.PostgreSQL, IsAutoCloseConnection = true, InitKeyType = InitKeyType.Attribute });
     db.CodeFirst.InitTables(typeof(SUser), typeof(SUserInfo), typeof(OaMeeting), typeof(OaMeetingRoom),
         typeof(OaMeetingMember), typeof(OaMeetingAction));
+    stage = "asset and certificate loan visibility";
+    await LoanVisibilityChecks.RunAsync(db);
+    stage = "execution operators and seal commands";
+    await ExecutionNameChecks.RunAsync(db);
+    stage = "meeting display names";
     var at = new DateTime(2026, 10, 5, 4, 0, 0, DateTimeKind.Utc);
     var users = Enumerable.Range(0, 4).Select(index => new SUser { Id = IdGenerator.New(),
         Account = "fixture-account-" + index, LoginName = "fixture-login-" + index,
@@ -102,6 +110,9 @@ try
 catch (Exception error)
 {
     Console.Error.WriteLine($"FAIL at {stage}: {error.GetType().Name}");
+    if (error is SqlSugarException || error is InvalidOperationException)
+        Console.Error.WriteLine(error.Message);
+    Console.Error.WriteLine(error.StackTrace?.Split('\n').FirstOrDefault());
     return 1;
 }
 finally

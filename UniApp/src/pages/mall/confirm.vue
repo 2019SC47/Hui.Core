@@ -51,7 +51,7 @@
                 <view class="stepper">
                   <view
                     class="stepper__btn"
-                    :class="{ 'is-off': line.quantity <= 1 || pending }"
+                    :class="{ 'is-off': line.quantity <= 1 || pending || changingSku.includes(line.skuId) }"
                     hover-class="hui-press"
                     @tap="changeQuantity(line, -1)"
                   >
@@ -60,7 +60,12 @@
                   <text class="stepper__num">{{ line.quantity }}</text>
                   <view
                     class="stepper__btn"
-                    :class="{ 'is-off': line.quantity >= lineQuantityLimit(line) || pending }"
+                    :class="{
+                      'is-off':
+                        line.quantity >= lineQuantityLimit(line) ||
+                        pending ||
+                        changingSku.includes(line.skuId),
+                    }"
                     hover-class="hui-press"
                     @tap="changeQuantity(line, 1)"
                   >
@@ -170,6 +175,11 @@ const loadError = ref('加载失败');
 const address = ref<MallAddress | null>(null);
 const remark = ref('');
 const submitting = ref(false);
+/** 数量写按 skuId 占锁：同一行请求未回来前连点不叠加，也不用一个整页锁挡住其它行。 */
+const changingSku = ref<string[]>([]);
+/** 清单与地址各自用票号丢弃迟到响应：重试、地址回传都可能与首屏请求重叠。 */
+let linesTicket = 0;
+let addressTicket = 0;
 
 const { preview, status, errorText, pending, schedule, retry, stop } = useOrderPreview();
 
@@ -213,6 +223,7 @@ const canSubmit = computed(
   () =>
     Boolean(address.value) &&
     !submitting.value &&
+    !changingSku.value.length &&
     hasSubmittablePreview(preview.value, pending.value || status.value !== 'ready')
 );
 
@@ -221,7 +232,7 @@ const submitLabel = computed(() => {
     return '提交中';
   }
 
-  if (pending.value || status.value !== 'ready') {
+  if (pending.value || status.value !== 'ready' || changingSku.value.length) {
     return '试算中';
   }
 
@@ -233,35 +244,51 @@ function fullAddress(addr: MallAddress): string {
 }
 
 async function loadLines(): Promise<void> {
+  const ticket = ++linesTicket;
   loadState.value = 'loading';
   try {
-    if (mode.value === 'cart') {
-      const cart = await getCart();
-      requested.value = cart
-        .filter((item) => wantedSkuIds.value.includes(item.skuId) && item.saleType === wantedSaleType.value)
-        .map((item) => ({ skuId: item.skuId, quantity: item.quantity }));
-    } else {
-      requested.value = [{ skuId: buySkuId.value, quantity: buyQuantity.value }];
+    const rows =
+      mode.value === 'cart'
+        ? (await getCart())
+            .filter((item) => wantedSkuIds.value.includes(item.skuId) && item.saleType === wantedSaleType.value)
+            .map((item) => ({ skuId: item.skuId, quantity: item.quantity }))
+        : [{ skuId: buySkuId.value, quantity: buyQuantity.value }];
+
+    if (ticket !== linesTicket) {
+      return;
     }
 
+    requested.value = rows;
     loadState.value = 'ready';
-    if (!requested.value.length) {
+    if (!rows.length) {
       // 没有行可结算时不留下上一轮的试算结果。
       schedule([]);
     }
   } catch (error) {
+    if (ticket !== linesTicket) {
+      return;
+    }
+
     loadError.value = error instanceof Error && error.message ? error.message : '加载失败';
     loadState.value = 'error';
   }
 }
 
 async function loadAddress(): Promise<void> {
+  const ticket = ++addressTicket;
   try {
     const list = await listAddresses();
-    if (!address.value && list.length) {
-      // 服务端默认地址排在最前。
-      address.value = list[0];
+    if (ticket !== addressTicket) {
+      return;
     }
+
+    // 用户可能已在请求期间手动挑了地址：回传值优先，默认地址不能覆盖。
+    if (address.value || !list.length) {
+      return;
+    }
+
+    // 服务端默认地址排在最前。
+    address.value = list[0];
   } catch {
     /* 地址失败不阻塞商品清单，提交前仍可重试选择 */
   }
@@ -280,7 +307,7 @@ function onAddressPicked(picked: MallAddress): void {
  * 购物车入口先写回购物车，避免确认后购物车里的数量和这一单不一致。
  */
 async function changeQuantity(line: MallOrderPreviewItem, delta: number): Promise<void> {
-  if (pending.value) {
+  if (pending.value || changingSku.value.includes(line.skuId)) {
     return;
   }
 
@@ -290,11 +317,14 @@ async function changeQuantity(line: MallOrderPreviewItem, delta: number): Promis
   }
 
   if (mode.value === 'cart') {
+    changingSku.value = [...changingSku.value, line.skuId];
     try {
       await addToCart(line.skuId, next);
     } catch (error) {
       toastError(error, '修改数量失败');
       return;
+    } finally {
+      changingSku.value = changingSku.value.filter((id) => id !== line.skuId);
     }
   }
 

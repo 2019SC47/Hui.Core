@@ -60,6 +60,7 @@ const replyTo = ref<BlogCommentDto | null>(null);
 /** 楼层归属：回复楼中楼时挂到根评论，否则 Core 会按 ParentId 开出一个新楼层 */
 const replyParentId = ref<string | null>(null);
 const followState = ref<FollowStateDto | null>(null);
+const followBusy = ref(false);
 
 const isMine = computed(() => post.value?.authorId === auth.userId);
 
@@ -236,7 +237,7 @@ function cancelReply() {
 }
 
 async function submitComment() {
-  if (!requireLogin()) {
+  if (submitting.value || !requireLogin()) {
     return;
   }
   const content = draft.value.trim();
@@ -408,16 +409,21 @@ async function removeComment(comment: BlogCommentDto, root?: BlogCommentDto) {
 }
 
 async function toggleFollow() {
-  if (!post.value || !requireLogin()) {
+  if (!post.value || followBusy.value || !requireLogin()) {
     return;
   }
   const target = post.value.authorId;
-  if (followState.value?.isFollowing) {
-    await socialApi.unfollow(target);
-  } else {
-    await socialApi.follow(target);
+  followBusy.value = true;
+  try {
+    if (followState.value?.isFollowing) {
+      await socialApi.unfollow(target);
+    } else {
+      await socialApi.follow(target);
+    }
+    followState.value = await socialApi.getFollowState(target).catch(() => followState.value);
+  } finally {
+    followBusy.value = false;
   }
-  followState.value = await socialApi.getFollowState(target).catch(() => followState.value);
 }
 
 function openAuthor() {
@@ -469,6 +475,17 @@ function openList(scope: 'mine' | 'favorites') {
 
           <div v-if="post.tags.length" class="post-tags">
             <span v-for="tag in post.tags" :key="tag.id" class="chip">{{ tag.name }}</span>
+          </div>
+
+          <div v-if="post.topics.length" class="post-topics">
+            <router-link
+              v-for="topic in post.topics"
+              :key="topic.id"
+              class="post-topic"
+              :to="{ name: 'hashtag-detail', params: { id: topic.id } }"
+            >
+              #{{ topic.name }}
+            </router-link>
           </div>
 
           <div class="tools post-meta">
@@ -781,6 +798,28 @@ function openList(scope: 'mine' | 'favorites') {
   flex-wrap: wrap;
   gap: var(--h5-gap-xs);
   margin-top: var(--h5-gap-md);
+}
+
+.post-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--h5-gap-sm);
+  margin-top: var(--h5-gap-sm);
+}
+
+.post-topic {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 var(--h5-gap-sm);
+  border-radius: var(--h5-radius-chip);
+  background: var(--h5-primary-soft);
+  color: var(--h5-primary);
+  font-size: 12px;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .post-meta {

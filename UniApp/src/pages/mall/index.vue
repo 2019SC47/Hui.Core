@@ -135,7 +135,11 @@ const preorders = computed(() =>
   latest.value.filter((product) => product.saleType === SALE_TYPE.preorder).slice(0, 10)
 );
 
+/** 加载票号：onShow / 下拉 / 重试可能重叠，只让最后一次响应落地。 */
+let loadTicket = 0;
+
 async function loadHome(): Promise<void> {
+  const ticket = ++loadTicket;
   state.value = 'loading';
   try {
     const [categoryList, ipList, recommendPage, latestPage] = await Promise.all([
@@ -145,12 +149,21 @@ async function loadHome(): Promise<void> {
       listProducts({ pageIndex: 1, pageSize: 20 }),
     ]);
 
+    if (ticket !== loadTicket) {
+      return;
+    }
+
     categories.value = categoryList;
     ips.value = ipList;
     recommended.value = recommendPage.items;
     latest.value = latestPage.items;
     state.value = recommendPage.items.length || latestPage.items.length ? 'ready' : 'empty';
   } catch (error) {
+    // 迟到的失败不能把已成功加载的首页打成失败页。
+    if (ticket !== loadTicket) {
+      return;
+    }
+
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
     state.value = 'error';
   }

@@ -27,7 +27,10 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-  add: [payload: { parentId: string | null; replyUserId: string | null; content: string; mentions: MentionInputDto[] }];
+  add: [
+    payload: { parentId: string | null; replyUserId: string | null; content: string; mentions: MentionInputDto[] },
+    done: (succeeded: boolean) => void,
+  ];
   remove: [commentId: string];
 }>();
 
@@ -59,13 +62,21 @@ async function submit() {
   if (!text) return;
   submitting.value = true;
   try {
-    // 两层结构：parentId 恒指根评论，replyUserId 指被回复人
-    emit('add', {
-      parentId: replyTarget.value ? (replyTarget.value.parentId ?? replyTarget.value.id) : null,
-      replyUserId: replyTarget.value?.userId ?? null,
-      content: text,
-      mentions: mentions.value,
+    // 父级请求成功后才回传 true；失败或未登录时保留草稿与回复对象
+    const succeeded = await new Promise<boolean>((resolve) => {
+      // 两层结构：parentId 恒指根评论，replyUserId 指被回复人
+      emit(
+        'add',
+        {
+          parentId: replyTarget.value ? (replyTarget.value.parentId ?? replyTarget.value.id) : null,
+          replyUserId: replyTarget.value?.userId ?? null,
+          content: text,
+          mentions: mentions.value,
+        },
+        resolve,
+      );
     });
+    if (!succeeded) return;
     content.value = '';
     mentions.value = [];
     replyTarget.value = null;

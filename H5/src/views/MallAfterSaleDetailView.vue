@@ -67,6 +67,8 @@ async function cancelAfterSale() {
   if (!target || canceling.value) {
     return;
   }
+  // 确认框期间先占位，连点不会再弹第二个对话框或重复提交
+  canceling.value = true;
   try {
     await showConfirmDialog({
       title: '取消售后申请',
@@ -76,12 +78,15 @@ async function cancelAfterSale() {
       confirmButtonColor: '#ee0a24',
     });
   } catch {
+    canceling.value = false;
     return;
   }
-  canceling.value = true;
   try {
     await mallApi.cancelAfterSale(target.id);
     showToast('售后申请已取消');
+    await load();
+  } catch {
+    // 「当前售后状态不能取消。」等拒绝已由拦截器 toast；回读状态，避免页面仍显示可取消
     await load();
   } finally {
     canceling.value = false;
@@ -202,7 +207,7 @@ async function cancelAfterSale() {
 
     <div v-if="afterSale" class="asd-bar">
       <van-button class="asd-bar-btn" round @click="goOrder">查看订单</van-button>
-      <van-button v-if="cancellable" class="asd-bar-btn" round :loading="canceling" @click="cancelAfterSale">
+      <van-button v-if="cancellable" class="asd-bar-btn" round :loading="canceling" :disabled="canceling" @click="cancelAfterSale">
         取消售后申请
       </van-button>
     </div>

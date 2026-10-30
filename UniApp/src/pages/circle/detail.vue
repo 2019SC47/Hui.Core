@@ -36,7 +36,22 @@
           >
             退出圈子
           </view>
-          <text v-else-if="isOwner" class="actions__note">你是圈主</text>
+          <template v-else-if="isOwner">
+            <text class="actions__note">你是圈主</text>
+            <view
+              v-if="canGovern"
+              class="actions__btn actions__btn--plain"
+              hover-class="hui-press"
+              @tap="openGovernance"
+            >
+              圈子治理
+            </view>
+          </template>
+        </view>
+
+        <view v-if="pollId" class="poll">
+          <text class="section__title">本圈投票</text>
+          <poll-card :poll-id="pollId" />
         </view>
 
         <view v-if="isManager && joinRequests.length" class="requests">
@@ -100,6 +115,23 @@
         <view class="panel__btn panel__btn--block" hover-class="hui-press" @tap="roleSheetVisible = false">取消</view>
       </view>
     </view>
+
+    <view v-if="transferVisible" class="mask" @tap="transferVisible = false">
+      <view class="panel" @tap.stop>
+        <text class="panel__title">转让圈主</text>
+        <text class="panel__hint">转让后你会变成普通成员，且无法自行收回。</text>
+        <view
+          v-for="member in transferOptions"
+          :key="member.userId"
+          class="panel__row"
+          hover-class="hui-press"
+          @tap="confirmTransfer(member)"
+        >
+          用户 {{ member.userId.slice(0, 8) }} · {{ CIRCLE_ROLE_TEXT[member.roleCode] || member.roleCode }}
+        </view>
+        <view class="panel__btn panel__btn--block" hover-class="hui-press" @tap="transferVisible = false">取消</view>
+      </view>
+    </view>
   </view>
 </template>
 
@@ -107,14 +139,16 @@
 import { computed, ref } from 'vue';
 import { onLoad, onReachBottom } from '@dcloudio/uni-app';
 import {
-  changeCircleMemberRole, getCircle, listCircleMembers, joinCircle, leaveCircle,
-  listCircleJoinRequests, removeCircleMember, reviewCircleJoinRequest,
+  changeCircleMemberRole, closeCircle, getCircle, getCircleLatestPoll, listCircleMembers, joinCircle, leaveCircle,
+  listCircleJoinRequests, removeCircleMember, reviewCircleJoinRequest, transferCircleOwner,
   type Circle, type CircleJoinRequest, type CircleMember,
 } from '@/api/circle';
 import StateBlock from '@/components/state-block/state-block.vue';
+import pollCard from '@/components/poll-card/poll-card.vue';
 import { requireLogin } from '@/utils/auth-guard';
 import { formatCount } from '@/utils/format';
 import { CIRCLE_JOIN_POLICY_TEXT, CIRCLE_ROLE_TEXT, CIRCLE_VISIBILITY_TEXT, circleCoverUrl } from '@/utils/circle';
+import { toastError } from '@/utils/ui';
 
 const circleId = ref('');
 const circle = ref<Circle | null>(null);
@@ -142,7 +176,7 @@ async function reload(): Promise<void> {
     if (circle.value.isMember) {
       void loadMembers();
     }
-    await loadJoinRequests();
+    await Promise.all([loadJoinRequests(), loadCirclePoll()]);
   } catch (error) {
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
     state.value = 'error';
@@ -165,6 +199,8 @@ async function loadMembers(): Promise<void> {
     memberItems.value = [...memberItems.value, ...feed.items];
     memberCursor = feed.nextCursor ?? undefined;
     memberFinished.value = !feed.nextCursor || feed.items.length === 0;
+  } catch {
+    // 读成员列表失败静默降级，避免未捕获异常
   } finally {
     memberBusy = false;
   }
@@ -188,10 +224,20 @@ async function loadJoinRequests(): Promise<void> {
 }
 
 async function review(request: CircleJoinRequest, approve: boolean): Promise<void> {
-  await reviewCircleJoinRequest(circleId.value, request.id, approve);
-  uni.showToast({ title: approve ? '已通过申请' : '已驳回申请', icon: 'none' });
-  joinRequests.value = joinRequests.value.filter((item) => item.id !== request.id);
-  await Promise.all([reload(), loadMembers()]);
+  if (acting.value) {
+    return;
+  }
+  acting.value = true;
+  try {
+    await reviewCircleJoinRequest(circleId.value, request.id, approve);
+    uni.showToast({ title: approve ? '已通过申请' : '已驳回申请', icon: 'none' });
+    joinRequests.value = joinRequests.value.filter((item) => item.id !== request.id);
+    await Promise.all([reload(), loadMembers()]);
+  } catch (error) {
+    toastError(error, approve ? '通过申请失败，请稍后重试' : '驳回申请失败，请稍后重试');
+  } finally {
+    acting.value = false;
+  }
 }
 
 // —— 加入 / 退出 ——
@@ -217,6 +263,8 @@ async function confirmJoin(): Promise<void> {
     joinPanelVisible.value = false;
     uni.showToast({ title: result.state === 'pending' ? '申请已提交，等待圈主审核' : '已加入圈子', icon: 'none' });
     await reload();
+  } catch (error) {
+    toastError(error, '加入圈子失败，请稍后重试');
   } finally {
     acting.value = false;
   }
@@ -226,14 +274,7 @@ async function confirmLeave(): Promise<void> {
   if (!circle.value || acting.value) {
     return;
   }
-  const confirmed = await new Promise<boolean>((resolve) => {
-    uni.showModal({
-      title: '退出圈子',
-      content: `确定退出「${circle.value?.name}」吗？`,
-      success: (res) => resolve(!!res.confirm),
-      fail: () => resolve(false),
-    });
-  });
+  const confirmed = await confirmDialog('退出圈子', `确定退出「${circle.value?.name}」吗？`);
   if (!confirmed) {
     return;
   }
@@ -242,6 +283,106 @@ async function confirmLeave(): Promise<void> {
     await leaveCircle(circle.value.id);
     uni.showToast({ title: '已退出圈子', icon: 'none' });
     await reload();
+  } catch (error) {
+    toastError(error, '退出圈子失败，请稍后重试');
+  } finally {
+    acting.value = false;
+  }
+}
+
+/** 圈子当前主投票 Id；未绑定或无权查看时为 null，不渲染投票卡 */
+const pollId = ref('');
+
+/** 主投票独立取，失败静默降级，不影响圈子详情主体 */
+async function loadCirclePoll(): Promise<void> {
+  try {
+    pollId.value = (await getCircleLatestPoll(circleId.value)) ?? '';
+  } catch {
+    pollId.value = '';
+  }
+}
+
+// —— 圈主治理：关闭圈子 / 转让圈主（都带 revision CAS） ——
+const transferVisible = ref(false);
+/** 关闭后圈子不再可治理，入口只在 active 且本人是圈主时出现 */
+const canGovern = computed(() => isOwner.value && circle.value?.status === 'active');
+const transferOptions = computed(() =>
+  canGovern.value ? memberItems.value.filter((member) => member.roleCode !== 'owner') : []
+);
+
+function openGovernance(): void {
+  if (!canGovern.value) {
+    return;
+  }
+  uni.showActionSheet({
+    itemList: ['转让圈主', '关闭圈子'],
+    success: (res) => {
+      if (res.tapIndex === 0) {
+        if (!transferOptions.value.length) {
+          uni.showToast({ title: '还没有可接手的成员', icon: 'none' });
+          return;
+        }
+        transferVisible.value = true;
+        return;
+      }
+      void closeCurrentCircle();
+    },
+    fail: () => undefined,
+  });
+}
+
+function confirmDialog(title: string, content: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    uni.showModal({
+      title,
+      content,
+      success: (res) => resolve(!!res.confirm),
+      fail: () => resolve(false),
+    });
+  });
+}
+
+async function closeCurrentCircle(): Promise<void> {
+  const current = circle.value;
+  if (!current || acting.value) {
+    return;
+  }
+  const confirmed = await confirmDialog('关闭圈子', '关闭后圈子不再接受加入，成员也无法继续发帖。确定关闭吗？');
+  if (!confirmed) {
+    return;
+  }
+  acting.value = true;
+  try {
+    await closeCircle(current.id, current.revision);
+    uni.showToast({ title: '圈子已关闭', icon: 'none' });
+    await reload();
+  } catch (error) {
+    toastError(error, '关闭圈子失败，请稍后重试');
+  } finally {
+    acting.value = false;
+  }
+}
+
+async function confirmTransfer(member: CircleMember): Promise<void> {
+  const current = circle.value;
+  if (!current || acting.value) {
+    return;
+  }
+  transferVisible.value = false;
+  const confirmed = await confirmDialog(
+    '转让圈主',
+    '转让后你会变成普通成员，且无法自行收回。确定转让吗？'
+  );
+  if (!confirmed) {
+    return;
+  }
+  acting.value = true;
+  try {
+    await transferCircleOwner(current.id, member.userId, current.revision);
+    uni.showToast({ title: '已转让圈主', icon: 'none' });
+    await reload();
+  } catch (error) {
+    toastError(error, '转让圈主失败，请稍后重试');
   } finally {
     acting.value = false;
   }
@@ -278,6 +419,8 @@ async function confirmRole(roleCode: string): Promise<void> {
     uni.showToast({ title: '角色已调整', icon: 'none' });
     roleSheetVisible.value = false;
     await Promise.all([reload(), loadMembers()]);
+  } catch (error) {
+    toastError(error, '角色调整失败，请稍后重试');
   } finally {
     acting.value = false;
   }
@@ -303,6 +446,8 @@ async function removeMember(member: CircleMember): Promise<void> {
     await removeCircleMember(circleId.value, member.userId);
     uni.showToast({ title: '已移出圈子', icon: 'none' });
     await Promise.all([reload(), loadMembers()]);
+  } catch (error) {
+    toastError(error, '移出成员失败，请稍后重试');
   } finally {
     acting.value = false;
   }
@@ -314,3 +459,282 @@ onLoad((options) => {
   void reload();
 });
 </script>
+
+<style scoped>
+.page {
+  min-height: 100vh;
+  padding-bottom: calc(var(--hui-gap-xl) + 40rpx);
+  background: var(--hui-bg);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--hui-gap-md);
+  padding: var(--hui-gap-md) var(--hui-gap-lg);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--hui-gap-md);
+  padding: var(--hui-gap-md);
+  background: var(--hui-card);
+  border-radius: var(--hui-radius-card);
+}
+
+.head__avatar {
+  flex-shrink: 0;
+  width: 128rpx;
+  height: 128rpx;
+  border-radius: 50%;
+  background: var(--hui-fill);
+}
+
+.head__avatar--empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.head__initial {
+  font-size: 48rpx;
+  font-weight: 600;
+  color: var(--hui-primary);
+}
+
+.head__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4rpx;
+  min-width: 0;
+}
+
+.head__name {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--hui-text);
+}
+
+.head__code {
+  font-size: 12px;
+  color: var(--hui-text-tertiary);
+}
+
+.head__meta {
+  display: flex;
+  gap: var(--hui-gap-md);
+  margin-top: 6rpx;
+}
+
+.head__num {
+  font-size: 12px;
+  color: var(--hui-text-tertiary);
+}
+
+.head__desc {
+  padding: var(--hui-gap-md);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--hui-text-secondary);
+  background: var(--hui-card);
+  border-radius: var(--hui-radius-card);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--hui-gap-sm);
+}
+
+.actions__btn {
+  height: 64rpx;
+  padding: 0 28rpx;
+  line-height: 64rpx;
+  font-size: 13px;
+  border-radius: 999rpx;
+}
+
+.actions__btn--primary {
+  color: #ffffff;
+  background: var(--hui-primary);
+}
+
+.actions__btn--plain {
+  color: var(--hui-text);
+  background: var(--hui-card);
+  border: 1rpx solid var(--hui-line);
+}
+
+.actions__note {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--hui-text-tertiary);
+}
+
+.poll,
+.requests,
+.members {
+  padding: var(--hui-gap-md);
+  background: var(--hui-card);
+  border-radius: var(--hui-radius-card);
+}
+
+.section__title {
+  display: block;
+  margin-bottom: var(--hui-gap-sm);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hui-text);
+}
+
+.request,
+.member {
+  display: flex;
+  align-items: center;
+  gap: var(--hui-gap-sm);
+  padding: var(--hui-gap-sm) 0;
+}
+
+.request__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.request__user {
+  font-size: 13px;
+  color: var(--hui-text);
+}
+
+.request__msg {
+  display: block;
+  margin-top: 4rpx;
+  font-size: 12px;
+  color: var(--hui-text-secondary);
+}
+
+.request__btn {
+  flex-shrink: 0;
+}
+
+.member__name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--hui-text);
+}
+
+.member__role {
+  width: 120rpx;
+  flex-shrink: 0;
+  font-size: 12px;
+  text-align: center;
+  color: var(--hui-text-secondary);
+}
+
+.member__date {
+  width: 140rpx;
+  flex-shrink: 0;
+  font-size: 12px;
+  text-align: right;
+  color: var(--hui-text-tertiary);
+}
+
+.member__btn {
+  flex-shrink: 0;
+}
+
+.members__end {
+  padding-top: var(--hui-gap-md);
+  font-size: 12px;
+  text-align: center;
+  color: var(--hui-text-tertiary);
+}
+
+.mask {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(0, 0, 0, 0.45);
+}
+
+.panel {
+  width: 100%;
+  padding: var(--hui-gap-lg) var(--hui-gap-lg) calc(var(--hui-gap-lg) + env(safe-area-inset-bottom));
+  background: var(--hui-card);
+  border-radius: var(--hui-radius-card) var(--hui-radius-card) 0 0;
+}
+
+.panel__title {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--hui-text);
+}
+
+.panel__hint {
+  display: block;
+  margin-top: 6rpx;
+  font-size: 12px;
+  color: var(--hui-text-tertiary);
+}
+
+.panel__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 140rpx;
+  margin-top: var(--hui-gap-sm);
+  padding: var(--hui-gap-sm);
+  font-size: 13px;
+  background: var(--hui-fill);
+  border-radius: var(--hui-radius-btn);
+  color: var(--hui-text);
+}
+
+.panel__placeholder {
+  color: var(--hui-text-tertiary);
+}
+
+.panel__row {
+  padding: var(--hui-gap-md) 0;
+  font-size: 14px;
+  color: var(--hui-text);
+  border-bottom: 1rpx solid var(--hui-line);
+}
+
+.panel__actions {
+  display: flex;
+  gap: var(--hui-gap-sm);
+  margin-top: var(--hui-gap-md);
+}
+
+.panel__btn {
+  flex: 1;
+  height: 88rpx;
+  line-height: 88rpx;
+  font-size: 15px;
+  text-align: center;
+  color: var(--hui-text);
+  border: 1rpx solid var(--hui-line);
+  border-radius: var(--hui-radius-btn);
+}
+
+.panel__btn--primary {
+  color: #ffffff;
+  background: var(--hui-primary);
+  border-color: transparent;
+}
+
+.panel__btn--block {
+  flex: none;
+  width: 100%;
+  margin-top: var(--hui-gap-sm);
+}
+</style>

@@ -66,6 +66,10 @@
             <el-button link type="primary" @click="openDetail(row as OaOfficialDocumentRow)">详情</el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无公文" />
+        </template>
       </el-table>
       <PaginationBar
         :page-index="query.pageIndex ?? 1"
@@ -97,13 +101,16 @@
               <el-button link type="primary" @click="previewRevision(row as OaOfficialRevision)">查看</el-button>
             </template>
           </el-table-column>
+          <template #empty>
+            <EmptyState description="暂无版次记录" />
+          </template>
         </el-table>
 
         <div class="section-title">操作</div>
         <el-space wrap>
           <el-button v-if="detail.status === 'DRAFT'" type="primary" @click="revisionVisible = true">新增版次</el-button>
-          <el-button v-if="detail.status === 'DRAFT' && currentRevision" type="success" @click="issueVisible = true">签发</el-button>
-          <el-button v-if="detail.status === 'ISSUED' && detail.archiveStatus === 'NONE'" type="warning" @click="archive">归档</el-button>
+          <el-button v-if="detail.status === 'DRAFT' && currentRevision" v-permission="'oa.official-document.issue'" type="success" @click="issueVisible = true">签发</el-button>
+          <el-button v-if="detail.status === 'ISSUED' && detail.archiveStatus === 'NONE'" v-permission="'oa.official-document.archive'" type="warning" @click="archive">归档</el-button>
           <el-button v-if="detail.status === 'ISSUED' && issuedRevision" @click="circulationVisible = true">发起传阅</el-button>
         </el-space>
       </template>
@@ -191,8 +198,11 @@ import {
 } from '@/api/oa-admin'
 import { getEmployeesApi, type EmployeeItem } from '@/api/internalOrg'
 import { fmtDateTime } from '@/views/erp/purchase/shared'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 
 const loading = ref(false)
+const loadError = ref(false)
 const saving = ref(false)
 const employeeLoading = ref(false)
 
@@ -231,10 +241,15 @@ function handlePageChange(page: { pageIndex: number; pageSize: number }) {
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const result = await getOfficialDocumentsApi(query)
     rows.value = result.items
     total.value = result.totalCount
+  } catch {
+    loadError.value = true
+    rows.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }

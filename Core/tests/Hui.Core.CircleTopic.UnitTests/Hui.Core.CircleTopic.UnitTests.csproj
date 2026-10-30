@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../framework/Hui.Core.Infrastructure/Hui.Core.Infrastructure.csproj" />
+    <ProjectReference Include="../../modules/Circle/Hui.Core.Circle.Application/Hui.Core.Circle.Application.csproj" />
+    <ProjectReference Include="../../modules/Topic/Hui.Core.Topic.Application/Hui.Core.Topic.Application.csproj" />
+  </ItemGroup>
+</Project>

@@ -222,7 +222,20 @@ var upgradeScripts = new[]
     "129_game_mod.sql",
     "130_literature_comments.sql",
     "131_partner_foundation.sql",
-    "132_feedback_board.sql"
+    "132_feedback_board.sql",
+    "133_school_attendance_change_log.sql",
+    "134_circle_governance_audit.sql",
+    "135_topic_governance_audit.sql",
+    "136_crm.sql",
+    "137_qms.sql",
+    "138_service_desk.sql",
+    "139_document_download.sql",
+    "140_drawing.sql",
+    "141_wms_location.sql",
+    "142_mes_execution.sql",
+    "143_srm.sql",
+    "144_hrm.sql",
+    "145_tms.sql"
 };
 
 var historyTableExists = false;

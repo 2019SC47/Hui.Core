@@ -384,8 +384,10 @@ mock 场景：`hui / 123456` 登录成功；密码 `401` 模拟会话过期；�
   `content/Social`（好友 + 申请）本来就是 south。从表面板里的提示语跟着改成"先在上方选中…"。
 - 需要列布局的表格挂 `plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }]`，
   `menuCode` 由外壳写进页签配置，插件自己向上取，页面不必声明第二遍；同一页面多张表必须各给不同 `layoutKey`。
-  列权限要页面显式开闸：`allowColumnPermission: true`（总闸，关掉连数据都不取）
-  + `allowGroupColumnPermission: true`（出「列权限配置...」按角色细分，否则只出「列显示配置...」）。
+  2026-10-27 按用户要求改为普通布局版，不包含列权限配置、列权限过滤或编辑拦截。
+  个人/公共方案管理沿用 Core 原有接口和方案管理规则。`sceneKey` 可区分同表不同场景；弹窗表格显式配置 `menuCode`。
+  列使用 `dataIndex` 标识，重复字段或无字段列配置唯一的 `layoutKey`；编辑器使用 `xtype` 配置。
+  `GridLayoutManager.startEditByDataIndex(grid, record, dataIndex)` 可按字段定位并启动单元格编辑。
   列头右端触发器的菜单结构：`布局：<当前方案>`（我的方案 / 管理员方案 / 原始布局 / 恢复系统默认 / 管理布局 / 查看当前布局）、
   `保存布局`（保存当前 / 另存为新布局 / 删除当前）。复杂表可 `allowLayoutSwitch: false` 禁运行期切换。
 - 三张样板页（`sys/User`、`sys/Role`、`sys/Org`）与动态页都是这一套单文件写法，没有 `ViewController`。

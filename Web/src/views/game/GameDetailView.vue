@@ -193,6 +193,9 @@ onMounted(() => {
 
               <!-- 关注与操作栏 -->
               <div class="action-row">
+                <el-button @click="router.push({ path: '/mods', query: { gameId: game.id } })">
+                  查看游戏模组
+                </el-button>
                 <button
                   type="button"
                   class="follow-btn"

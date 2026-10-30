@@ -126,6 +126,8 @@ public partial class VideoView : UserControl
         return span.TotalHours >= 1 ? span.ToString(@"h\:mm\:ss") : span.ToString(@"mm\:ss");
     }
 
+    public Task OpenVideoAsync(Guid videoId) => LoadDetailAsync(videoId);
+
     private async Task LoadDetailAsync(Guid id)
     {
         try

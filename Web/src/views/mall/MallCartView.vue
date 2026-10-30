@@ -51,6 +51,14 @@ const previewData = ref<MallOrderPreviewDto | null>(null);
 const submittingOrder = ref(false);
 const orderRemark = ref('');
 
+/** 同一 SKU 的数量可能被连续点击，用票号只认最后一次提交，避免旧响应回写数量 */
+const quantityTicket = new Map<string, number>();
+const savingQuantity = ref(new Set<string>());
+const removingId = ref('');
+const savingAddress = ref(false);
+const deletingAddressId = ref('');
+const settingDefaultId = ref('');
+
 // 地址添加/编辑模态
 const addressDialogVisible = ref(false);
 const addressForm = ref<{
@@ -126,7 +134,10 @@ function toggleSelectAll() {
   if (isAllSelected.value) {
     selectedSkuIds.value.clear();
   } else {
-    selectedSkuIds.value = new Set(cartItems.value.map((i) => i.skuId));
+    // 缺货行无法结算，全选不能把它们带进订单
+    selectedSkuIds.value = new Set(
+      cartItems.value.filter((i) => i.availableStock > 0).map((i) => i.skuId),
+    );
   }
 }
 
@@ -140,27 +151,49 @@ function toggleItemSelection(skuId: string) {
 
 async function handleQuantityChange(item: MallCartDto, qty: number | undefined) {
   if (!qty || qty < 1) return;
+  const previous = item.quantity;
+  const ticket = (quantityTicket.get(item.skuId) ?? 0) + 1;
+  quantityTicket.set(item.skuId, ticket);
+  // 先写回本地值，否则保存失败时输入框会停在一个数据库里并不存在的数量
+  item.quantity = qty;
+  savingQuantity.value.add(item.skuId);
   try {
     await saveCart(item.skuId, qty);
-    item.quantity = qty;
   } catch {
-    ElMessage.error('更新数量失败');
+    if (quantityTicket.get(item.skuId) === ticket) {
+      item.quantity = previous;
+      ElMessage.error('更新数量失败');
+    }
+  } finally {
+    if (quantityTicket.get(item.skuId) === ticket) {
+      savingQuantity.value.delete(item.skuId);
+    }
   }
 }
 
 async function handleRemoveItem(skuId: string) {
+  if (removingId.value) return;
+
   try {
     await ElMessageBox.confirm('确定要从购物车中删除该商品吗？', '删除提示', {
       confirmButtonText: '确定删除',
       cancelButtonText: '取消',
       type: 'warning',
     });
+  } catch {
+    return;
+  }
+
+  removingId.value = skuId;
+  try {
     await removeCart(skuId);
     cartItems.value = cartItems.value.filter((i) => i.skuId !== skuId);
     selectedSkuIds.value.delete(skuId);
     ElMessage.success('已删除商品');
-  } catch {
-    // Cancelled
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '删除商品失败');
+  } finally {
+    removingId.value = '';
   }
 }
 
@@ -171,6 +204,7 @@ async function handleOpenCheckout() {
   }
 
   previewLoading.value = true;
+  previewData.value = null;
   previewVisible.value = true;
   try {
     const items = selectedItems.value.map((i) => ({
@@ -215,11 +249,13 @@ function openEditAddress(addr: MallAddressDto) {
 }
 
 async function handleSaveAddress() {
+  if (savingAddress.value) return;
   const f = addressForm.value;
   if (!f.receiverName.trim() || !f.phone.trim() || !f.detail.trim()) {
     ElMessage.warning('请完善收货人姓名、联系手机和详细地址');
     return;
   }
+  savingAddress.value = true;
   try {
     const savedId = await saveAddress({
       id: f.id || null,
@@ -241,16 +277,26 @@ async function handleSaveAddress() {
     }
   } catch (err: unknown) {
     ElMessage.error((err as Error)?.message || '保存地址失败');
+  } finally {
+    savingAddress.value = false;
   }
 }
 
 async function handleDeleteAddress(addr: MallAddressDto) {
+  if (deletingAddressId.value) return;
+
   try {
     await ElMessageBox.confirm(`确定删除收货地址「${addr.receiverName} - ${addr.detail}」吗？`, '删除地址', {
       type: 'warning',
       confirmButtonText: '确定删除',
       cancelButtonText: '取消',
     });
+  } catch {
+    return;
+  }
+
+  deletingAddressId.value = addr.id;
+  try {
     await deleteAddress(addr.id);
     ElMessage.success('地址已删除');
     addresses.value = await getAddresses();
@@ -258,12 +304,16 @@ async function handleDeleteAddress(addr: MallAddressDto) {
       const def = addresses.value.find((a) => a.isDefault) || addresses.value[0];
       selectedAddressId.value = def ? def.id : '';
     }
-  } catch {
-    // cancelled
+  } catch (err: unknown) {
+    ElMessage.error((err as Error)?.message || '删除地址失败');
+  } finally {
+    deletingAddressId.value = '';
   }
 }
 
 async function handleSetDefaultAddress(addr: MallAddressDto) {
+  if (settingDefaultId.value) return;
+  settingDefaultId.value = addr.id;
   try {
     await saveAddress({
       id: addr.id,
@@ -280,10 +330,13 @@ async function handleSetDefaultAddress(addr: MallAddressDto) {
     selectedAddressId.value = addr.id;
   } catch (err: unknown) {
     ElMessage.error((err as Error)?.message || '设置默认地址失败');
+  } finally {
+    settingDefaultId.value = '';
   }
 }
 
 async function handleConfirmSubmitOrder() {
+  if (submittingOrder.value) return;
   if (!selectedAddressId.value) {
     ElMessage.warning('请选择或新增收货地址');
     return;
@@ -460,7 +513,7 @@ onMounted(() => {
                     :model-value="item.quantity"
                     :min="1"
                     :max="item.availableStock > 0 ? item.availableStock : 1"
-                    :disabled="item.availableStock <= 0"
+                    :disabled="item.availableStock <= 0 || savingQuantity.has(item.skuId)"
                     size="small"
                     @change="(val: number | undefined) => handleQuantityChange(item, val)"
                   />
@@ -476,6 +529,7 @@ onMounted(() => {
                     type="button"
                     class="btn-delete"
                     title="删除"
+                    :disabled="removingId === item.skuId"
                     @click="handleRemoveItem(item.skuId)"
                   >
                     <el-icon><Delete /></el-icon>
@@ -570,6 +624,7 @@ onMounted(() => {
                       type="button"
                       class="addr-mini-btn"
                       title="设为默认"
+                      :disabled="settingDefaultId === addr.id"
                       @click.stop="handleSetDefaultAddress(addr)"
                     >
                       设为默认
@@ -586,6 +641,7 @@ onMounted(() => {
                       type="button"
                       class="addr-mini-btn del"
                       title="删除地址"
+                      :disabled="deletingAddressId === addr.id"
                       @click.stop="handleDeleteAddress(addr)"
                     >
                       删除
@@ -690,7 +746,7 @@ onMounted(() => {
         </el-form>
         <template #footer>
           <el-button @click="addressDialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="handleSaveAddress">保存地址</el-button>
+          <el-button type="primary" :loading="savingAddress" @click="handleSaveAddress">保存地址</el-button>
         </template>
       </el-dialog>
     </div>
@@ -1003,6 +1059,12 @@ onMounted(() => {
 .btn-delete:hover {
   color: #f5222d;
   background: rgba(245, 34, 45, 0.08);
+}
+
+.btn-delete:disabled,
+.addr-mini-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .cart-summary {

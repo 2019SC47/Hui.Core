@@ -36,3 +36,18 @@ public class TopicFollow
     [SugarColumn(ColumnName = "user_id", IsPrimaryKey = true)] public Guid UserId { get; set; }
     [SugarColumn(ColumnName = "followed_at")] public DateTime FollowedAt { get; set; }
 }
+
+[SugarTable("topic_governance_audit")]
+public class TopicGovernanceAudit
+{
+    [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
+    [SugarColumn(ColumnName = "topic_id")] public Guid TopicId { get; set; }
+    [SugarColumn(ColumnName = "action")] public string Action { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "reason")] public string Reason { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "operator_user_id")] public Guid OperatorUserId { get; set; }
+    [SugarColumn(ColumnName = "before_follower_count")] public long BeforeFollowerCount { get; set; }
+    [SugarColumn(ColumnName = "after_follower_count")] public long AfterFollowerCount { get; set; }
+    [SugarColumn(ColumnName = "before_content_count")] public long BeforeContentCount { get; set; }
+    [SugarColumn(ColumnName = "after_content_count")] public long AfterContentCount { get; set; }
+    [SugarColumn(ColumnName = "created_at")] public DateTime CreatedAt { get; set; }
+}

@@ -51,7 +51,16 @@
             <el-table-column label="操作" width="160" align="center" fixed="right">
               <template #default="{ row }">
                 <el-button link type="primary" size="small" @click="handleOpenCategoryEdit(row as any)">编辑</el-button>
-                <el-button link type="danger" size="small" @click="handleDeleteCategory(row as any)">删除</el-button>
+                <el-button
+                  link
+                  type="danger"
+                  size="small"
+                  :loading="deletingId === row.id"
+                  :disabled="!!deletingId"
+                  @click="handleDeleteCategory(row as any)"
+                >
+                  删除
+                </el-button>
               </template>
             </el-table-column>
             <template #empty>
@@ -105,7 +114,16 @@
             <el-table-column label="操作" width="160" align="center" fixed="right">
               <template #default="{ row }">
                 <el-button link type="primary" size="small" @click="handleOpenIpEdit(row as any)">编辑</el-button>
-                <el-button link type="danger" size="small" @click="handleDeleteIp(row as any)">删除</el-button>
+                <el-button
+                  link
+                  type="danger"
+                  size="small"
+                  :loading="deletingId === row.id"
+                  :disabled="!!deletingId"
+                  @click="handleDeleteIp(row as any)"
+                >
+                  删除
+                </el-button>
               </template>
             </el-table-column>
             <template #empty>
@@ -189,6 +207,7 @@ const activeTab = ref('category')
 const categoryLoading = ref(false)
 const categoryError = ref(false)
 const categorySubmitting = ref(false)
+const deletingId = ref<string | null>(null)
 const categoryList = ref<MallCategoryItem[]>([])
 const categoryDialogVisible = ref(false)
 const categoryForm = reactive({
@@ -215,27 +234,37 @@ const ipForm = reactive({
   enabled: true
 })
 
+/** 连续刷新时，先发出的响应可能后到，用票号丢弃旧结果 */
+let categoryLoadTicket = 0
+let ipLoadTicket = 0
+
 async function fetchCategories() {
+  const ticket = ++categoryLoadTicket
   categoryLoading.value = true
   categoryError.value = false
   try {
-    categoryList.value = await getMallCategoriesApi()
+    const result = await getMallCategoriesApi()
+    if (ticket !== categoryLoadTicket) return
+    categoryList.value = result
   } catch {
-    categoryError.value = true
+    if (ticket === categoryLoadTicket) categoryError.value = true
   } finally {
-    categoryLoading.value = false
+    if (ticket === categoryLoadTicket) categoryLoading.value = false
   }
 }
 
 async function fetchIps() {
+  const ticket = ++ipLoadTicket
   ipLoading.value = true
   ipError.value = false
   try {
-    ipList.value = await getMallIpsApi()
+    const result = await getMallIpsApi()
+    if (ticket !== ipLoadTicket) return
+    ipList.value = result
   } catch {
-    ipError.value = true
+    if (ticket === ipLoadTicket) ipError.value = true
   } finally {
-    ipLoading.value = false
+    if (ticket === ipLoadTicket) ipLoading.value = false
   }
 }
 
@@ -260,6 +289,7 @@ function handleOpenCategoryEdit(row?: MallCategoryItem) {
 }
 
 async function submitCategory() {
+  if (categorySubmitting.value) return
   if (!categoryForm.name.trim()) {
     ElMessage.warning('请输入分类名称')
     return
@@ -277,23 +307,33 @@ async function submitCategory() {
     ElMessage.success('商品分类保存成功！')
     categoryDialogVisible.value = false
     fetchCategories()
+  } catch {
+    // 失败保留弹窗内容，提示由请求层统一处理
   } finally {
     categorySubmitting.value = false
   }
 }
 
 async function handleDeleteCategory(row: MallCategoryItem) {
+  if (deletingId.value) return
   try {
     await ElMessageBox.confirm(`确定删除分类【${row.name}】吗？`, '删除确认', {
       type: 'warning',
       confirmButtonText: '确定删除',
       cancelButtonText: '取消'
     })
+  } catch {
+    return
+  }
+  deletingId.value = row.id
+  try {
     await deleteMallCategoryApi(row.id)
     ElMessage.success('分类已删除')
     fetchCategories()
   } catch {
-    // canceled
+    // 错误提示由请求层统一处理
+  } finally {
+    deletingId.value = null
   }
 }
 
@@ -318,6 +358,7 @@ function handleOpenIpEdit(row?: MallIpItem) {
 }
 
 async function submitIp() {
+  if (ipSubmitting.value) return
   if (!ipForm.name.trim()) {
     ElMessage.warning('请输入专区名称')
     return
@@ -335,23 +376,33 @@ async function submitIp() {
     ElMessage.success('IP 专区保存成功！')
     ipDialogVisible.value = false
     fetchIps()
+  } catch {
+    // 失败保留弹窗内容，提示由请求层统一处理
   } finally {
     ipSubmitting.value = false
   }
 }
 
 async function handleDeleteIp(row: MallIpItem) {
+  if (deletingId.value) return
   try {
     await ElMessageBox.confirm(`确定删除 IP 企划【${row.name}】吗？`, '删除确认', {
       type: 'warning',
       confirmButtonText: '确定删除',
       cancelButtonText: '取消'
     })
+  } catch {
+    return
+  }
+  deletingId.value = row.id
+  try {
     await deleteMallIpApi(row.id)
     ElMessage.success('IP 企划已删除')
     fetchIps()
   } catch {
-    // canceled
+    // 错误提示由请求层统一处理
+  } finally {
+    deletingId.value = null
   }
 }
 

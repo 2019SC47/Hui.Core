@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { loginApi, type LoginInput } from '@/api/auth'
 
+import { useCompanyStore } from './company'
+
 export const useAuthStore = defineStore('auth', () => {
   const token = ref<string | null>(localStorage.getItem('partner_token'))
   const account = ref<string | null>(localStorage.getItem('partner_account'))
@@ -27,6 +29,7 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('partner_account')
     localStorage.removeItem('partner_display_name')
     localStorage.removeItem('partner_company_id')
+    useCompanyStore().clear()
   }
 
   return {

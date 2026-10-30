@@ -16,6 +16,7 @@ import {
   saveSession,
 } from '@/utils/token';
 import { gotoLogin } from '@/utils/navigate';
+import { clearNotificationBadge } from '@/utils/notification-badge';
 
 /** 微信小程序不支持 PATCH，方法集合按各端交集收敛。 */
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
@@ -118,6 +119,8 @@ function expireSession(error: unknown, refreshCycle: Promise<boolean>): never {
   if (expiredSettledFor !== refreshCycle) {
     expiredSettledFor = refreshCycle;
     clearSession();
+    // 会话失效后 tabBar 角标还挂着上一个账号的未读数，重新登录前必须先摘掉
+    clearNotificationBadge();
     gotoLogin();
   }
 

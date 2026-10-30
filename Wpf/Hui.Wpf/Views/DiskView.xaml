@@ -121,6 +121,7 @@
                                         <MenuItem Header="打开" Click="OpenEntry_Click" Visibility="{Binding FolderVisibility}" />
                                         <MenuItem Header="下载" Click="DownloadEntry_Click" Visibility="{Binding FileVisibility}" />
                                         <MenuItem Header="重命名" Click="RenameEntry_Click" />
+                                        <MenuItem Header="移动到…" Click="MoveEntry_Click" />
                                         <MenuItem Header="删除" Click="DeleteEntry_Click" />
                                     </ContextMenu>
                                 </Grid.ContextMenu>
@@ -238,6 +239,26 @@
                 <ProgressBar x:Name="UsageBar" Style="{StaticResource BarStyle}" Maximum="100" Value="0" />
                 <TextBlock x:Name="UsageText" Margin="0,6,0,0" FontSize="12"
                            Foreground="{DynamicResource MutedTextBrush}" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" x:Name="RecyclePager" Orientation="Horizontal" Margin="0,12,0,0"
+                        Visibility="Collapsed">
+                <Button x:Name="RecyclePrevButton" Content="上一页" FontSize="12" Height="28" Padding="12,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="RecyclePrev_Click" />
+                <TextBlock x:Name="RecyclePageText" VerticalAlignment="Center" Margin="10,0" FontSize="12"
+                           Foreground="{DynamicResource MutedTextBrush}" />
+                <Button x:Name="RecycleNextButton" Content="下一页" FontSize="12" Height="28" Padding="12,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="RecycleNext_Click" />
+            </StackPanel>
+
+            <StackPanel Grid.Row="3" x:Name="SharePager" Orientation="Horizontal" Margin="0,12,0,0"
+                        Visibility="Collapsed">
+                <Button x:Name="SharePrevButton" Content="上一页" FontSize="12" Height="28" Padding="12,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="SharePrev_Click" />
+                <TextBlock x:Name="SharePageText" VerticalAlignment="Center" Margin="10,0" FontSize="12"
+                           Foreground="{DynamicResource MutedTextBrush}" />
+                <Button x:Name="ShareNextButton" Content="下一页" FontSize="12" Height="28" Padding="12,0"
+                        Style="{StaticResource SecondaryButtonStyle}" Click="ShareNext_Click" />
             </StackPanel>
         </Grid>
 

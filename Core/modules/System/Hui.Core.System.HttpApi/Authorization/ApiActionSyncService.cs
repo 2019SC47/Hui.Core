@@ -164,7 +164,12 @@ public sealed class ApiActionSyncService(
         if (path.StartsWith("/api/v2/erp/dashboard/supply-chain")) return "erp.dashboard.supply-chain.view";
         if (path.StartsWith("/api/v2/mes/dashboard/production")) return "mes.dashboard.view";
         if (path.StartsWith("/api/v2/admin/polls")) return "content.poll";
+        if (path.StartsWith("/api/v2/admin/circles")) return "content.circle";
+        if (path.StartsWith("/api/v2/admin/topics")) return "content.topic";
         if (path.StartsWith("/api/v1/admin/partner")) return "partner.manage";
+        if (path.StartsWith("/api/v1/admin/crm/")) return "crm.manage";
+        if (path.StartsWith("/api/v1/admin/qms/inspection-items") ||
+            path.StartsWith("/api/v1/admin/qms/inspection-plans")) return "qms.inspection.manage";
         if (path.StartsWith("/api/v1/admin/blog/tags")) return "content.blog-tag";
         if (path.StartsWith("/api/v1/admin/blog")) return "content.blog";
         if (path.StartsWith("/api/v1/admin/forum/boards") ||
@@ -217,6 +222,20 @@ public sealed class ApiActionSyncService(
             return httpMethod == "POST" && path.EndsWith("/post") ? "erp.sales.delivery.post" : "erp.sales.delivery";
         if (path.StartsWith("/api/v1/admin/oa/meetings"))
             return httpMethod == "POST" && path.EndsWith("/cancel") ? "oa.meeting.cancel" : "oa.manage";
+        if (path.StartsWith("/api/v1/admin/oa/official-documents"))
+        {
+            if (httpMethod == "POST" && path.EndsWith("/issue")) return "oa.official-document.issue";
+            if (httpMethod == "POST" && path.EndsWith("/archive")) return "oa.official-document.archive";
+            return "oa.official-document";
+        }
+        if (path.StartsWith("/api/v1/admin/oa/seal-requests"))
+            return httpMethod == "POST" && path.EndsWith("/execute") ? "oa.seal.execute" : "oa.seal.manage";
+        if (path.StartsWith("/api/v1/admin/oa/seals")) return "oa.seal.manage";
+        if (path.StartsWith("/api/v1/admin/oa/supplies"))
+            return httpMethod == "POST" && path.EndsWith("/receive") ? "oa.supply.stock-in" : "oa.supply.manage";
+        if (path.StartsWith("/api/v1/admin/oa/supply-requests"))
+            return httpMethod == "POST" && path.EndsWith("/issue") ? "oa.supply.issue" : "oa.supply.manage";
+        if (path.StartsWith("/api/v1/admin/oa/supply-flows")) return "oa.supply.manage";
         if (path.StartsWith("/api/v1/admin/oa/certificates")) return "oa.certificate.manage";
         if (path.StartsWith("/api/v1/admin/oa/assets")) return "oa.asset.manage";
         if (path.StartsWith("/api/v1/admin/oa/vehicle-dispatches")) return "oa.vehicle.dispatch";

@@ -3,11 +3,12 @@ import { computed, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import {
-  changeCircleMemberRole, getCircle, getCircleJoinRequests, getCircleMembers,
-  joinCircle, leaveCircle, removeCircleMember, reviewCircleJoinRequest,
+  changeCircleMemberRole, closeCircle, getCircle, getCircleJoinRequests, getCircleLatestPoll, getCircleMembers,
+  joinCircle, leaveCircle, removeCircleMember, reviewCircleJoinRequest, transferCircleOwner,
 } from '@/api/modules/circle';
 import type { CircleJoinRequestDto } from '@/types/circle';
 import StateBlock from '@/components/StateBlock.vue';
+import PollCard from '@/components/PollCard.vue';
 import { useCursorList } from '@/composables/useCursorList';
 import { useNavBack } from '@/composables/useNavBack';
 import { useRequireLogin } from '@/composables/useRequireLogin';
@@ -39,6 +40,31 @@ const roleSheetTarget = ref<CircleMemberDto | null>(null);
 const roleSheetActions = ref<{ name: string; roleCode: string }[]>([]);
 /** 本次会话内已提交待审申请，避免重复提交（服务端也会拦，这里给即时反馈） */
 const pendingApplied = ref(false);
+/** 圈子当前主投票 Id；未绑定或无权查看时为 null，不渲染投票卡 */
+const pollId = ref<string | null>(null);
+const governanceVisible = ref(false);
+const transferVisible = ref(false);
+
+/** 关闭后圈子不再可治理，治理入口只对圈主且在 active 状态出现 */
+const governanceActions = computed(() => {
+  if (!isOwner.value || circle.value?.status !== 'active') {
+    return [];
+  }
+  return [
+    { name: '转让圈主', key: 'transfer' },
+    { name: '关闭圈子', key: 'close', color: '#ee0a24' },
+  ];
+});
+
+/** 可接手圈主的人：除现任圈主外的成员；成员分页没加载完时只能选已加载部分 */
+const transferActions = computed(() => {
+  if (circle.value?.status !== 'active') {
+    return [];
+  }
+  return members.items.value
+    .filter((member) => member.roleCode !== 'owner')
+    .map((member) => ({ name: `${memberName(member)} · ${roleText(member)}`, userId: member.userId }));
+});
 
 /** 待审申请只有圈主与管理员拉得到；非管理人不发请求 */
 function openEdit(): void {
@@ -145,7 +171,7 @@ async function loadAll(): Promise<void> {
     if (circle.value.isMember) {
       void members.reload();
     }
-    await loadJoinRequests();
+    await Promise.all([loadJoinRequests(), loadCirclePoll()]);
   } catch {
     loaded.value = true;
     loadError.value = true;
@@ -157,6 +183,75 @@ void loadAll();
 /** 重新拉详情把 isMember / memberCount 对齐服务端，不做本地 ±1 */
 async function reloadCircle(): Promise<void> {
   circle.value = await getCircle(circleId).catch(() => circle.value);
+}
+
+/** 主投票独立取：没绑定或无权查看时服务端回 null，失败也不该影响圈子详情 */
+async function loadCirclePoll(): Promise<void> {
+  pollId.value = await getCircleLatestPoll(circleId).catch(() => null);
+}
+
+function onGovernanceSelect(action: { key: string }): void {
+  if (action.key === 'transfer') {
+    if (!transferActions.value.length) {
+      vantToast('还没有可接手的成员');
+      return;
+    }
+    transferVisible.value = true;
+    return;
+  }
+  if (action.key === 'close') {
+    void closeCurrentCircle();
+  }
+}
+
+async function closeCurrentCircle(): Promise<void> {
+  const current = circle.value;
+  if (!current || acting.value) {
+    return;
+  }
+  try {
+    await showConfirmDialog({
+      title: '关闭圈子',
+      message: '关闭后圈子不再接受加入，成员也无法继续发帖。确定关闭吗？',
+      confirmButtonText: '确定关闭',
+      confirmButtonColor: '#ee0a24',
+    });
+  } catch {
+    return;
+  }
+  acting.value = true;
+  try {
+    await closeCircle(current.id, current.revision);
+    vantToast('圈子已关闭');
+    await reloadCircle();
+  } finally {
+    acting.value = false;
+  }
+}
+
+async function onTransferSelect(action: { userId: string }): Promise<void> {
+  const current = circle.value;
+  if (!current || acting.value) {
+    return;
+  }
+  transferVisible.value = false;
+  try {
+    await showConfirmDialog({
+      title: '转让圈主',
+      message: '转让后你会变成普通成员，且无法自行收回。确定转让吗？',
+      confirmButtonText: '确定转让',
+    });
+  } catch {
+    return;
+  }
+  acting.value = true;
+  try {
+    await transferCircleOwner(current.id, action.userId, current.revision);
+    vantToast('已转让圈主');
+    await Promise.all([reloadCircle(), members.reload()]);
+  } finally {
+    acting.value = false;
+  }
 }
 
 /** 开放加入的圈子直接确认即可，申请制才弹窗填说明 */
@@ -290,16 +385,32 @@ function memberName(member: CircleMemberDto): string {
           >
             退出圈子
           </van-button>
-          <van-button
-            v-else-if="isManager"
-            size="small"
-            round
-            plain
-            @click="openEdit"
-          >
-            编辑圈子
-          </van-button>
+          <template v-else-if="isManager">
+            <van-button
+              size="small"
+              round
+              plain
+              @click="openEdit"
+            >
+              编辑圈子
+            </van-button>
+            <van-button
+              v-if="governanceActions.length"
+              size="small"
+              round
+              plain
+              :disabled="acting"
+              @click="governanceVisible = true"
+            >
+              圈子治理
+            </van-button>
+          </template>
         </div>
+      </div>
+
+      <div v-if="pollId" class="circle-poll card">
+        <h2 class="members__title">本圈投票</h2>
+        <PollCard :poll-id="pollId" />
       </div>
 
       <div v-if="isManager && joinRequests.length" class="requests card">
@@ -358,6 +469,23 @@ function memberName(member: CircleMemberDto): string {
       cancel-text="取消"
       close-on-click-action
       @select="onRoleSelect"
+    />
+
+    <van-action-sheet
+      v-model:show="governanceVisible"
+      :actions="governanceActions"
+      cancel-text="取消"
+      close-on-click-action
+      @select="onGovernanceSelect"
+    />
+
+    <van-action-sheet
+      v-model:show="transferVisible"
+      :actions="transferActions"
+      cancel-text="取消"
+      description="选择接手圈主的成员"
+      close-on-click-action
+      @select="onTransferSelect"
     />
   </div>
 </template>
@@ -442,6 +570,11 @@ function memberName(member: CircleMemberDto): string {
 }
 
 .members {
+  margin-top: var(--h5-gap-md);
+  padding: var(--h5-gap-md);
+}
+
+.circle-poll {
   margin-top: var(--h5-gap-md);
   padding: var(--h5-gap-md);
 }

@@ -4,8 +4,9 @@ import { useRoute, useRouter } from 'vue-router'
 import ScaleBox from './ScaleBox.vue'
 import { useSessionStore } from '@/stores/session'
 import { dashboardConnectionState } from '@/realtime/dashboardHub'
+import { formatDataAsOf } from '@/composables/snapshotPolicy'
 
-defineProps<{ title: string; subtitle?: string; dataAsOf?: string; stale?: boolean; demo?: boolean }>()
+const props = defineProps<{ title: string; subtitle?: string; dataAsOf?: string; timezone?: string; stale?: boolean; error?: string; demo?: boolean }>()
 
 const session = useSessionStore()
 const route = useRoute()
@@ -15,12 +16,20 @@ const clock = ref(new Date())
 const clockTimer = window.setInterval(() => { clock.value = new Date() }, 1000)
 onBeforeUnmount(() => window.clearInterval(clockTimer))
 
-const clockText = computed(() => new Intl.DateTimeFormat('zh-CN', {
+// 8 小时常驻每秒都会重算，格式化器只建一次，避免稳定产生新对象
+const clockFormatter = new Intl.DateTimeFormat('zh-CN', {
   hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
-}).format(clock.value))
-const dateText = computed(() => new Intl.DateTimeFormat('zh-CN', {
+})
+const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
   year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short'
-}).format(clock.value))
+})
+const clockText = computed(() => clockFormatter.format(clock.value))
+const dateText = computed(() => dateFormatter.format(clock.value))
+const dataAsOfText = computed(() => formatDataAsOf(props.dataAsOf, props.timezone))
+// 头部状态必须反映真实失败态：首次失败时不能继续显示「数据正常」
+const dataStatusText = computed(() =>
+  props.error ? (props.stale ? '刷新中断 · 展示缓存' : '数据读取失败') : props.stale ? '数据陈旧' : '数据正常'
+)
 const realtimeText = computed(() => ({
   connected: '通知通道已连接',
   connecting: '通知通道连接中',
@@ -62,7 +71,7 @@ function logout() {
         <div class="screen-header__right">
           <div class="status-cluster">
             <span class="status-dot"></span>
-            <span>{{ stale ? '数据陈旧' : '数据正常' }} · {{ realtimeText }}</span>
+            <span>{{ dataStatusText }} · {{ realtimeText }}</span>
             <span v-if="demo" class="demo-tag">DEMO</span>
           </div>
           <div class="org-switch">
@@ -80,7 +89,9 @@ function logout() {
 
       <section class="screen-title-row">
         <div><h1>{{ title }}</h1><p>{{ subtitle }}</p></div>
-        <div v-if="dataAsOf" class="data-as-of">数据截至 {{ new Date(dataAsOf).toLocaleString('zh-CN', { hour12: false }) }}</div>
+        <div v-if="dataAsOfText" class="data-as-of">
+          数据截至 {{ dataAsOfText }}<template v-if="timezone">（{{ timezone }}）</template>
+        </div>
       </section>
 
       <slot />

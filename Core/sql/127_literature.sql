@@ -1,6 +1,6 @@
 -- 127_literature.sql: Literature 小说连载平台数据结构
 
-create table if not null lit_work (
+create table if not exists lit_work (
     id uuid primary key,
     author_id uuid not null,
     title varchar(200) not null,
@@ -19,7 +19,7 @@ create table if not null lit_work (
 create index if not exists ix_lit_work_status on lit_work(status, created_at desc);
 create index if not exists ix_lit_work_author on lit_work(author_id, created_at desc);
 
-create table if not null lit_volume (
+create table if not exists lit_volume (
     id uuid primary key,
     work_id uuid not null,
     title varchar(100) not null,
@@ -30,7 +30,7 @@ create table if not null lit_volume (
 
 create index if not exists ix_lit_volume_work on lit_volume(work_id, sort_order asc);
 
-create table if not null lit_chapter (
+create table if not exists lit_chapter (
     id uuid primary key,
     work_id uuid not null,
     volume_id uuid not null,
@@ -49,7 +49,7 @@ create table if not null lit_chapter (
 create index if not exists ix_lit_chapter_work_vol on lit_chapter(work_id, volume_id, sort_order asc);
 create index if not exists ix_lit_chapter_status on lit_chapter(status, published_at desc);
 
-create table if not null lit_bookshelf (
+create table if not exists lit_bookshelf (
     id uuid primary key,
     user_id uuid not null,
     work_id uuid not null,
@@ -57,7 +57,7 @@ create table if not null lit_bookshelf (
     constraint uk_lit_bookshelf unique (user_id, work_id)
 );
 
-create table if not null lit_reading_progress (
+create table if not exists lit_reading_progress (
     id uuid primary key,
     user_id uuid not null,
     work_id uuid not null,
@@ -67,7 +67,7 @@ create table if not null lit_reading_progress (
     constraint uk_lit_reading_progress unique (user_id, work_id)
 );
 
-create table if not null lit_work_audit (
+create table if not exists lit_work_audit (
     id uuid primary key,
     target_type varchar(32) not null,
     target_id uuid not null,

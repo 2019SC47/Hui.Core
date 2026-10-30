@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
-import { useRouter } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 
 import * as chatApi from '@/api/modules/chat';
@@ -14,6 +14,7 @@ import { useChatStore } from '@/stores/chat';
 import type { ContactGroupDto, FriendDto, FriendRequestDto, SocialUserDto } from '@/types/social';
 import { formatDateTime } from '@/utils/format';
 
+const route = useRoute();
 const router = useRouter();
 const chat = useChatStore();
 
@@ -183,6 +184,10 @@ async function startChat(userId: string) {
 }
 
 onMounted(async () => {
+  const tab = route.query.tab;
+  if (tab === 'friends' || tab === 'requests' || tab === 'search') {
+    activeTab.value = tab;
+  }
   await Promise.all([loadGroups(), loadFriends(), loadRequests()]);
 });
 </script>

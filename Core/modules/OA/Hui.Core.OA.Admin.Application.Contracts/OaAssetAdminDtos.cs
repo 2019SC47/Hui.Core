@@ -28,6 +28,7 @@ public sealed class OaAssetAdminDto
     public string? Specification { get; set; }
     public Guid CustodianEmployeeId { get; set; }
     public string CustodianName { get; set; } = string.Empty;
+    public bool IsOnLoan { get; set; }
     public bool Enabled { get; set; }
     public int Revision { get; set; }
     public DateTime CreatedAt { get; set; }

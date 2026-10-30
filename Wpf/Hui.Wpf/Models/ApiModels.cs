@@ -52,6 +52,8 @@ public sealed class NotificationDto
     public string Title { get; set; } = string.Empty;
     public string? Content { get; set; }
     public string? ActorNickname { get; set; }
+    public string? BizType { get; set; }
+    public Guid? BizId { get; set; }
     public bool IsRead { get; set; }
     public DateTime CreatedAt { get; set; }
 }

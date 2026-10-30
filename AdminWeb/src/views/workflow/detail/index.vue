@@ -15,7 +15,8 @@
       </div>
     </div>
 
-    <el-empty v-if="!loading && !instance" description="流程不存在或你没有查看权限" />
+    <ErrorState v-if="!loading && loadError" @retry="loadDetail" />
+    <el-empty v-else-if="!loading && !instance" description="流程不存在或你没有查看权限" />
     <template v-else-if="instance">
       <section class="detail-section">
         <h3>申请内容</h3>
@@ -108,6 +109,7 @@ const route = useRoute()
 const router = useRouter()
 const userStore = useUserStore()
 const loading = ref(false)
+const loadError = ref(false)
 const submitting = ref(false)
 const cancelling = ref(false)
 const instance = ref<WorkflowInstanceView | null>(null)
@@ -141,6 +143,7 @@ const displayFields = computed<DisplayField[]>(() => {
 async function loadDetail() {
   if (!instanceId.value) return
   loading.value = true
+  loadError.value = false
   try {
     const [detail, events] = await Promise.all([
       getWorkflowInstanceApi(instanceId.value),
@@ -151,6 +154,11 @@ async function loadDetail() {
     formContext.value = detail.applicationType === 'dynamic'
       ? await getWorkflowRecordContextApi(detail.bizId)
       : null
+  } catch {
+    loadError.value = true
+    instance.value = null
+    timeline.value = []
+    formContext.value = null
   } finally {
     loading.value = false
   }

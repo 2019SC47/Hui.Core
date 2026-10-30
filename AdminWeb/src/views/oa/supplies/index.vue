@@ -41,9 +41,13 @@
             <el-table-column label="操作" width="150" fixed="right">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openForm(row as OaSupplyRow)">编辑</el-button>
-                <el-button v-if="(row as OaSupplyRow).enabled" link type="success" @click="openReceive(row as OaSupplyRow)">补库存</el-button>
+                <el-button v-if="(row as OaSupplyRow).enabled" v-permission="'oa.supply.stock-in'" link type="success" @click="openReceive(row as OaSupplyRow)">补库存</el-button>
               </template>
             </el-table-column>
+            <template #empty>
+              <ErrorState v-if="loadError" @retry="loadSupplies" />
+              <EmptyState v-else :description="query.keyword ? '没有找到符合条件的用品' : '还没有用品，先新增一个再补库存。'" />
+            </template>
           </el-table>
           <PaginationBar
             :page-index="query.pageIndex ?? 1"
@@ -96,9 +100,13 @@
             <el-table-column label="操作" width="150" fixed="right">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openDetail(row as OaSupplyRequestRow)">明细</el-button>
-                <el-button v-if="(row as OaSupplyRequestRow).status === 2 && (row as OaSupplyRequestRow).executionStatus === 'PENDING'" link type="success" @click="openIssue(row as OaSupplyRequestRow)">发放</el-button>
+                <el-button v-if="(row as OaSupplyRequestRow).status === 2 && (row as OaSupplyRequestRow).executionStatus === 'PENDING'" v-permission="'oa.supply.issue'" link type="success" @click="openIssue(row as OaSupplyRequestRow)">发放</el-button>
               </template>
             </el-table-column>
+            <template #empty>
+              <ErrorState v-if="reqError" @retry="loadRequests" />
+              <EmptyState v-else :description="reqQuery.keyword ? '没有找到符合条件的领用申请' : '还没有领用申请。'" />
+            </template>
           </el-table>
           <PaginationBar
               :page-index="reqQuery.pageIndex ?? 1"
@@ -141,6 +149,10 @@
             <el-table-column prop="occurredAt" label="发生时间" width="170">
               <template #default="{ row }">{{ fmtDateTime((row as OaSupplyFlowRow).occurredAt) }}</template>
             </el-table-column>
+            <template #empty>
+              <ErrorState v-if="flowError" @retry="loadFlows" />
+              <EmptyState v-else description="所选条件下还没有出入库流水。" />
+            </template>
           </el-table>
           <PaginationBar
               :page-index="flowQuery.pageIndex ?? 1"
@@ -188,6 +200,9 @@
         <el-table-column prop="unit" label="单位" width="70" align="center" />
         <el-table-column prop="quantity" label="申请数量" width="100" align="right" />
         <el-table-column prop="issuedQuantity" label="已发放" width="100" align="right" />
+        <template #empty>
+          <EmptyState description="该申请没有明细行。" />
+        </template>
       </el-table>
     </el-dialog>
 
@@ -203,6 +218,9 @@
             <el-input-number v-model="(row as IssueRow).quantity" :min="0.0001" :max="(row as IssueRow).applyQty" :precision="4" size="small" />
           </template>
         </el-table-column>
+        <template #empty>
+          <EmptyState description="还没有可发放的申请明细。" />
+        </template>
       </el-table>
       <template #footer>
         <el-button @click="issueVisible = false">取消</el-button>
@@ -215,6 +233,8 @@
 <script setup lang="ts">
 import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
@@ -231,8 +251,11 @@ interface OaSupplyRequestItemLike { requestItemId: string; supplyCode: string; s
 
 const tab = ref('supplies')
 const loading = ref(false)
+const loadError = ref(false)
 const reqLoading = ref(false)
+const reqError = ref(false)
 const flowLoading = ref(false)
+const flowError = ref(false)
 const saving = ref(false)
 
 const query = reactive<OaSupplyQuery>({ pageIndex: 1, pageSize: 20 })
@@ -270,10 +293,15 @@ function handleSupplyPageChange(page: { pageIndex: number; pageSize: number }) {
 
 async function loadSupplies() {
   loading.value = true
+  loadError.value = false
   try {
     const result = await getSuppliesApi(query)
     supplies.value = result.items
     supplyTotal.value = result.totalCount
+  } catch {
+    loadError.value = true
+    supplies.value = []
+    supplyTotal.value = 0
   } finally {
     loading.value = false
   }
@@ -287,10 +315,15 @@ function handlePageChange(page: { pageIndex: number; pageSize: number }) {
 
 async function loadRequests() {
   reqLoading.value = true
+  reqError.value = false
   try {
     const result = await getSupplyRequestsApi(reqQuery)
     requests.value = result.items
     reqTotal.value = result.totalCount
+  } catch {
+    reqError.value = true
+    requests.value = []
+    reqTotal.value = 0
   } finally {
     reqLoading.value = false
   }
@@ -304,10 +337,15 @@ function handleFlowsPageChange(page: { pageIndex: number; pageSize: number }) {
 
 async function loadFlows() {
   flowLoading.value = true
+  flowError.value = false
   try {
     const result = await getSupplyFlowsApi(flowQuery)
     flows.value = result.items
     flowTotal.value = result.totalCount
+  } catch {
+    flowError.value = true
+    flows.value = []
+    flowTotal.value = 0
   } finally {
     flowLoading.value = false
   }

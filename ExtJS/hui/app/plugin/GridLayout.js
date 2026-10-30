@@ -1,6 +1,6 @@
 /**
  * 列布局插件：为表格挂上「菜单编码 + 表格键 + 场景」维度的布局方案能力。
- * 引擎在 Hui.util.GridLayoutManager，插件只负责生命周期、列头菜单与编辑守卫。
+ * 引擎在 Hui.util.GridLayoutManager，插件只负责生命周期与列头菜单。
  *
  * 页面写法：plugins: { pLayout: { layoutKey: 'm_grid' } }
  * menuCode 省略时取所在页签面板的 menuCode（外壳写入），同一页面多张表格必须各自给出 layoutKey。
@@ -18,12 +18,6 @@ Ext.define('Hui.plugin.GridLayout', {
 
     //复杂表格（树形列、锁列表、运行期动态列）可关掉运行期切换，避免重配打断业务状态
     allowLayoutSwitch: true,
-
-    //列权限总闸，关闭时连权限数据都不取
-    allowColumnPermission: false,
-
-    //true 出「列权限配置...」按角色细分，false 只出「列显示配置...」维护全局那一层
-    allowGroupColumnPermission: false,
 
     sceneKey: 'DEFAULT',
 
@@ -50,7 +44,7 @@ Ext.define('Hui.plugin.GridLayout', {
             grid = me.grid,
             initialConfig = grid.initialConfig,
             menuCode = me.menuCode || initialConfig.menuCode || me.getPanelMenuCode(),
-            layoutKey = me.layoutKey || initialConfig.layoutKey || initialConfig.layoutId || initialConfig.itemId || initialConfig.id;
+            layoutKey = me.layoutKey || me.layoutId || initialConfig.layoutKey || initialConfig.layoutId || initialConfig.itemId || initialConfig.id;
 
         if (!menuCode) {
             Ext.raise('列布局插件必须配置 menuCode，或把表格放在带 menuCode 的页面面板里');
@@ -82,46 +76,13 @@ Ext.define('Hui.plugin.GridLayout', {
     onAfterRender: function () {
         this.resolveIdentity();
         this.rebuildHeaderMenus();
-        this.bindEditGuards();
 
         if (this.autoLoad !== false) {
             this.load();
         }
     },
 
-    //编辑权限统一从编辑入口拦截
-    bindEditGuards: function () {
-        var me = this,
-            grid = me.grid,
-            grids = grid.lockedGrid ? [grid, grid.lockedGrid, grid.normalGrid] : [grid];
-
-        Ext.Array.each(grids, function (item) {
-            Ext.Array.each(['cellediting', 'rowediting'], function (ptype) {
-                var editing = item.findPlugin(ptype);
-                if (editing && !editing.__permEditGuarded) {
-                    editing.__permEditGuarded = true;
-                    editing.on('beforeedit', function (editor, context) {
-                        return GridLayoutManager.canEditColumn(grid, context.column);
-                    });
-                }
-            });
-        });
-
-        //checkcolumn 不走编辑插件，列重建后需要重新挂
-        Ext.Array.each(grid.query('checkcolumn'), function (column) {
-            if (!GridLayoutManager.canEditColumn(grid, column) && !column.disabled) {
-                column.setDisabled(true);
-            }
-            if (!column.__permEditGuarded) {
-                column.__permEditGuarded = true;
-                column.on('beforecheckchange', function (checkColumn) {
-                    return GridLayoutManager.canEditColumn(grid, checkColumn);
-                });
-            }
-        });
-    },
-
-    //整体重建列后列头菜单还挂在旧 headerContainer 上，条目会指向已销毁的插件实例
+    //整体重建列后，列头菜单需要绑定新的列组件
     rebuildHeaderMenus: function () {
         var me = this,
             grids = me.grid.lockedGrid ? [me.grid.lockedGrid, me.grid.normalGrid] : [me.grid];
@@ -265,22 +226,6 @@ Ext.define('Hui.plugin.GridLayout', {
                     GridLayoutManager.openLayoutPreview(me.grid, null);
                 }
             });
-            if (GridLayoutManager.isLayoutAdmin(me.grid) && me.allowColumnPermission) {
-                items.push({
-                    text: me.allowGroupColumnPermission ? '列权限配置...' : '列显示配置...',
-                    iconCls: 'x-fa fa-eye-slash',
-                    handler: function (menuItem) {
-                        me.runAfterHeaderMenuHide(menuItem, function () {
-                            if (me.allowGroupColumnPermission) {
-                                GridLayoutManager.openPermDialog(me.grid);
-                            } else {
-                                GridLayoutManager.openGlobalCfgDialog(me.grid);
-                            }
-                        });
-                    }
-                });
-            }
-
             subMenu.removeAll();
             subMenu.add(items);
         });
@@ -352,7 +297,6 @@ Ext.define('Hui.plugin.GridLayout', {
 
         this.baseColumns = columns;
         GridLayoutManager.refreshBaseColumns(grid, columns);
-        this.bindEditGuards();
         if (grid.rendered && this.autoReloadOnReconfigure !== false && this.resolveSceneKey()) {
             this.load({ force: true });
         }
@@ -365,7 +309,6 @@ Ext.define('Hui.plugin.GridLayout', {
     onLayoutApplied: function () {
         this.applyingLayout = false;
         this.rebuildHeaderMenus();
-        this.bindEditGuards();
     },
 
     destroy: function () {

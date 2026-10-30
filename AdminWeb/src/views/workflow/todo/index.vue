@@ -117,6 +117,7 @@
               v-if="row.status === 'pending' && canExecutePrimary(row as UnifiedTaskItem)"
               type="primary"
               size="small"
+              :loading="actingId === row.id"
               @click="handlePrimaryAction(row as UnifiedTaskItem)"
             >
               {{ getPrimaryActionLabel(row as UnifiedTaskItem) }}
@@ -125,6 +126,7 @@
               v-if="row.status === 'pending' && (row as UnifiedTaskItem).workItem?.canRelease"
               link
               size="small"
+              :disabled="actingId === row.id"
               @click="handleRelease((row as UnifiedTaskItem).workItem!)"
             >释放</el-button>
             <el-button v-if="row.status !== 'pending'" type="info" link size="small" @click="handleOpenDetail(row as UnifiedTaskItem)">
@@ -132,6 +134,10 @@
             </el-button>
           </template>
         </el-table-column>
+        <template #empty>
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无待办事项" />
+        </template>
       </el-table>
 
       <div class="pagination-wrapper">
@@ -169,6 +175,8 @@ import {
   type WorkItemAction,
   type WorkItemItem
 } from '@/api/work-items'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 
 interface UnifiedTaskItem extends WorkflowTaskItem {
   source?: string
@@ -182,6 +190,8 @@ interface UnifiedTaskItem extends WorkflowTaskItem {
 }
 
 const loading = ref(false)
+const loadError = ref(false)
+const actingId = ref<string | null>(null)
 const route = useRoute()
 const router = useRouter()
 const tableData = ref<UnifiedTaskItem[]>([])
@@ -272,7 +282,7 @@ function newGuid(): string {
 function mapWorkItem(item: WorkItemItem): UnifiedTaskItem {
   return {
     id: item.id,
-    taskNo: item.contextName || item.bizId,
+    taskNo: item.contextCode || item.contextName || '—',
     title: item.title,
     category: item.bizType,
     priority: item.priority === 'low' || item.priority === 'high' || item.priority === 'urgent' || item.priority === 'critical'
@@ -315,7 +325,9 @@ async function loadData() {
       total.value = result.totalCount
     }
   } catch (error) {
-    console.error(error)
+    loadError.value = true
+    tableData.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }
@@ -357,6 +369,8 @@ async function handleClaim(item: WorkItemItem) {
 }
 
 async function handleRelease(item: WorkItemItem) {
+  if (actingId.value) return
+  actingId.value = item.id
   try {
     await ElMessageBox.confirm(`确认释放“${item.title}”？释放后将回到公共待办池。`, '释放待办', {
       type: 'warning',
@@ -369,6 +383,8 @@ async function handleRelease(item: WorkItemItem) {
   } catch (error) {
     if (error === 'cancel' || error === 'close') return
     console.error(error)
+  } finally {
+    actingId.value = null
   }
 }
 
@@ -443,7 +459,13 @@ async function executeWorkItemAction(row: UnifiedTaskItem, action: WorkItemActio
     ElMessage.warning('当前客户端暂不支持这个待办动作')
     return
   }
-  await handler(row, action)
+  if (actingId.value) return
+  actingId.value = row.id
+  try {
+    await handler(row, action)
+  } finally {
+    actingId.value = null
+  }
 }
 
 onMounted(loadData)

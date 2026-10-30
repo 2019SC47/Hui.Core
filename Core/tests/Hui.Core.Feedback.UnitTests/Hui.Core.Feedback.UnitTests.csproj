@@ -7,9 +7,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../framework/Hui.Core.Infrastructure/Hui.Core.Infrastructure.csproj" />
     <ProjectReference Include="../../modules/Feedback/Hui.Core.Feedback.Domain.Shared/Hui.Core.Feedback.Domain.Shared.csproj" />
     <ProjectReference Include="../../modules/Feedback/Hui.Core.Feedback.Domain/Hui.Core.Feedback.Domain.csproj" />
     <ProjectReference Include="../../modules/Feedback/Hui.Core.Feedback.Application.Contracts/Hui.Core.Feedback.Application.Contracts.csproj" />
+    <ProjectReference Include="../../modules/Feedback/Hui.Core.Feedback.Application/Hui.Core.Feedback.Application.csproj" />
     <ProjectReference Include="../../modules/Feedback/Hui.Core.Feedback.Admin.Application.Contracts/Hui.Core.Feedback.Admin.Application.Contracts.csproj" />
+    <ProjectReference Include="../../modules/Feedback/Hui.Core.Feedback.Admin.Application/Hui.Core.Feedback.Admin.Application.csproj" />
+    <ProjectReference Include="../../modules/Storage/Hui.Core.Storage.Application/Hui.Core.Storage.Application.csproj" />
   </ItemGroup>
 </Project>

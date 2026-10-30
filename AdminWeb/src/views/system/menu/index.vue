@@ -227,6 +227,10 @@
                     </el-button>
                   </template>
                 </el-table-column>
+                <template #empty>
+                  <ErrorState v-if="buttonsError" @retry="reloadSubResources" />
+                  <EmptyState v-else description="该菜单还没有页面按钮" />
+                </template>
               </el-table>
             </div>
 
@@ -271,6 +275,10 @@
                     </el-button>
                   </template>
                 </el-table-column>
+                <template #empty>
+                  <ErrorState v-if="actionsError" @retry="reloadSubResources" />
+                  <EmptyState v-else description="该菜单还没有功能动作" />
+                </template>
               </el-table>
             </div>
           </div>
@@ -369,11 +377,13 @@ const menuForm = reactive<Partial<MenuItem>>({
 
 // 按钮与动作
 const buttonsLoading = ref<boolean>(false)
+const buttonsError = ref<boolean>(false)
 const buttonsList = ref<MenuButtonItem[]>([])
 const btnDialogVisible = ref<boolean>(false)
 const newBtn = reactive({ name: '', code: '' })
 
 const actionsLoading = ref<boolean>(false)
+const actionsError = ref<boolean>(false)
 const actionsList = ref<MenuActionItem[]>([])
 const actDialogVisible = ref<boolean>(false)
 const newAct = reactive({ name: '', code: '' })
@@ -454,6 +464,8 @@ async function handleSelectMenu(data: MenuItem) {
   // 加载页面内的按钮和功能动作
   buttonsLoading.value = true
   actionsLoading.value = true
+  buttonsError.value = false
+  actionsError.value = false
   try {
     const [btns, acts] = await Promise.all([
       getMenuButtonsApi(data.id),
@@ -461,10 +473,19 @@ async function handleSelectMenu(data: MenuItem) {
     ])
     buttonsList.value = btns
     actionsList.value = acts
+  } catch {
+    buttonsError.value = true
+    actionsError.value = true
+    buttonsList.value = []
+    actionsList.value = []
   } finally {
     buttonsLoading.value = false
     actionsLoading.value = false
   }
+}
+
+function reloadSubResources() {
+  if (selectedMenu.value?.id) handleSelectMenu(selectedMenu.value)
 }
 
 async function saveMenuProperties() {

@@ -92,6 +92,8 @@ public partial class ForumView : UserControl
         }
     }
 
+    public Task OpenTopicAsync(Guid topicId) => LoadDetailAsync(topicId);
+
     private async Task LoadDetailAsync(Guid topicId)
     {
         try

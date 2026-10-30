@@ -52,6 +52,7 @@
               type="warning"
               link
               size="small"
+              :loading="actingId === row.id"
               @click="toggleStatus(row as any, 'hidden')"
             >
               屏蔽隐藏
@@ -62,6 +63,7 @@
               type="success"
               link
               size="small"
+              :loading="actingId === row.id"
               @click="toggleStatus(row as any, 'normal')"
             >
               恢复显示
@@ -71,6 +73,7 @@
               type="danger"
               link
               size="small"
+              :disabled="actingId === row.id"
               @click="handleDelete(row as any)"
             >
               彻底删除
@@ -78,7 +81,8 @@
           </template>
         </el-table-column>
         <template #empty>
-          <EmptyState description="暂无评论数据" />
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无评论数据" />
         </template>
       </el-table>
     </el-card>
@@ -87,6 +91,8 @@
 
 <script setup lang="ts">
 import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 import { ref, onMounted } from 'vue'
 import { Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -98,32 +104,50 @@ import {
 } from '@/api/content'
 
 const loading = ref<boolean>(false)
+const loadError = ref<boolean>(false)
+const actingId = ref<string | null>(null)
 const list = ref<CommentItem[]>([])
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     list.value = await getCommentsApi()
+  } catch {
+    loadError.value = true
+    list.value = []
   } finally {
     loading.value = false
   }
 }
 
 async function toggleStatus(row: CommentItem, newStatus: 'normal' | 'hidden') {
-  await toggleCommentStatusApi(row.id, newStatus)
-  row.status = newStatus
-  ElMessage.success(newStatus === 'normal' ? '已恢复显示' : '已屏蔽该评论')
+  if (actingId.value) return
+  actingId.value = row.id
+  try {
+    await toggleCommentStatusApi(row.id, newStatus)
+    row.status = newStatus
+    ElMessage.success(newStatus === 'normal' ? '已恢复显示' : '已屏蔽该评论')
+  } finally {
+    actingId.value = null
+  }
 }
 
 function handleDelete(row: CommentItem) {
+  if (actingId.value) return
   ElMessageBox.confirm('确定要彻底删除该评论记录吗？', '删除确认', {
     confirmButtonText: '删除',
     cancelButtonText: '取消',
     type: 'warning'
   }).then(async () => {
-    await deleteCommentApi(row.id)
-    ElMessage.success('评论已彻底删除')
-    await loadData()
+    actingId.value = row.id
+    try {
+      await deleteCommentApi(row.id)
+      ElMessage.success('评论已彻底删除')
+      await loadData()
+    } finally {
+      actingId.value = null
+    }
   })
 }
 

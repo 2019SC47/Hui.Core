@@ -40,6 +40,8 @@ const contentType = ref('');
 
 /** 计数只在进页 / 切换类型页时拉一次，不做轮询 */
 const counts = ref<UserContentActivityCountDto | null>(null);
+const historyBusy = ref(false);
+const removingKey = ref('');
 
 function fetchCounts() {
   const request =
@@ -96,27 +98,57 @@ function tabTitle(label: string, tab: string): string {
   return count === null ? label : `${label} ${formatCount(count)}`;
 }
 
+function historyKey(item: UserContentActivityDto) {
+  return `${item.contentType}-${item.contentId}`;
+}
+
 async function removeHistoryRow(item: UserContentActivityDto) {
+  if (historyBusy.value || removingKey.value) {
+    return;
+  }
   try {
     await showConfirmDialog({ title: '删除记录', message: '仅删除这条浏览记录。' });
   } catch {
     return;
   }
-  await activityApi.removeHistory(item.contentType, item.contentId);
-  drop((row) => row.contentType === item.contentType && row.contentId === item.contentId);
+  if (historyBusy.value || removingKey.value) {
+    return;
+  }
+  removingKey.value = historyKey(item);
+  try {
+    await activityApi.removeHistory(item.contentType, item.contentId);
+    drop((row) => historyKey(row) === removingKey.value);
+  } catch {
+    // 拦截器已提示；失败保留这条记录
+  } finally {
+    removingKey.value = '';
+  }
 }
 
 async function clearAllHistory() {
+  if (historyBusy.value || removingKey.value) {
+    return;
+  }
   try {
     await showConfirmDialog({ title: '清空浏览记录', message: '清空后不可恢复。' });
   } catch {
     return;
   }
-  await activityApi.clearHistory();
-  contentType.value = '';
-  counts.value = null;
-  fetchCounts();
-  await reload();
+  if (historyBusy.value || removingKey.value) {
+    return;
+  }
+  historyBusy.value = true;
+  try {
+    await activityApi.clearHistory();
+    contentType.value = '';
+    counts.value = null;
+    fetchCounts();
+    await reload();
+  } catch {
+    // 清空失败不改本地列表，避免把没删掉的记录显示成已清空
+  } finally {
+    historyBusy.value = false;
+  }
 }
 </script>
 
@@ -146,9 +178,10 @@ async function clearAllHistory() {
             v-if="kind === 'history' && totalCount > 0 && !contentType"
             type="button"
             class="activity-clear"
+            :disabled="historyBusy || !!removingKey"
             @click="clearAllHistory"
           >
-            清空全部
+            {{ historyBusy ? '正在清空' : '清空全部' }}
           </button>
         </div>
       </div>
@@ -177,6 +210,7 @@ async function clearAllHistory() {
               :item="item"
               :action="meta.action"
               :deletable="kind === 'history'"
+              :removing="removingKey === `${item.contentType}-${item.contentId}`"
               @remove="removeHistoryRow(item)"
             />
           </van-list>
@@ -260,5 +294,9 @@ async function clearAllHistory() {
 
 .activity-clear:active {
   opacity: 0.7;
+}
+
+.activity-clear:disabled {
+  opacity: 0.45;
 }
 </style>

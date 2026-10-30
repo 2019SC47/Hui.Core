@@ -25,6 +25,16 @@ public sealed class ChatApiClient(HttpClient http)
         return await ApiEnvelopeReader.ReadAsync<PagedResult<ChatMessageDto>>(response, cancellationToken);
     }
 
+    /// <summary>
+    /// 断线补拉：服务端按 ChangeSequence 升序返回变更，Limit 合法区间 1-100（ChatService.SyncMessagesAsync）。
+    /// 游标只走 changeSequence：撤回是改写原消息并抬高 changeSequence、不改 sequence，按 sequence 判重会漏撤回。
+    /// </summary>
+    public async Task<ChatMessageSyncDto> SyncMessagesAsync(Guid sessionId, long afterChangeSequence, int limit = 100, CancellationToken cancellationToken = default)
+    {
+        using var response = await http.GetAsync($"api/v1/chat/sessions/{sessionId}/messages/sync?afterChangeSequence={afterChangeSequence}&limit={limit}", cancellationToken);
+        return await ApiEnvelopeReader.ReadAsync<ChatMessageSyncDto>(response, cancellationToken);
+    }
+
     public async Task<ChatMessageDto> SendTextAsync(Guid sessionId, string content, Guid? replyMessageId = null, CancellationToken cancellationToken = default)
     {
         using var response = await http.PostAsJsonAsync($"api/v1/chat/sessions/{sessionId}/messages",
@@ -83,6 +93,8 @@ public sealed class ChatMessageDto
     public Guid Id { get; set; }
     public Guid SessionId { get; set; }
     public Guid SenderId { get; set; }
+    public long Sequence { get; set; }
+    public long ChangeSequence { get; set; }
     public string? SenderName { get; set; }
     public string MessageType { get; set; } = string.Empty;
     public string? Content { get; set; }
@@ -90,6 +102,15 @@ public sealed class ChatMessageDto
     public bool IsAiGenerated { get; set; }
     public string? AiModelCode { get; set; }
     public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>补拉结果：游标只前进，HasMore 表示服务端还有未带回的变更。</summary>
+public sealed class ChatMessageSyncDto
+{
+    public List<ChatMessageDto> Items { get; set; } = [];
+    public long NextSequence { get; set; }
+    public long NextChangeSequence { get; set; }
+    public bool HasMore { get; set; }
 }
 
 public sealed record ChatAiStateDto(

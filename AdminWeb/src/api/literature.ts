@@ -57,3 +57,43 @@ export function changeLiteratureWorkStatusApi(id: string, data: ChangeLiterature
 export function changeLiteratureChapterStatusApi(id: string, data: ChangeLiteratureStatusInput): Promise<void> {
   return post<void>(`/admin/literature/chapters/${id}/status`, data)
 }
+
+export interface LiteratureAdminCommentQuery {
+  workId?: string
+  chapterId?: string
+  userId?: string
+  status?: number
+  keyword?: string
+  pageIndex?: number
+  pageSize?: number
+}
+
+export interface LiteratureAdminComment {
+  id: string
+  workId: string
+  workTitle: string
+  chapterId?: string | null
+  chapterTitle?: string | null
+  userId: string
+  userAccount: string
+  userName: string
+  content: string
+  likeCount: number
+  replyCount: number
+  isTop: boolean
+  status: number
+  createdAt: string
+}
+
+export interface ChangeLiteratureCommentStatusInput {
+  status: number
+}
+
+export function getLiteratureCommentsApi(params: LiteratureAdminCommentQuery): Promise<PagedResult<LiteratureAdminComment>> {
+  return get<PagedResult<LiteratureAdminComment>>('/admin/literature/comments', params as Record<string, unknown>)
+}
+
+export function changeLiteratureCommentStatusApi(id: string, data: ChangeLiteratureCommentStatusInput): Promise<void> {
+  return post<void>(`/admin/literature/comments/${id}/status`, data)
+}
+

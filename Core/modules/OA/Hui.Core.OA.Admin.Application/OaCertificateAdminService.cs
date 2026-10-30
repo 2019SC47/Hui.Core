@@ -36,6 +36,18 @@ public sealed class OaCertificateAdminService(
                 Revision = certificate.Revision,
                 CreatedAt = certificate.CreatedAt
             }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        if (rows.Count > 0)
+        {
+            var certificateIds = rows.Select(x => x.Id).ToList();
+            var borrowedIds = (await db.Queryable<OaCertificateLoan>()
+                .Where(x => x.OrgId == orgId && certificateIds.Contains(x.CertificateId) &&
+                    x.ExecutionStatus == OaCertificateLoanExecutionStatuses.Borrowed)
+                .Select(x => x.CertificateId)
+                .Distinct()
+                .ToListAsync()).ToHashSet();
+            foreach (var row in rows)
+                row.IsOnLoan = borrowedIds.Contains(row.Id);
+        }
         return new(rows, total.Value, input.PageIndex, input.PageSize);
     }
 

@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { stageScale } from '@/app/stageScale'
 
 const width = ref(window.innerWidth)
 const height = ref(window.innerHeight)
-const scale = computed(() => Math.min(width.value / 1920, height.value / 1080))
+const scale = computed(() => stageScale(width.value, height.value))
 
 function resize() {
   width.value = window.innerWidth

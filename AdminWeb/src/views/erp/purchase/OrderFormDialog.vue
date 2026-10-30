@@ -270,6 +270,7 @@ async function handleOpened() {
         .map(item => ({ id: item.materialId, name: item.materialName || item.materialId, specification: item.specification }))
       materials.value = [...existingMaterials, ...materials.value]
     } catch {
+      ElMessage.error('加载采购订单失败，请稍后重试')
       close()
     }
   } else {

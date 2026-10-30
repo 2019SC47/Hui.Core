@@ -23,6 +23,10 @@
             <el-button type="primary" :icon="Plus" @click="openProvider()">新增 Provider</el-button>
           </div>
           <el-table v-loading="loading.providers" :data="providers" border>
+            <template #empty>
+              <ErrorState v-if="loadErrors.providers" @retry="loadProviders" />
+              <EmptyState v-else description="还没有 Provider。先新增一个，再配置模型与逻辑路由。" />
+            </template>
             <el-table-column prop="code" label="编码" min-width="150" />
             <el-table-column prop="name" label="名称" min-width="140" />
             <el-table-column prop="providerType" label="类型" width="150">
@@ -53,6 +57,10 @@
             <el-button type="primary" :icon="Plus" @click="openModel()">新增模型</el-button>
           </div>
           <el-table v-loading="loading.models" :data="models" border>
+            <template #empty>
+              <ErrorState v-if="loadErrors.models" @retry="loadModels" />
+              <EmptyState v-else description="还没有模型。先选一个 Provider 再登记远端模型。" />
+            </template>
             <el-table-column prop="code" label="模型编码" min-width="170" />
             <el-table-column prop="displayName" label="显示名称" min-width="150" />
             <el-table-column prop="providerCode" label="Provider" min-width="130" />
@@ -73,6 +81,10 @@
             <el-button type="primary" :icon="Plus" @click="openRoute()">新增路由</el-button>
           </div>
           <el-table v-loading="loading.routes" :data="routes" border>
+            <template #empty>
+              <ErrorState v-if="loadErrors.routes" @retry="loadRoutes" />
+              <EmptyState v-else description="还没有逻辑路由。要先有模型才能配置主备路由。" />
+            </template>
             <el-table-column prop="routeCode" label="逻辑编码" min-width="170" />
             <el-table-column prop="primaryModelCode" label="主模型" min-width="180" />
             <el-table-column prop="fallbackModelCode" label="备用模型" min-width="180">
@@ -93,6 +105,10 @@
             <el-button type="primary" :icon="Plus" @click="openPrompt()">新增 Prompt</el-button>
           </div>
           <el-table v-loading="loading.prompts" :data="prompts" border>
+            <template #empty>
+              <ErrorState v-if="loadErrors.prompts" @retry="loadPrompts" />
+              <EmptyState v-else description="还没有 Prompt。先新建 Prompt 再上传版本。" />
+            </template>
             <el-table-column prop="code" label="编码" min-width="180" />
             <el-table-column prop="name" label="名称" min-width="160" />
             <el-table-column prop="description" label="说明" min-width="240" show-overflow-tooltip />
@@ -114,6 +130,10 @@
             <el-button type="primary" :icon="Plus" @click="openAssistant()">新增 Assistant</el-button>
           </div>
           <el-table v-loading="loading.assistants" :data="assistants" border>
+            <template #empty>
+              <ErrorState v-if="loadErrors.assistants" @retry="loadAssistants" />
+              <EmptyState v-else description="还没有 Assistant。先配好 Prompt 版本与逻辑路由再创建。" />
+            </template>
             <el-table-column prop="code" label="编码" min-width="170" />
             <el-table-column prop="name" label="名称" min-width="150" />
             <el-table-column prop="modelRouteCode" label="模型路由" min-width="170" />
@@ -143,7 +163,10 @@
             <el-button type="primary" :loading="loading.usage" @click="searchUsage">查询</el-button>
           </div>
           <el-table v-loading="loading.usage" :data="usage.items" border>
-            <template #empty>没有找到符合条件的用量记录</template>
+            <template #empty>
+              <ErrorState v-if="loadErrors.usage" @retry="loadUsage" />
+              <EmptyState v-else description="所选条件下还没有调用记录。" />
+            </template>
             <el-table-column prop="createdAt" label="时间" width="180" />
             <el-table-column prop="assistantCode" label="Assistant" min-width="140" />
             <el-table-column prop="providerCode" label="Provider" min-width="120" />
@@ -171,7 +194,10 @@
             <el-button type="primary" :loading="loading.audit" @click="searchAudit">查询</el-button>
           </div>
           <el-table v-loading="loading.audit" :data="audit.items" border>
-            <template #empty>没有找到符合条件的审计记录</template>
+            <template #empty>
+              <ErrorState v-if="loadErrors.audit" @retry="loadAudit" />
+              <EmptyState v-else description="所选条件下还没有审计记录。" />
+            </template>
             <el-table-column prop="createdAt" label="时间" width="180" />
             <el-table-column prop="assistantCode" label="Assistant" min-width="140" />
             <el-table-column prop="modelCode" label="模型" min-width="150" />
@@ -276,6 +302,10 @@
     <el-drawer v-model="versionsDrawer" :title="versionPrompt ? `${versionPrompt.name} · 版本管理` : '版本管理'" size="65%" @close="closePromptVersions">
       <div class="toolbar"><el-button type="primary" :icon="Plus" :disabled="loading.versions || !!publishingVersionId" @click="versionDialog=true">新建草稿版本</el-button></div>
       <el-table v-loading="loading.versions" :data="promptVersions" border>
+        <template #empty>
+          <ErrorState v-if="loadErrors.versions" @retry="versionPrompt && openPromptVersions(versionPrompt)" />
+          <EmptyState v-else description="这个 Prompt 还没有版本。先新建草稿版本再发布。" />
+        </template>
         <el-table-column prop="versionNo" label="版本" width="80"><template #default="{ row }">v{{ row.versionNo }}</template></el-table-column>
         <el-table-column prop="status" label="状态" width="110">
           <template #default="{ row }"><el-tag :type="row.status === 'published' ? 'success' : row.status === 'draft' ? 'warning' : 'info'">{{ row.status }}</el-tag></template>
@@ -376,6 +406,8 @@ import {
   type AiAssistant, type AiUsage, type AiAudit
 } from '@/api/ai-platform'
 import { useUserStore } from '@/stores/user'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 
 const dataLevels = ['PUBLIC', 'INTERNAL', 'CONFIDENTIAL', 'RESTRICTED'] as const
 
@@ -384,6 +416,7 @@ const canManage = computed(() => userStore.hasPermission('ai.platform.manage'))
 const canAudit = computed(() => userStore.hasPermission('ai.platform.audit'))
 const activeTab = ref('providers')
 const loading = reactive({ providers:false, models:false, routes:false, prompts:false, assistants:false, versions:false, usage:false, audit:false })
+const loadErrors = reactive<Record<string, boolean>>({})
 const submitting = ref(false)
 const testingProvider = ref('')
 const publishingVersionId = ref('')
@@ -440,33 +473,46 @@ const assistantForm = reactive<any>({
 const publishedPromptVersions = computed(() => allPublishedVersions.value)
 
 async function loadProviders() {
-  loading.providers=true
-  try { providers.value = await getAiProviders() } finally { loading.providers=false }
+  loading.providers=true; loadErrors.providers=false
+  try { providers.value = await getAiProviders() }
+  catch { loadErrors.providers=true; providers.value=[] }
+  finally { loading.providers=false }
 }
 async function loadModels() {
-  loading.models=true
-  try { models.value = await getAiModels() } finally { loading.models=false }
+  loading.models=true; loadErrors.models=false
+  try { models.value = await getAiModels() }
+  catch { loadErrors.models=true; models.value=[] }
+  finally { loading.models=false }
 }
 async function loadRoutes() {
-  loading.routes=true
-  try { routes.value = await getAiRoutes() } finally { loading.routes=false }
+  loading.routes=true; loadErrors.routes=false
+  try { routes.value = await getAiRoutes() }
+  catch { loadErrors.routes=true; routes.value=[] }
+  finally { loading.routes=false }
 }
 async function loadPrompts() {
-  loading.prompts=true
-  try { prompts.value = await getAiPrompts() } finally { loading.prompts=false }
+  loading.prompts=true; loadErrors.prompts=false
+  try { prompts.value = await getAiPrompts() }
+  catch { loadErrors.prompts=true; prompts.value=[] }
+  finally { loading.prompts=false }
 }
 async function loadAssistants() {
-  loading.assistants=true
-  try { assistants.value = await getAiAssistants() } finally { loading.assistants=false }
+  loading.assistants=true; loadErrors.assistants=false
+  try { assistants.value = await getAiAssistants() }
+  catch { loadErrors.assistants=true; assistants.value=[] }
+  finally { loading.assistants=false }
 }
 let usageRequestId = 0
 async function loadUsage() {
   const requestId=++usageRequestId
-  loading.usage=true
+  loading.usage=true; loadErrors.usage=false
   try {
     const data = await getAiUsage({ ...usageQuery })
     if(requestId!==usageRequestId)return
     usage.items=data.items; usage.total=data.totalCount
+  } catch {
+    if(requestId!==usageRequestId)return
+    loadErrors.usage=true; usage.items=[]; usage.total=0
   } finally { if(requestId===usageRequestId)loading.usage=false }
 }
 async function searchUsage() {
@@ -476,11 +522,14 @@ async function searchUsage() {
 let auditRequestId = 0
 async function loadAudit() {
   const requestId=++auditRequestId
-  loading.audit=true
+  loading.audit=true; loadErrors.audit=false
   try {
     const data = await getAiAudit({ ...auditQuery })
     if(requestId!==auditRequestId)return
     audit.items=data.items; audit.total=data.totalCount
+  } catch {
+    if(requestId!==auditRequestId)return
+    loadErrors.audit=true; audit.items=[]; audit.total=0
   } finally { if(requestId===auditRequestId)loading.audit=false }
 }
 async function searchAudit() {
@@ -586,14 +635,18 @@ function closePromptVersions() {
   promptVersions.value=[]
   versionPrompt.value=null
   loading.versions=false
+  loadErrors.versions=false
 }
 async function openPromptVersions(row:AiPrompt) {
   const requestId=++versionRequestId
   versionPrompt.value=row; versionsDrawer.value=true; loading.versions=true
+  loadErrors.versions=false
   promptVersions.value=[]
   try {
     const versions=await getAiPromptVersions(row.id)
     if(requestId===versionRequestId && versionsDrawer.value)promptVersions.value=versions
+  } catch {
+    if(requestId===versionRequestId)loadErrors.versions=true
   } finally { if(requestId===versionRequestId)loading.versions=false }
 }
 async function saveVersion() {
@@ -625,13 +678,15 @@ async function publishVersion(row:AiPromptVersion) {
   } finally { publishingVersionId.value='' }
 }
 async function loadPublishedVersions() {
-  const publishedPrompts=prompts.value.filter(prompt=>prompt.publishedVersion)
-  const lists=await Promise.all(publishedPrompts.map(async prompt=>{
-    const versions=await getAiPromptVersions(prompt.id)
-    return versions.filter(x=>x.status==='published' || x.status==='frozen')
-      .map(version=>({id:version.id,label:`${prompt.name} · v${version.versionNo}${version.status==='frozen' ? '（历史冻结）' : ''}`}))
-  }))
-  allPublishedVersions.value=lists.flat()
+  try {
+    const publishedPrompts=prompts.value.filter(prompt=>prompt.publishedVersion)
+    const lists=await Promise.all(publishedPrompts.map(async prompt=>{
+      const versions=await getAiPromptVersions(prompt.id)
+      return versions.filter(x=>x.status==='published' || x.status==='frozen')
+        .map(version=>({id:version.id,label:`${prompt.name} · v${version.versionNo}${version.status==='frozen' ? '（历史冻结）' : ''}`}))
+    }))
+    allPublishedVersions.value=lists.flat()
+  } catch { allPublishedVersions.value=[] }
 }
 
 function openAssistant(row?:AiAssistant) {

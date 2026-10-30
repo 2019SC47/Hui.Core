@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../modules/WMS/Hui.Core.WMS.Admin.Application/Hui.Core.WMS.Admin.Application.csproj" />
+    <ProjectReference Include="../../modules/WMS/Hui.Core.WMS.Admin.HttpApi/Hui.Core.WMS.Admin.HttpApi.csproj" />
+    <ProjectReference Include="../../modules/WMS/Hui.Core.WMS.Application/Hui.Core.WMS.Application.csproj" />
+    <ProjectReference Include="../../modules/WMS/Hui.Core.WMS.HttpApi/Hui.Core.WMS.HttpApi.csproj" />
+  </ItemGroup>
+</Project>

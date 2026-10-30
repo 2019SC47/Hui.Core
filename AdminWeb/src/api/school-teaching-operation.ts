@@ -144,6 +144,60 @@ export function saveAttendanceApi(input: SaveSchoolAttendanceInput): Promise<voi
   return post('/admin/school/teaching-operation/attendance/save', input)
 }
 
+export interface SchoolAttendanceChangeQuery {
+  pageIndex: number
+  pageSize: number
+  sessionId: string
+  studentId?: string
+}
+
+export interface SchoolAttendanceChangeLogDto {
+  id: string
+  sessionId: string
+  studentId: string
+  studentNo: string
+  studentName: string
+  action: string
+  oldStatus: string
+  newStatus: string
+  oldRemark?: string | null
+  newRemark?: string | null
+  reason: string
+  changedByTeacherId: string
+  changedByTeacherName: string
+  changedAt: string
+}
+
+export interface CorrectSchoolAttendanceInput {
+  sessionId: string
+  studentId: string
+  status: string
+  remark?: string | null
+  changedByTeacherId: string
+  reason: string
+}
+
+export interface RevokeSchoolAttendanceInput {
+  sessionId: string
+  studentId: string
+  changedByTeacherId: string
+  reason: string
+}
+
+export function getAttendanceChangesApi(query: SchoolAttendanceChangeQuery): Promise<PagedResult<SchoolAttendanceChangeLogDto>> {
+  return get('/admin/school/teaching-operation/attendance/changes', query as unknown as Record<string, unknown>)
+}
+
+/** 已有考勤改状态必须走更正，服务端会留下变更前的状态和原因。 */
+export function correctAttendanceApi(input: CorrectSchoolAttendanceInput): Promise<void> {
+  return post('/admin/school/teaching-operation/attendance/correct', input)
+}
+
+/** 撤销会删除当前考勤行，变更流水保留。 */
+export function revokeAttendanceApi(input: RevokeSchoolAttendanceInput): Promise<void> {
+  return post('/admin/school/teaching-operation/attendance/revoke', input)
+}
+
 // ---------------- 请假 ----------------
 
 export interface SchoolLeaveQuery {

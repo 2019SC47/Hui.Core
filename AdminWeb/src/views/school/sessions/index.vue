@@ -37,9 +37,9 @@
       <el-table v-loading="loading" :data="items" border>
       <el-table-column v-if="isColVisible('sessionDate')" prop="sessionDate" label="上课日期" width="110" />
       <el-table-column v-if="isColVisible('节次')" label="节次" width="90" align="center"><template #default="{ row }">{{ row.startSection }} - {{ row.endSection }} 节</template></el-table-column>
-      <el-table-column v-if="isColVisible('教学班')" label="教学班" min-width="170"><template #default="{ row }">{{ row.teachingClassName || row.teachingClassCode || row.teachingClassId }}</template></el-table-column>
-      <el-table-column v-if="isColVisible('教师')" label="教师" width="120"><template #default="{ row }">{{ row.teacherName || row.teacherNo || row.teacherId }}</template></el-table-column>
-      <el-table-column v-if="isColVisible('教室')" label="教室" width="150"><template #default="{ row }">{{ row.classroomName || row.classroomCode || row.classroomId }}</template></el-table-column>
+      <el-table-column v-if="isColVisible('教学班')" label="教学班" min-width="170"><template #default="{ row }">{{ row.teachingClassName || row.teachingClassCode || '—' }}</template></el-table-column>
+      <el-table-column v-if="isColVisible('教师')" label="教师" width="120"><template #default="{ row }">{{ row.teacherName || row.teacherNo || '—' }}</template></el-table-column>
+      <el-table-column v-if="isColVisible('教室')" label="教室" width="150"><template #default="{ row }">{{ row.classroomName || row.classroomCode || '—' }}</template></el-table-column>
       <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }"><el-tag :type="statusTagIn(row.status, SESSION_STATUS)" effect="light">{{ statusTextIn(row.status, SESSION_STATUS) }}</el-tag></template>
       </el-table-column>

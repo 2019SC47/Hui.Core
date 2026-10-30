@@ -16,7 +16,9 @@ const folderId = computed(() => String(route.params.id));
 const folder = ref<FavoriteFolderDto>();
 const pickerVisible = ref(false);
 const candidateLoading = ref(false);
+const candidateError = ref(false);
 const candidates = ref<UserContentActivityDto[]>([]);
+const actingKey = ref('');
 
 const { items, loading, refreshing, finished, error, loaded, totalCount, load, reload, refresh, drop } =
   usePagedList<UserContentActivityDto>((pageIndex, pageSize) => activityApi.getFavoriteFolderItems(folderId.value, { pageIndex, pageSize }));
@@ -25,9 +27,17 @@ async function loadFolder(): Promise<void> {
   folder.value = (await activityApi.getFavoriteFolders()).find((item) => item.id === folderId.value);
 }
 
+function itemKey(item: UserContentActivityDto) {
+  return `${item.contentType}-${item.contentId}`;
+}
+
 async function openPicker(): Promise<void> {
+  if (candidateLoading.value) {
+    return;
+  }
   pickerVisible.value = true;
   candidateLoading.value = true;
+  candidateError.value = false;
   try {
     const [favorites, folderItems] = await Promise.all([
       activityApi.getFavorites({ pageIndex: 1, pageSize: 100 }),
@@ -35,24 +45,47 @@ async function openPicker(): Promise<void> {
     ]);
     const existing = new Set(folderItems.items.map((item) => `${item.contentType}:${item.contentId}`));
     candidates.value = favorites.items.filter((item) => item.available && !existing.has(`${item.contentType}:${item.contentId}`));
+  } catch {
+    candidates.value = [];
+    candidateError.value = true;
   } finally {
     candidateLoading.value = false;
   }
 }
 
 async function add(item: UserContentActivityDto): Promise<void> {
-  await activityApi.addFavoriteFolderItem(folderId.value, item.contentType, item.contentId);
-  candidates.value = candidates.value.filter((x) => x.contentType !== item.contentType || x.contentId !== item.contentId);
-  await reload();
-  await loadFolder();
-  showToast('已加入收藏夹');
+  if (actingKey.value) {
+    return;
+  }
+  actingKey.value = itemKey(item);
+  try {
+    await activityApi.addFavoriteFolderItem(folderId.value, item.contentType, item.contentId);
+    await reload();
+    await loadFolder();
+    candidates.value = candidates.value.filter((row) => itemKey(row) !== itemKey(item));
+    showToast('已加入收藏夹');
+  } catch {
+    // 写入或回读失败都保留候选，不提示已加入
+  } finally {
+    actingKey.value = '';
+  }
 }
 
 async function remove(item: UserContentActivityDto): Promise<void> {
-  await activityApi.removeFavoriteFolderItem(folderId.value, item.contentType, item.contentId);
-  drop((x) => x.contentType === item.contentType && x.contentId === item.contentId);
-  await loadFolder();
-  showToast('已移出收藏夹');
+  if (actingKey.value) {
+    return;
+  }
+  actingKey.value = itemKey(item);
+  try {
+    await activityApi.removeFavoriteFolderItem(folderId.value, item.contentType, item.contentId);
+    drop((row) => itemKey(row) === itemKey(item));
+    await loadFolder();
+    showToast('已移出收藏夹');
+  } catch {
+    // 失败保留夹内这一行
+  } finally {
+    actingKey.value = '';
+  }
 }
 
 onMounted(loadFolder);
@@ -70,7 +103,14 @@ onMounted(loadFolder);
           <van-list v-model:loading="loading" v-model:error="error" :immediate-check="false" :finished="finished" finished-text="没有更多了" @load="load">
             <div v-for="item in items" :key="`${item.contentType}-${item.contentId}`" class="folder-item">
               <ActivityRow :item="item" action="收藏于" />
-              <button class="remove-action" @click="remove(item)">移出收藏夹</button>
+              <button
+                class="remove-action"
+                type="button"
+                :disabled="actingKey === `${item.contentType}-${item.contentId}`"
+                @click="remove(item)"
+              >
+                {{ actingKey === `${item.contentType}-${item.contentId}` ? '正在移出' : '移出收藏夹' }}
+              </button>
             </div>
           </van-list>
         </StateBlock>
@@ -79,9 +119,23 @@ onMounted(loadFolder);
 
     <van-action-sheet v-model:show="pickerVisible" title="从我的收藏中添加">
       <div class="picker-body">
-        <StateBlock :loading="candidateLoading" :error="false" :empty="!candidateLoading && candidates.length === 0" empty-text="没有可添加的收藏">
-          <button v-for="item in candidates" :key="`${item.contentType}-${item.contentId}`" class="candidate-row" @click="add(item)">
-            <span>{{ item.title || '未命名内容' }}</span><small>{{ item.contentType }}</small>
+        <StateBlock
+          :loading="candidateLoading"
+          :error="candidateError"
+          :empty="!candidateLoading && !candidateError && candidates.length === 0"
+          empty-text="没有可添加的收藏"
+          @retry="openPicker"
+        >
+          <button
+            v-for="item in candidates"
+            :key="`${item.contentType}-${item.contentId}`"
+            class="candidate-row"
+            type="button"
+            :disabled="!!actingKey"
+            @click="add(item)"
+          >
+            <span>{{ item.title || '未命名内容' }}</span>
+            <small>{{ actingKey === `${item.contentType}-${item.contentId}` ? '正在加入' : item.contentType }}</small>
           </button>
         </StateBlock>
       </div>
@@ -101,6 +155,7 @@ onMounted(loadFolder);
 .folder-item :deep(.activity-item) { border-bottom: 0; }
 .remove-action, .nav-action { border: 0; background: none; font: inherit; }
 .remove-action { display: block; margin: 0 16px 10px auto; color: var(--h5-danger); font-size: 13px; }
+.remove-action:disabled { opacity: 0.45; }
 .nav-action { color: var(--h5-text-secondary); }
 .picker-body { max-height: 60vh; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; }
 .candidate-row { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; padding: 0; border: 0; border-bottom: 1px solid var(--h5-hairline); background: none; color: var(--h5-text); text-align: left; font: inherit; }

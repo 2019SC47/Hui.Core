@@ -220,6 +220,10 @@ Ext.define('Hui.view.workflow.Routes', {
                     return {id: org.id, name: org.name};
                 });
                 S_Org.getStore().setData(rows);
+            }, function (error) {
+                // 组织候选要求 system.org（仅授 SYSTEM_ADMIN），而流程路由菜单码 workflow.application.view 已授 PLATFORM_OPS。
+                // 没有这条失败分支时，普通运营角色看到的是一个静默空下拉。
+                S_Org.setEmptyText('组织候选加载失败 (' + (error.title || error.status) + ')');
             });
         }
 

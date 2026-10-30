@@ -146,3 +146,19 @@ public class SchoolGradeChangeLog
     [SugarColumn(ColumnName = "changed_by_teacher_id")] public Guid ChangedByTeacherId { get; set; }
     [SugarColumn(ColumnName = "changed_at")] public DateTime ChangedAt { get; set; }
 }
+
+[SugarTable("school_attendance_change_log")]
+public class SchoolAttendanceChangeLog
+{
+    [SugarColumn(ColumnName = "id", IsPrimaryKey = true)] public Guid Id { get; set; }
+    [SugarColumn(ColumnName = "session_id")] public Guid SessionId { get; set; }
+    [SugarColumn(ColumnName = "student_id")] public Guid StudentId { get; set; }
+    [SugarColumn(ColumnName = "action")] public string Action { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "old_status")] public string OldStatus { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "new_status")] public string NewStatus { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "old_remark", IsNullable = true)] public string? OldRemark { get; set; }
+    [SugarColumn(ColumnName = "new_remark", IsNullable = true)] public string? NewRemark { get; set; }
+    [SugarColumn(ColumnName = "reason")] public string Reason { get; set; } = string.Empty;
+    [SugarColumn(ColumnName = "changed_by_teacher_id")] public Guid ChangedByTeacherId { get; set; }
+    [SugarColumn(ColumnName = "changed_at")] public DateTime ChangedAt { get; set; }
+}

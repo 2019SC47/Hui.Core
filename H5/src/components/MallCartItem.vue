@@ -5,7 +5,7 @@ import MallPrice from '@/components/MallPrice.vue';
 import type { MallCartItemDto } from '@/types/shop';
 import { formatDiscount } from '@/utils/format';
 
-const props = defineProps<{ item: MallCartItemDto; checked: boolean }>();
+const props = defineProps<{ item: MallCartItemDto; checked: boolean; busy?: boolean; removing?: boolean }>();
 const emit = defineEmits<{
   toggle: [];
   quantity: [value: number];
@@ -24,7 +24,12 @@ const lineTotal = computed(() => unitShown.value * props.item.quantity);
 <template>
   <van-swipe-cell>
     <div class="crow">
-      <van-checkbox :model-value="checked" checked-color="var(--h5-primary)" @click="emit('toggle')" />
+      <van-checkbox
+        :model-value="checked"
+        :disabled="item.availableStock <= 0"
+        checked-color="var(--h5-primary)"
+        @click="emit('toggle')"
+      />
       <van-image v-if="item.cover" class="crow-cover" :src="item.cover" fit="cover" />
       <span v-else class="crow-cover crow-cover--empty"><i class="iconfont icon-shangcheng" /></span>
       <div class="crow-main">
@@ -43,6 +48,7 @@ const lineTotal = computed(() => unitShown.value * props.item.quantity);
             :model-value="item.quantity"
             min="1"
             :max="item.availableStock"
+            :disabled="busy || item.availableStock <= 0"
             integer
             theme="round"
             button-size="24"
@@ -55,7 +61,7 @@ const lineTotal = computed(() => unitShown.value * props.item.quantity);
       </div>
     </div>
     <template #right>
-      <van-button square type="danger" class="crow-del" @click="emit('remove')">删除</van-button>
+      <van-button square type="danger" class="crow-del" :disabled="removing" @click="emit('remove')">删除</van-button>
     </template>
   </van-swipe-cell>
 </template>

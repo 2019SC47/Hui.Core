@@ -29,3 +29,8 @@ public static class TopicLimits
     public const int MaxDescriptionLength = 1000;
     public const int MaxTopicsPerTarget = 10;
 }
+
+public static class TopicGovernanceActions
+{
+    public const string Recount = "recount";
+}

@@ -28,6 +28,7 @@
           <view v-if="post.tags.length" class="article__tags">
             <text v-for="tag in post.tags" :key="tag.id" class="article__tag hui-chip is-accent is-pill">{{ tag.name }}</text>
           </view>
+          <topic-chips :topics="post.topics" />
 
           <view v-if="isAuthor" class="article__author-ops">
             <view class="article__op" hover-class="hui-press" @tap="editPost">
@@ -220,6 +221,7 @@ import {
 } from '@/utils/mention';
 import { useMention } from '@/composables/use-mention';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
+import { createWriteLock } from '@/utils/write-lock';
 import { requireLogin, currentUserId } from '@/utils/auth-guard';
 import { useUsersStore } from '@/stores/users';
 import { timeAgo, toFileUrl } from '@/utils/format';
@@ -245,6 +247,7 @@ const submitting = ref(false);
 const draft = ref('');
 const replyTarget = ref<BlogComment | null>(null);
 const likingId = ref('');
+const articleActions = createWriteLock();
 const reportOpen = ref(false);
 
 const {
@@ -526,29 +529,30 @@ async function toggle(kind: 'like' | 'favorite'): Promise<void> {
   }
 
   const target = post.value;
+  await articleActions.run(kind, async () => {
+    try {
+      const result = kind === 'like' ? await toggleLike(target.id) : await toggleFavorite(target.id);
+      target.liked = kind === 'like' ? result.active : target.liked;
+      target.favorited = kind === 'favorite' ? result.active : target.favorited;
 
-  try {
-    const result = kind === 'like' ? await toggleLike(target.id) : await toggleFavorite(target.id);
-    target.liked = kind === 'like' ? result.active : target.liked;
-    target.favorited = kind === 'favorite' ? result.active : target.favorited;
+      if (result.active) {
+        // 只在真实点亮时记事件：取消动作没有对应 eventType，不伪造。
+        trackRecommendEvent({
+          contentType: RECOMMEND_CONTENT_TYPE.blog,
+          contentId: target.id,
+          eventType: kind === 'like' ? RECOMMEND_EVENT_TYPE.like : RECOMMEND_EVENT_TYPE.favorite,
+        });
+      }
 
-    if (result.active) {
-      // 只在真实点亮时记事件：取消动作没有对应 eventType，不伪造。
-      trackRecommendEvent({
-        contentType: RECOMMEND_CONTENT_TYPE.blog,
-        contentId: target.id,
-        eventType: kind === 'like' ? RECOMMEND_EVENT_TYPE.like : RECOMMEND_EVENT_TYPE.favorite,
-      });
+      if (kind === 'like') {
+        target.likeCount = result.count;
+      } else {
+        target.favoriteCount = result.count;
+      }
+    } catch (error) {
+      toastError(error, '操作失败');
     }
-
-    if (kind === 'like') {
-      target.likeCount = result.count;
-    } else {
-      target.favoriteCount = result.count;
-    }
-  } catch (error) {
-    toastError(error, '操作失败');
-  }
+  });
 }
 
 onLoad((query) => {

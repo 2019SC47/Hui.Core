@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { Star, VideoPlay } from '@element-plus/icons-vue';
@@ -26,6 +26,11 @@ import { follow, getFollowState, unfollow } from '@/api/modules/social';
 import { useAuthStore } from '@/stores/auth';
 import { DEFAULT_AVATAR } from '@/constants/avatar';
 import { formatCount, formatDuration, formatRelativeTime } from '@/utils/format';
+import {
+  MEDIA_AUTO_RETRY_DELAY_MS,
+  resolveResumeSeconds,
+  shouldAutoRetryPlayback,
+} from '@/utils/mediaPlayback';
 import type { VideoCommentDto, VideoDetailDto, VideoDto } from '@/types/video';
 import type { MentionInput as MentionInputDto } from '@/types/mention';
 
@@ -45,9 +50,18 @@ const commentMentions = ref<MentionInputDto[]>([]);
 const submitting = ref(false);
 const loading = ref(true);
 const error = ref(false);
-const progressSeconds = ref(0);
+const playbackFailed = ref(false);
+const playbackKey = ref(0);
+const playbackPosition = ref(0);
 
 let lastProgressSecond = -1;
+let playbackAttempt = 0;
+let playbackRetryTimer = 0;
+
+const playbackStartSeconds = computed(() => {
+  if (playbackPosition.value >= 1) return playbackPosition.value;
+  return resolveResumeSeconds(video.value?.progressSeconds, video.value?.durationSeconds ?? 0) ?? 0;
+});
 
 function goToSpace(userId?: string) {
   if (userId) {
@@ -103,12 +117,15 @@ async function loadData() {
 
   loading.value = true;
   error.value = false;
+  playbackFailed.value = false;
+  playbackPosition.value = 0;
+  playbackAttempt = 0;
+  window.clearTimeout(playbackRetryTimer);
   try {
     const data = await getVideo(paramId);
     video.value = data;
     liked.value = data.liked;
     favorited.value = data.favorited;
-    progressSeconds.value = data.progressSeconds ?? 0;
     lastProgressSecond = -1;
 
     void checkFollowState(data.authorId);
@@ -202,13 +219,44 @@ async function submitComment() {
   }
 }
 
+function rememberPlaybackPosition(positionSeconds: number) {
+  if (Number.isFinite(positionSeconds) && positionSeconds > 0) {
+    playbackPosition.value = positionSeconds;
+  }
+}
+
+function onPlaybackError(positionSeconds: number) {
+  if (!video.value?.videoUrl) return;
+  rememberPlaybackPosition(positionSeconds);
+  if (shouldAutoRetryPlayback(playbackAttempt, playbackPosition.value)) {
+    playbackAttempt += 1;
+    window.clearTimeout(playbackRetryTimer);
+    playbackRetryTimer = window.setTimeout(() => {
+      playbackKey.value += 1;
+    }, MEDIA_AUTO_RETRY_DELAY_MS);
+    return;
+  }
+  playbackFailed.value = true;
+}
+
+function onPlaybackPlaying() {
+  window.clearTimeout(playbackRetryTimer);
+  playbackFailed.value = false;
+}
+
+function retryPlayback() {
+  window.clearTimeout(playbackRetryTimer);
+  playbackAttempt = 1;
+  playbackFailed.value = false;
+  playbackKey.value += 1;
+}
+
 function handleProgress(currentTime: number, duration: number) {
   if (!auth.isLogin || !video.value) return;
   const second = Math.floor(currentTime);
   if (second === lastProgressSecond || second % 10 !== 0) return;
   if (!Number.isFinite(duration) || duration <= 0) return;
   lastProgressSecond = second;
-  progressSeconds.value = second;
   void saveProgress(video.value.id, {
     seconds: second,
     durationSeconds: Math.floor(duration),
@@ -217,6 +265,7 @@ function handleProgress(currentTime: number, duration: number) {
 
 watch(() => route.params.id, () => void loadData());
 onMounted(() => void loadData());
+onBeforeUnmount(() => window.clearTimeout(playbackRetryTimer));
 </script>
 
 <template>
@@ -231,13 +280,23 @@ onMounted(() => void loadData());
         <!-- 播放器区域 -->
         <div v-if="video.videoUrl" class="player-wrapper">
           <ArtDanmakuPlayer
+            :key="playbackKey"
             :url="video.videoUrl"
             :poster="video.cover || ''"
             :video-id="video.id"
-            :initial-time="progressSeconds"
+            :initial-time="playbackStartSeconds"
+            @play="onPlaybackPlaying"
+            @error="onPlaybackError"
             @timeupdate="handleProgress"
             @danmaku-sent="video.danmakuCount++"
           />
+          <div v-if="playbackFailed" class="player-error-mask">
+            <p class="player-error-text">暂时无法播放，请检查网络后重试</p>
+            <button type="button" class="player-retry-btn" @click="retryPlayback">重新播放</button>
+            <p v-if="playbackPosition >= 1" class="player-error-hint">
+              将从 {{ formatDuration(playbackPosition) }} 继续播放
+            </p>
+          </div>
         </div>
         <section v-else class="player-shell" :style="video.cover ? { backgroundImage: `url(${video.cover})` } : {}">
           <div class="player-mask">
@@ -429,6 +488,48 @@ onMounted(() => void loadData());
   border-radius: 12px;
   overflow: hidden;
   background: #000;
+}
+
+.player-error-mask {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  text-align: center;
+}
+
+.player-error-text {
+  margin: 0;
+  font-size: 14px;
+}
+
+.player-error-hint {
+  margin: 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.player-retry-btn {
+  padding: 7px 22px;
+  border: 1px solid var(--el-color-primary);
+  border-radius: 999px;
+  background: var(--el-color-primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.player-retry-btn:hover {
+  opacity: 0.88;
 }
 
 .player-shell {

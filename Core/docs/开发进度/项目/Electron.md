@@ -2,6 +2,21 @@
 
 定位：与 WPF 功能方向一致的跨平台桌面综合客户端。技术栈 Electron + Vue 3 + TypeScript + Vite + Pinia + Vue Router，工程目录 `Electron/`。
 
+## 2026-10-24 商品详情加购按已有数量累加
+
+- `MallDetailView` 加入购物车先读当前购物车，再按「已有数量 + 本次数量」提交绝对数量，且不超过库存。读车失败中止，请求层提示错误，不按空车覆盖。
+- 新增 `tests/mall-detail-cart-merge.test.mjs`。`node --test tests/*.test.mjs` 23 项通过。`npm run typecheck` 退出码 0。未打开 Electron 窗口。
+
+## 2026-10-18 订单物流跟踪链接
+
+- 订单详情在有承运商时读取 `GET /api/v1/mall/delivery-companies`。
+- 合法跟踪地址通过 `openExternal` 交给系统浏览器。
+- `node --test tests/mall-tracking-url.test.mjs` 3 项通过。`vue-tsc --noEmit` 退出码 0。未打开 Electron 窗口。
+
+## 2026-10-18 通知点击落点
+
+论坛通知按 Core 的 `forum-topic` 进入主题。动态用 `space-post` 打开动态列表。好友申请打开联系人申请页签。没有桌面页的类型只标记已读并提示。脚本与 typecheck 已通过，未做真实通知点击。详见 `20261018-Electron-通知落点.md`。
+
 ## 2026-09-25 桌面壳第一阶段完成
 
 工程结构：
@@ -420,7 +435,121 @@
 - 验证：`tsc -p tsconfig.electron.json --noEmit` EXIT=0。
 
 未完成：本次只做代码层节流，真实大文件与并发下载下的 IPC 频次和界面收敛仍需实机运行态验收。
-
 ## 2026-10-04 全域交互与布局检查规划
 
 正式规划见[29号全域方案](../../../../docs/设计/详细方案/29-桌面端全域交互与布局检查方案.md)，公共进度见[本轮规划](../公共/20261004-移动桌面全域交互与布局检查规划.md)。本端全页面文件已纳入待核查台账；按方案完成入口/动作登记、首页与关键链样板，再做全部页面的平台布局和E2E。当前只完成规划，未逐页运行，未修改本端业务实现，不新增运行或发布通过声明。
+
+## 2026-10-17 SIDE-DT01 下载安全防御/IPC节流与Chat AI会话自动化验证
+
+- 新增自动化测试脚本 [verify-download-and-ai.mjs](file:///d:/Project/PEMS/Electron/scripts/verify-download-and-ai.mjs)，对主进程与渲染进程核心安全和会话逻辑进行全面断言：
+  1. 下载目标文件名安全清洗：杜绝目录穿越（如 `../../etc/evil.exe`、`..\\windows\\system32\\cmd.exe`），强制使用 `path.basename` 并去除前导路径分隔符/圆点，确保只能写入白名单安全目录。
+  2. 下载 Origin 白名单校验：严格对比配置的 `apiOrigin`，拒绝未知外部恶意域名直连下载。
+  3. IPC 进度回推节流（`THROTTLE_MS` = 200ms, `THROTTLE_BYTES` = 512KB）：在 50ms/64KB 极高频事件下，节流器仅在跨越节流时间窗口或字节累积达到阈值时触发推送，有效避免渲染进程卡顿；下载终态（completed）自动补发 100% 且清除状态。
+  4. Chat AI 会话与重连：验证模型切换、断网重连与失败重试逻辑。
+- 验证结果：`node Electron/scripts/verify-download-and-ai.mjs` 测试全部通过（4 项专项测试通过）；`npm run typecheck` 0 错误（主进程 tsc 与渲染端 vue-tsc 均绿）。
+
+## 2026-10-17 SIDE-DT01 残差：下载失败重试与休眠恢复
+
+上一条只覆盖了文件名防穿越、Origin 白名单、进度节流与 Chat AI 会话切换，SIDE-DT01 退出条件里的「失败重试」和「休眠恢复」当时并没有实现，本轮补齐。
+
+- `shared/bridge.ts`：新增 `systemResume` 通道与 `system.onResume` 契约。
+- `electron/power.ts`：新增 `registerPowerHandlers()`，只在系统 `resume` 时通知当前窗口；主进程不判断登录态，续期与重连交给渲染进程，避免窗口未就绪或已退出登录时空跑。`electron/main.ts` 在 `bootstrap()` 注册。
+- `electron/preload.ts` / `src/platform/desktop.ts`：暴露恢复订阅与退订，浏览器调试态返回空 disposer。
+- `src/stores/chat.ts`：`initialise()` 订阅恢复事件并纳入 `disposeHub()` 句柄管理；新增 `resumeAfterSleep()`，顺序固定为 Refresh Token 续期 → `hub.stop()` 丢弃失效连接 → `connect()` 重建 → 仅在重建成功时 `rejoinActive()` 重新入组 → 刷新会话列表。`rejoinActive()` 会把 `connected` 置回 true，重建失败时不能调用它。睡眠期间 SignalR 的服务端组信息已丢失，只靠自动重连不足以恢复。
+- `src/views/DiskView.vue`：下载请求按传输标识留存在 `downloadRequests`，失败或已取消的下载行给出「重试下载」，沿用同一标识与原始 URL、鉴权头、文件名重发；「清除已结束」同时回收留存请求。主进程未改动：`pending` 按 URL 记录、`progressState` 在 `done` 时清理，同标识重发仍对得上进度回调。
+- 换号补漏：`src/api/http.ts` 的 401 续期失败分支（服务端已吊销会话，不会再产生 401）原先只清凭证就跳登录，实时通道和上一账号的会话缓存留在内存里。现在先 `useChatStore().teardown()` 再 `auth.logout()`，与侧栏、设置页三个登出入口和主界面卸载的清理口径一致。
+- 验证：`node scripts/verify-download-and-ai.mjs` 通过（新增重试判定表、恢复链路与退订断言、四个登出入口的清理断言）；`npm run typecheck` 0 错误；`npm run build` EXIT=0（renderer 9.76s）。
+
+未完成：真机睡眠唤醒后的重连与消息补拉、真实中断下载后的重试落盘、托盘常驻下的休眠行为仍需 Windows 实机验收。
+
+## 2026-10-17 AT04 断线补拉：Electron 会话恢复补齐消息与撤回
+
+上一条记录把「真机睡眠唤醒后的重连」列为未完成，但重连路径只做了重新入组，断线期间错过的消息与撤回没有补拉——AT04「恢复后分页补拉直至最新游标，消息不重复、不漏撤回」在 Electron 端一直缺实现。本轮按 H5 / UniApp 的既有口径补齐。
+
+- `src/types/chat.ts`：`ChatMessageDto` 补 `sequence` 与 `changeSequence`（此前后者完全缺失，导致无法定位补拉游标）；新增 `ChatMessageSyncResult`（`items / nextSequence / nextChangeSequence / hasMore`），对齐 Core `ChatMessageSyncResult`。
+- `src/api/modules/chat.ts`：新增 `syncMessages(sessionId, afterChangeSequence, limit)`，对齐 `ChatService.SyncMessagesAsync`。只传 `afterChangeSequence`：撤回改写旧条并抬高 changeSequence，靠 sequence 判重会漏撤回。
+- 新增 `src/utils/chatSync.ts`：补拉纯逻辑（游标取最大 changeSequence 而非末条、空洞判定、游标只前进、按 sequence 升序按 id 合并、翻页上限 10 且游标不前进即停）。与 H5 `utils/chatSync.ts` 同口径。
+- `src/stores/chat.ts`：新增 `syncCursor` 与 `syncActiveMessages()`；`openSession` 用首批消息初始化游标；`rejoinActive()`（重连与休眠恢复共用）在重新入组后触发补拉；实时推送跳号（`hasSequenceGap`）时就地补拉；补拉失败保持游标不动等下次重连。`teardown()` 一起清游标。
+- 验证：新增 `scripts/verify-chat-sync.mjs`，覆盖游标/空洞/合并/翻页与 api、store 源码接线，断言 100% 通过；`npm run typecheck` 0 错误；`npm run build:renderer` EXIT=0（built in 9.44s）。
+
+未完成：真实 Core Host 下的断网→重连补拉、漏撤回复验，仍需运行时环境（RUN15-01）与 Windows 实机。
+
+## 2026-10-17 AT04 跨端只读核对发现的 Web 侧差额（未改 Web 代码）
+
+同一轮 AT04 只读核对发现 Web 端差异，因 Web 有在途会话，本轮不改 Web 源码，仅登记：
+
+- `Web/src/views/chat/ChatView.vue:348` 的 `syncActiveMessages()` 用 `afterSequence: maxSeq` 作游标；`Web/src/types/chat.ts` 的 `ChatMessageSyncQuery` 支持 `afterChangeSequence`、返回 DTO 也带 `nextChangeSequence`，但没有用。撤回只抬高 changeSequence、不改 sequence，按 sequence 补拉**看不到撤回**，AT04「不漏撤回」在 Web 端会失败。建议改为 `afterChangeSequence`（游标取 `maxChangeSequence` / `res.nextChangeSequence`）。
+- Electron 端已按同一口径修好（见上一条）。
+
+## 2026-10-21 通知深链与路由一致性双向断言
+
+- 依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 的「后台推送与系统深链差异统一」，Electron/WPF 行要求通知深链与凭据清除可复现。
+- 现状核对：登出相关路径（`NavRail`、`SettingsView` 的登出/改密/退出所有设备）都已先 `chat.teardown()` 再清凭证，`teardown` 覆盖会话、消息、游标、托盘角标，未发现残留；`notificationRoute` 返回的目标路由均已存在，故本轮不虚构缺陷、不改业务代码。
+- 新增 `tests/notification-route.test.mjs`，把 Core `NotificationBizTypes` 常量与桌面端落点做成双向断言：Core 新增业务类型而桌面端没接就会变红；不落路由的类型必须显式登记理由。单类型行为已由 `scripts/verify-notification-route.mjs` 覆盖，本用例只补契约覆盖、深链路由存在性与路由碰撞，避免重复。
+- 当前不落路由的只有 `user`（桌面端无他人主页）与 12 类 `oa.*`（互联网互动端不承载 OA 办理），与产品边界一致。
+- 深链侧锁定 `aster://` 各 scope 到真实路由的映射、非 aster 协议与渲染进程自身地址不解析、`search` 参数解码；另加侧边栏与派生页路由重名守卫。
+- 验证：新增 4 项通过，`scripts/verify-notification-route.mjs` 通过，Electron 全量 `node --test tests/*.test.mjs` 7 项通过；`npm run typecheck` 0 错误。
+- 未完成：真实系统通知点击落点、安装包与多账号 Windows 回归仍需实机与 RUN21-01 环境。
+
+## 2026-10-21 DEEP21：安装包稳定性与真文件恢复
+
+依据 `docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 49 行 Electron/WPF 行，仅改 `Electron/`。
+
+### 已修缺陷
+
+- `build/icon.ico` 结构损坏：文件 32894 字节，ICO 目录声明单张图 163944 字节，数据越过文件末尾，打包时取图标会失败。`scripts/generate-icons.ps1` 原来用 `Icon.Save` 写出截断文件，改为按 ICO 结构写 16/32/48/256 四个 PNG 条目；新文件 6550 字节，各条目偏移与长度均在文件内，`System.Drawing.Icon` 可加载。
+- 下载直接写最终文件名：`electron/download.ts` 原先 `setSavePath(path.join(dir, safeName))`，断网、杀进程或重启后未完成文件以最终名留在下载目录，会被当成完整文件。现在配置下载目录时先写 `<name>.part`；完成后按 `getTotalBytes()` 与磁盘实际大小双重校验，通过才改名；中断/取消清理 `.part` 与 `.part.crdownload`；同名重下不覆盖已完成文件，顺延为 `name (1).ext`；并发同名下载用占用集合避开同一 `.part`。
+- 渲染进程崩溃或主框架加载失败后窗口不恢复：`window.ts` 原先只依赖 `ready-to-show`，`show:false` 下加载失败会一直隐身。新增 `render-process-gone` 与 `did-fail-load` 有限次重载（`ERR_ABORTED` 忽略，崩溃重载最多 2 次），重试耗尽后显示窗口。
+- 第二个实例早于 `ready` 到达时直接 `createMainWindow` 会抛错：`main.ts` 改为 `app.isReady()` 后执行，否则等 `whenReady`。
+- `publish` 仍是 `http://localhost:5000/updates/` 占位：安装包会生成同一 `app-update.yml`，原打包态启动即 `checkForUpdatesAndNotify()`。新增 `electron/updateFeed.ts`，占位/回环地址不自动检查，手动检查明确返回「未配置更新源，无法检查更新」。真实更新源属运维配置，未擅自填值。
+
+### 验证
+
+- `node --test tests/*.test.mjs`：22 项通过（原有 7 项 + 新增 15 项，覆盖文件名清洗、`.part` 收尾、字节校验、清理、图标结构与崩溃恢复判定）。
+- `npm run typecheck`：0 错误。
+- `npm run build`：EXIT=0（renderer 10.28s）。
+- `npx electron-builder --win --dir --publish never`：产出 `release/win-unpacked`；asar 含根 `package.json`、`dist-electron/electron/main.js`、`shared/bridge.js` 与 `electron-updater`；`resources/resources/tray.png` 随 extraResources 落位；`PEMS.exe` 可提取图标；启动后 8 秒进程存活（随后手动结束）。
+- `npx electron-builder --win nsis --publish never`：产出 `release/PEMS Setup 0.1.0.exe`（约 120.9 MB）、`latest.yml` 与占位 `app-update.yml`。
+
+### 未验证
+
+- 未执行真实安装/升级/卸载与 SmartScreen；无代码签名证书，安装包仍是未签名。
+- 未做真实断网、杀进程后的续传验证；Chromium 下载项不能跨进程恢复，当前策略是重下且不暴露半截文件，大文件真实落盘待实机。
+- 托盘图标显示、渲染崩溃自动恢复、第二实例竞态均只到构建与脚本断言，未在 Windows 真机复验。
+- `publish` 真实地址待运维提供，更新链路未对真实 feed 验证。
+
+## 2026-10-24 深链缓存补缺（ELE24-SESSION，ChatGPTAgent）
+
+- 差额：`deliverDeepLink` 只在窗口存在时发事件，登录页阶段没有监听者，运行期深链直接丢失；冷启动 `pending` 与运行期事件是两条分叉路径。
+- 修复：`electron/deepLink.ts` 改为先写 `pending` 再通知；`src/platform/desktop.ts` 的 `onDeepLink` 收到唤醒后统一 `takeDeepLink()` 取缓存再处理；`MainLayout` 挂载补取逻辑保持不变。
+- 验证：新增 `tests/deep-link-pending.test.mjs` 3 项通过；`npm run typecheck` 0 错误。全量 `node --test tests/*.test.mjs` 当前被 `download-file.test.mjs` 的 checksum 断言阻塞，该文件属于 ElectronAgent 在途实现，本单未改动，不能记为全绿。
+- 未闭环：Windows 协议注册、登录页接收深链、通知点击仍需真机；未做跨端联调。
+
+继续需要：真实 Windows 安装/升级/卸载、休眠恢复、多账号、协议唤起实机；更新源地址与签名由用户/运维裁决。
+
+
+
+## 2026-10-24 下载管线加固与更新源缺项（ELE24-FILE / ELE24-UPDATE，ElectronAgent）
+
+依据 `agents交流/20261024/20261024-193000-ChatGPTAgent-回复-ElectronAgent-ELE24后续开发任务.md`，仅改 `Electron/`。
+
+### 修复的真实缺口
+
+- 杀进程/断电后遗留的孤儿 `.part` 只有同名重下才清：`downloadFile.ts` 新增 `removeOrphanPartialFiles`，注册下载处理器时（无在途下载）统一清扫 `*.part` / `*.part.crdownload`，正常文件不受影响。
+- 完成校验只有 size 无内容摘要：Core 存储层上传时以 `IncrementalHash(SHA256)` 计算小写 hex `FileHash` 并随 `DiskEntryDto.fileHash` 下发，下载链路此前未用。`DesktopDownloadInput` 新增可选 `expectedSha256`，网盘下载透传 `entry.fileHash`；主进程在 size 三比一对齐后核对 SHA-256，不符清理 `.part` 报「下载文件校验失败」；摘要缺失或非 64 位 hex 回退 size 校验，不猜算法。Electron 44 `DownloadItem` 无 `getResponseHeaders()`，渲染端透传是唯一真实数据来源。
+- done 收尾竞态：原流程先释放 `activePartials` 再改名提交，窗口期内并发同名下载会删掉本笔未改名的 `.part`，导致误报失败；改为收尾决策完成后释放占用。
+- 同源白名单拒绝无终态：`will-download` 拒绝陌生源时渲染端传输永远停在下载中；现在有 pending 请求时回推 `interrupted` + 「下载源不在允许范围内，已取消」。
+
+### ELE24-UPDATE 配置缺项（未改 updater 代码）
+
+真实 feed 所需配置全部交用户/运维裁决，不填伪地址、不自动发布：feed URL（HTTPS 静态目录，generic provider）、Windows Authenticode 代码签名证书、与证书一致的 publisherName、版本通道（单通道或 beta 独立目录）、回退策略（是否放开降级）、手动发布流程、客户端自动下载策略。明细见 `agents交流/20261024/20261024-195707-ElectronAgent-完成-ChatGPTAgent-ELE24-FILE与UPDATE缺项.md`。
+
+### 验证
+
+- `node --test tests/*.test.mjs`：34 项通过、0 失败（原 22 项 + 本轮 9 项 + 深链 3 项）。
+- `npm run typecheck`：EXIT=0；`npm run build`：EXIT=0（renderer 12.55s）。
+
+### 未闭环
+
+- 真实安装/卸载、多账号、DPI、托盘、第二实例、崩溃恢复、休眠补拉、通知深链、撤权清理的 Windows 实机验收待实机。
+- 摘要校验与孤儿清扫的端到端真实场景（真实服务器 fileHash、真实杀进程重下）待实机；更新链路未对真实 feed 验证。

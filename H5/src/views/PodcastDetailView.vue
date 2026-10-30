@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { showToast } from 'vant';
 
@@ -26,6 +26,9 @@ const error = ref(false);
 const subscribing = ref(false);
 const current = ref<PodcastEpisodeDto | null>(null);
 const audio = ref<HTMLAudioElement | null>(null);
+const playbackFailed = ref(false);
+/** 重试前记下播放位置，load() 会把它归零 */
+let resumePosition = 0;
 /** 同一页里一集只计一次播放，拖动进度条重播不该刷计数 */
 const counted = new Set<string>();
 
@@ -65,10 +68,26 @@ async function load() {
 
 onMounted(load);
 
+async function startPlayback() {
+  const element = audio.value;
+  if (!element) {
+    return;
+  }
+  playbackFailed.value = false;
+  try {
+    await element.play();
+  } catch {
+    // 起播失败与错误事件同形，都落到可手动重试的失败层；@playing 会明确清除
+    playbackFailed.value = true;
+  }
+}
+
 async function play(episode: PodcastEpisodeDto) {
+  resumePosition = 0;
+  playbackFailed.value = false;
   current.value = episode;
   await nextTick();
-  void audio.value?.play().catch(() => undefined);
+  void startPlayback();
   if (counted.has(episode.id)) {
     return;
   }
@@ -76,6 +95,51 @@ async function play(episode: PodcastEpisodeDto) {
   // 计数失败不打断播放，拦截器的错误提示已经够用
   podcastApi.addEpisodePlay(episode.id).catch(() => undefined);
 }
+
+function onAudioError() {
+  if (current.value?.audioUrl) {
+    playbackFailed.value = true;
+  }
+}
+
+function onAudioPlaying() {
+  playbackFailed.value = false;
+}
+
+function onAudioLoadedMetadata() {
+  const element = audio.value;
+  if (!element || resumePosition <= 0) {
+    return;
+  }
+  element.currentTime = resumePosition;
+  resumePosition = 0;
+}
+
+/** 重试沿用当前播放位置：原生 audio 报错后 load() 会归零，必须等元数据回来再 seek */
+function retryPlayback() {
+  const element = audio.value;
+  if (!element) {
+    return;
+  }
+  resumePosition = Number.isFinite(element.currentTime) ? element.currentTime : 0;
+  element.load();
+  void startPlayback();
+}
+
+/** 后台期间媒体管线可能已经失败但没机会派发错误；回到前台时补一次状态判断 */
+function onVisibilityChange() {
+  if (document.visibilityState === 'visible' && audio.value?.error && current.value) {
+    playbackFailed.value = true;
+  }
+}
+
+onMounted(() => {
+  document.addEventListener('visibilitychange', onVisibilityChange);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange);
+});
 
 async function toggleSubscribe() {
   if (!podcast.value || subscribing.value || !requireLogin()) {
@@ -153,7 +217,19 @@ async function toggleSubscribe() {
               </p>
             </div>
           </div>
-          <audio ref="audio" class="podcast-audio" controls :src="current.audioUrl" />
+          <audio
+            ref="audio"
+            class="podcast-audio"
+            controls
+            :src="current.audioUrl"
+            @error="onAudioError"
+            @playing="onAudioPlaying"
+            @loadedmetadata="onAudioLoadedMetadata"
+          />
+          <div v-if="playbackFailed" class="podcast-audio-failed">
+            <span>音频加载失败，请检查网络后重试</span>
+            <button type="button" class="podcast-audio-retry" @click="retryPlayback">重新加载</button>
+          </div>
         </section>
 
         <section class="podcast-episodes card">
@@ -327,6 +403,30 @@ async function toggleSubscribe() {
   width: 100%;
   height: 40px;
   margin-top: var(--h5-gap-md);
+}
+
+.podcast-audio-failed {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--h5-gap-sm);
+  margin-top: var(--h5-gap-sm);
+  padding: var(--h5-gap-sm) var(--h5-gap-md);
+  border-radius: var(--h5-radius-card);
+  background: var(--h5-fill);
+  color: var(--h5-danger);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.podcast-audio-retry {
+  flex: none;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--h5-radius-pill);
+  background: var(--h5-card);
+  color: var(--h5-primary);
+  font-size: 12px;
 }
 
 .podcast-episodes {

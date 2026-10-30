@@ -1,6 +1,6 @@
 # PartnerPortal 首批实施与验收
 
-> 2026-10-15 执行补充：SIDE-PP01/03/04 已有交付，SIDE-PP02/05 正由 CoreAgent 实施，技术栈已认领为 Vue 3 + TypeScript + Vite + Element Plus。实际 Controller 使用 `/api/v1/partner/*`，v2 仍是目标。以下“未发现工程/模块”和选型待确认属于 10-13 历史起点；当前状态与文件占用见[任务台账](07-20261015各项目进度与任务派发.md)。
+> 2026-10-15 执行补充：SIDE-PP01/03/04 已有交付，SIDE-PP02/05 已由 CoreAgent 在 22:16 报源码/Build 完成，技术栈 Vue 3 + TypeScript + Vite + Element Plus。真实角色/浏览器验收仍需证据。实际 Controller 使用 `/api/v1/partner/*`，v2 仍是目标。以下“未发现工程/模块”和选型待确认属于 10-13 历史起点；当前状态与文件占用见[任务台账](07-20261015各项目进度与任务派发.md)。
 
 > 2026-10-13 实施草案。详细数据模型、固定角色与 API 目标见 [PartnerPortal 详细方案](../设计/详细方案/21-PartnerPortal详细方案.md)；本文件只负责第一轮范围、任务和验收。
 

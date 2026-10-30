@@ -1,5 +1,6 @@
 import { ref } from 'vue';
 import { formatDuration, toFileUrl } from '@/utils/format';
+import { canRetryAudio, describeAudioError } from '@/utils/podcastPlayback';
 
 export interface PodcastAudioTrack {
   /** 站内相对或绝对音频地址，内部统一补全为绝对地址。 */
@@ -16,7 +17,10 @@ export interface PodcastAudioTrack {
  */
 export function usePodcastAudio() {
   const playing = ref(false);
+  const failed = ref(false);
+  const errorText = ref('');
   const progressText = ref('');
+  let loadedTrack: PodcastAudioTrack | null = null;
 
   function tick(current: number, total: number): void {
     progressText.value = total > 0 ? `${formatDuration(current)} / ${formatDuration(total)}` : formatDuration(current);
@@ -26,16 +30,33 @@ export function usePodcastAudio() {
     playing.value = false;
   }
 
+  /** 失败态只对当前已装载的音轨生效，空 src 或切轨后的迟到事件不改状态。 */
+  function markFailed(result?: { errCode?: number }): void {
+    playing.value = false;
+    if (!loadedTrack) {
+      return;
+    }
+
+    failed.value = true;
+    errorText.value = describeAudioError(result?.errCode);
+  }
+
+  function clearFailure(): void {
+    failed.value = false;
+    errorText.value = '';
+  }
+
   // #ifdef H5
   const inner = uni.createInnerAudioContext();
   inner.onTimeUpdate(() => tick(inner.currentTime, inner.duration));
   inner.onPlay(() => {
     playing.value = true;
+    clearFailure();
   });
   inner.onPause(stopLocalState);
   inner.onEnded(stopLocalState);
   inner.onStop(stopLocalState);
-  inner.onError(stopLocalState);
+  inner.onError(markFailed);
   // #endif
 
   // #ifndef H5
@@ -43,15 +64,15 @@ export function usePodcastAudio() {
   background.onTimeUpdate(() => tick(background.currentTime, background.duration));
   background.onPlay(() => {
     playing.value = true;
+    clearFailure();
   });
   background.onPause(stopLocalState);
   background.onEnded(stopLocalState);
   background.onStop(stopLocalState);
+  background.onError(markFailed);
   // #endif
 
-  /** 装载并立即播放一集。 */
-  function playTrack(track: PodcastAudioTrack): void {
-    progressText.value = '';
+  function load(track: PodcastAudioTrack): void {
     // #ifdef H5
     inner.stop();
     inner.src = toFileUrl(track.url);
@@ -65,8 +86,34 @@ export function usePodcastAudio() {
     // #endif
   }
 
-  /** 播放条的播放 / 暂停切换。 */
+  /** 装载并立即播放一集。 */
+  function playTrack(track: PodcastAudioTrack): void {
+    loadedTrack = track;
+    progressText.value = '';
+    clearFailure();
+    load(track);
+  }
+
+  /** 失败后重新装载同一地址：只调 play 不会让已出错的 InnerAudioContext 重新拉流。 */
+  function retry(): boolean {
+    if (!loadedTrack || !canRetryAudio(loadedTrack.url)) {
+      return false;
+    }
+
+    playing.value = false;
+    progressText.value = '';
+    clearFailure();
+    load(loadedTrack);
+    return true;
+  }
+
+  /** 播放条的播放 / 暂停切换；失败时这一下就是重试。 */
   function toggle(): void {
+    if (failed.value) {
+      retry();
+      return;
+    }
+
     // #ifdef H5
     if (playing.value) {
       inner.pause();
@@ -102,6 +149,8 @@ export function usePodcastAudio() {
     background.stop();
     // #endif
     stopLocalState();
+    loadedTrack = null;
+    clearFailure();
     progressText.value = '';
   }
 
@@ -112,5 +161,5 @@ export function usePodcastAudio() {
     // #endif
   }
 
-  return { playing, progressText, playTrack, toggle, pause, stop, destroy };
+  return { playing, failed, errorText, progressText, playTrack, toggle, pause, retry, stop, destroy };
 }

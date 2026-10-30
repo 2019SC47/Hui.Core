@@ -143,7 +143,13 @@
 
     <!-- 订单详情抽屉 -->
     <el-drawer v-model="detailDrawerVisible" title="订单全流程详情快照" size="680px">
-      <div v-if="currentDetail" class="order-detail-wrap">
+      <p v-if="detailLoading" class="order-detail-status">正在打开订单详情</p>
+      <ErrorState
+        v-else-if="detailError"
+        description="暂时无法打开这张订单的详情"
+        @retry="retryOrderDetail"
+      />
+      <div v-else-if="currentDetail" class="order-detail-wrap">
         <el-descriptions title="基础信息" :column="2" border size="small">
           <el-descriptions-item label="订单编号">{{ currentDetail.orderNo }}</el-descriptions-item>
           <el-descriptions-item label="下单时间">{{ currentDetail.createdAt }}</el-descriptions-item>
@@ -234,13 +240,26 @@
           <el-input :model-value="targetOrder?.orderNo" disabled />
         </el-form-item>
         <el-form-item label="物流承运商" required>
-          <el-select v-model="shipForm.company" style="width: 100%;">
-            <el-option label="顺丰速运" value="顺丰速运" />
-            <el-option label="中通快递" value="中通快递" />
-            <el-option label="圆通速递" value="圆通速递" />
-            <el-option label="京东物流" value="京东物流" />
-            <el-option label="EMS 邮政特快" value="EMS" />
+          <el-select
+            v-model="shipForm.deliveryCompanyId"
+            :loading="deliveryCompaniesLoading"
+            placeholder="请选择物流承运商"
+            style="width: 100%;"
+          >
+            <el-option
+              v-for="company in deliveryCompanies"
+              :key="company.id"
+              :label="company.name"
+              :value="company.id"
+            />
           </el-select>
+          <p v-if="deliveryCompaniesError" class="ship-company-hint ship-company-hint--error">
+            承运商列表没有加载成功，发货前选不到物流公司。
+            <el-button link type="primary" size="small" @click="fetchDeliveryCompanies">重新加载</el-button>
+          </p>
+          <p v-else-if="!deliveryCompaniesLoading && deliveryCompanies.length === 0" class="ship-company-hint">
+            还没有可用的物流承运商，请先在「物流与地区主数据」中新增并启用。
+          </p>
         </el-form-item>
         <el-form-item label="快递运单号" required>
           <el-input v-model="shipForm.trackingNo" placeholder="请输入物流快递单号" />
@@ -267,9 +286,11 @@ import {
   getMallOrderDetailApi,
   confirmMallOrderPaymentApi,
   shipMallOrderApi,
+  getMallDeliveryCompaniesApi,
   type MallOrderItem,
   type MallOrderDetail,
-  type MallOrderQueryParams
+  type MallOrderQueryParams,
+  type MallDeliveryCompanyItem
 } from '@/api/mall'
 
 const loading = ref(false)
@@ -356,9 +377,26 @@ const payForm = reactive({
 const shipDialogVisible = ref(false)
 const shipSubmitting = ref(false)
 const shipForm = reactive({
-  company: '顺丰速运',
+  deliveryCompanyId: '',
   trackingNo: ''
 })
+
+// 承运商来自主数据；Core 的发货校验只认启用中的物流公司，停用项不进下拉
+const deliveryCompanies = ref<MallDeliveryCompanyItem[]>([])
+const deliveryCompaniesLoading = ref(false)
+const deliveryCompaniesError = ref(false)
+
+async function fetchDeliveryCompanies() {
+  deliveryCompaniesLoading.value = true
+  deliveryCompaniesError.value = false
+  try {
+    deliveryCompanies.value = (await getMallDeliveryCompaniesApi()).filter((company) => company.enabled)
+  } catch {
+    deliveryCompaniesError.value = true
+  } finally {
+    deliveryCompaniesLoading.value = false
+  }
+}
 
 function getPaymentStatusText(status: number) {
   switch (status) {
@@ -402,21 +440,30 @@ function getOrderTagType(status: number) {
   }
 }
 
-async function fetchData() {
-  loading.value = true
-  loadError.value = false
+/** 查询与翻页比请求快时，先发出的列表可能后到，用票号丢弃旧页 */
+let loadTicket = 0
+
+async function fetchData(options?: { background?: boolean }) {
+  const ticket = ++loadTicket
+  const background = options?.background === true
+  if (!background) {
+    loading.value = true
+    loadError.value = false
+  }
   try {
     const res = await getMallOrdersApi({
       ...queryForm,
       pageIndex: pagination.pageIndex,
       pageSize: pagination.pageSize
     })
+    if (ticket !== loadTicket) return
     orderList.value = res.items
     totalCount.value = res.totalCount
+    if (background) loadError.value = false
   } catch {
-    loadError.value = true
+    if (ticket === loadTicket && !background) loadError.value = true
   } finally {
-    loading.value = false
+    if (ticket === loadTicket) loading.value = false
   }
 }
 
@@ -439,14 +486,36 @@ function handleReset() {
   fetchData()
 }
 
-// 打开详情
-async function handleOpenDetail(row: MallOrderItem) {
+/** 连续打开不同订单时，先发出的详情请求可能后到，用票号丢弃旧详情 */
+let detailTicket = 0
+const detailLoading = ref(false)
+const detailError = ref(false)
+const detailOrderId = ref<string | null>(null)
+
+async function loadOrderDetail(orderId: string) {
+  const ticket = ++detailTicket
+  detailOrderId.value = orderId
+  currentDetail.value = null
+  detailError.value = false
+  detailLoading.value = true
+  detailDrawerVisible.value = true
   try {
-    currentDetail.value = await getMallOrderDetailApi(row.id)
-    detailDrawerVisible.value = true
+    const detail = await getMallOrderDetailApi(orderId)
+    if (ticket !== detailTicket) return
+    currentDetail.value = detail
   } catch {
-    ElMessage.error('获取订单详情失败')
+    if (ticket === detailTicket) detailError.value = true
+  } finally {
+    if (ticket === detailTicket) detailLoading.value = false
   }
+}
+
+function handleOpenDetail(row: MallOrderItem) {
+  void loadOrderDetail(row.id)
+}
+
+function retryOrderDetail() {
+  if (detailOrderId.value) void loadOrderDetail(detailOrderId.value)
 }
 
 // 打开确认支付
@@ -459,7 +528,7 @@ function handleOpenConfirmPay(row: MallOrderItem) {
 }
 
 async function submitConfirmPay() {
-  if (!targetOrder.value) return
+  if (!targetOrder.value || paySubmitting.value) return
   paySubmitting.value = true
   try {
     await confirmMallOrderPaymentApi(targetOrder.value.id, {
@@ -469,7 +538,9 @@ async function submitConfirmPay() {
     })
     ElMessage.success('人工核款确认成功！订单状态已变更为待发货')
     confirmPayDialogVisible.value = false
-    fetchData()
+    fetchData({ background: true })
+  } catch {
+    // 拒绝文案由请求层统一提示；保留弹窗让操作员核对金额或流水号
   } finally {
     paySubmitting.value = false
   }
@@ -478,13 +549,17 @@ async function submitConfirmPay() {
 // 打开立即发货
 function handleOpenShip(row: MallOrderItem) {
   targetOrder.value = row
-  shipForm.company = '顺丰速运'
+  shipForm.deliveryCompanyId = ''
   shipForm.trackingNo = ''
   shipDialogVisible.value = true
 }
 
 async function submitShip() {
-  if (!targetOrder.value) return
+  if (!targetOrder.value || shipSubmitting.value) return
+  if (!shipForm.deliveryCompanyId) {
+    ElMessage.warning('请选择物流承运商')
+    return
+  }
   if (!shipForm.trackingNo.trim()) {
     ElMessage.warning('请输入运单号')
     return
@@ -492,12 +567,14 @@ async function submitShip() {
   shipSubmitting.value = true
   try {
     await shipMallOrderApi(targetOrder.value.id, {
-      company: shipForm.company,
+      deliveryCompanyId: shipForm.deliveryCompanyId,
       trackingNo: shipForm.trackingNo.trim()
     })
     ElMessage.success('发货成功！运单号已绑定')
     shipDialogVisible.value = false
-    fetchData()
+    fetchData({ background: true })
+  } catch {
+    // 承运商或运单号被拒时保留弹窗，提示交给请求层
   } finally {
     shipSubmitting.value = false
   }
@@ -505,6 +582,7 @@ async function submitShip() {
 
 onMounted(() => {
   fetchData()
+  fetchDeliveryCompanies()
 })
 </script>
 
@@ -518,6 +596,23 @@ onMounted(() => {
     :deep(.el-card__body) {
       padding-bottom: 2px;
     }
+  }
+
+  .ship-company-hint {
+    margin: 6px 0 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--el-text-color-secondary);
+  }
+
+  .ship-company-hint--error {
+    color: var(--el-color-danger);
+  }
+
+  .order-detail-status {
+    margin: 24px 0;
+    text-align: center;
+    color: var(--el-text-color-secondary);
   }
 
   .table-card {

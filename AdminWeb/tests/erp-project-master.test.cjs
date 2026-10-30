@@ -1,0 +1,27 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const assert = require('node:assert/strict')
+
+const root = path.join(__dirname, '..')
+const apiSource = fs.readFileSync(path.join(root, 'src/api/erp-master.ts'), 'utf8')
+const viewSource = fs.readFileSync(path.join(root, 'src/views/erp/master/Project.vue'), 'utf8')
+
+assert.match(apiSource, /get<PagedResult<ErpProjectDto>>\('\/admin\/erp\/projects'/)
+assert.match(apiSource, /post<string>\('\/admin\/erp\/projects\/save'/)
+assert.match(apiSource, /`\/admin\/erp\/projects\/\$\{id\}\/enable`/)
+assert.match(apiSource, /`\/admin\/erp\/projects\/\$\{id\}\/disable`/)
+assert.match(apiSource, /`\/admin\/erp\/projects\/\$\{id\}`/)
+
+assert.match(viewSource, /getErpProjectsApi/)
+assert.match(viewSource, /saveErpProjectApi/)
+assert.match(viewSource, /enableErpProjectApi/)
+assert.match(viewSource, /disableErpProjectApi/)
+assert.match(viewSource, /deleteErpProjectApi/)
+assert.match(viewSource, /结束日期不能早于开始日期/)
+assert.match(viewSource, /没有找到符合条件的项目/)
+assert.match(viewSource, /还没有项目/)
+assert.match(viewSource, /不在当前在职名单/)
+assert.match(viewSource, /state: 1/)
+assert.doesNotMatch(viewSource, /label="主键"|prop="managerUserId"|prop="id"/)
+
+console.log('erp-project-master.test.cjs passed')

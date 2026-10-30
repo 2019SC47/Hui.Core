@@ -57,11 +57,15 @@
         <el-table-column label="供应商" min-width="180">
           <template #default="{ row }">{{ row.supplierName ? `${row.supplierName}${row.supplierCode ? `（${row.supplierCode}）` : ''}` : row.supplierId }}</template>
         </el-table-column>
+        <el-table-column label="版本" width="80" align="center">
+          <template #default="{ row }">{{ row.versionNo ? `V${row.versionNo}` : '—' }}</template>
+        </el-table-column>
         <el-table-column label="创建时间" width="170">
           <template #default="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
         </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right">
+        <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
+            <el-button link type="primary" @click="openReview(row as ErpDocumentRow)">回看</el-button>
             <el-button v-if="row.status === 'DRAFT'" link type="primary" @click="openEdit(row as ErpDocumentRow)">编辑</el-button>
             <el-button v-if="row.status === 'DRAFT'" link type="warning" @click="submit(row as ErpDocumentRow)">提交</el-button>
           </template>
@@ -136,6 +140,8 @@
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
+
+    <QuotationReviewDrawer v-model="reviewVisible" :quotation-id="reviewId" :line-labels="reviewLineLabels" />
   </div>
 </template>
 
@@ -149,6 +155,8 @@ import {
   loadCurrencyOptions, type ErpDocumentQuery, type ErpDocumentRow, type SaveQuotationInput, type MasterOption
 } from '@/api/procurement'
 import { statusText, statusTag, fmtDateTime, optionLabel, cleanQuery } from './shared'
+import { isPortalQuotation } from './quotationSource'
+import QuotationReviewDrawer from './QuotationReviewDrawer.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import ErrorState from '@/components/common/ErrorState.vue'
 
@@ -163,6 +171,9 @@ const quotations = ref<ErpDocumentRow[]>([])
 const quotationsLoading = ref(false)
 
 const dialogVisible = ref(false)
+const reviewVisible = ref(false)
+const reviewId = ref<string | null>(null)
+const reviewLineLabels = ref<Record<string, string>>({})
 const saving = ref(false)
 const formRef = ref<FormInstance>()
 const supplierOptions = ref<MasterOption[]>([])
@@ -255,9 +266,28 @@ async function openCreate() {
   }
 }
 
+async function openReview(row: ErpDocumentRow) {
+  reviewId.value = row.id
+  reviewVisible.value = true
+  if (!currentInquiry.value) return
+  try {
+    const inquiry = await getInquiryApi(currentInquiry.value.id)
+    reviewLineLabels.value = Object.fromEntries(inquiry.items.map(item => [
+      item.id || '',
+      item.materialName ? `${item.materialName}${item.materialCode ? `（${item.materialCode}）` : ''}` : item.materialId
+    ]))
+  } catch {
+    reviewLineLabels.value = {}
+  }
+}
+
 async function openEdit(row: ErpDocumentRow) {
   try {
     const detail = await getQuotationApi(row.id)
+    if (isPortalQuotation(detail.source)) {
+      ElMessage.warning('外部协作报价由供应商维护，内部只回看。')
+      return
+    }
     const inquiry = await getInquiryApi(detail.inquiryId)
     inquiryItems.value = inquiry.items.map(item => ({
       id: item.id || '', materialId: item.materialId, materialCode: item.materialCode,
@@ -324,6 +354,11 @@ async function save() {
 
 async function submit(row: ErpDocumentRow) {
   try {
+    const detail = await getQuotationApi(row.id)
+    if (isPortalQuotation(detail.source)) {
+      ElMessage.warning('外部协作报价由供应商提交，内部只回看。')
+      return
+    }
     await ElMessageBox.confirm(`确认提交报价单「${row.documentNo}」？`, '提交', { type: 'warning' })
   } catch { return }
   await submitQuotationApi(row.id)

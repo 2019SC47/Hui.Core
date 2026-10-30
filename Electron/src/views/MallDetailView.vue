@@ -52,15 +52,26 @@ async function load() {
 }
 
 async function addToCart() {
-  if (!selectedSku.value || adding.value) return;
+  const sku = selectedSku.value;
+  if (!sku || adding.value) return;
   if (quantity.value < 1 || quantity.value > 999) {
     ElMessage.warning('购买数量需在 1-999 之间');
     return;
   }
   adding.value = true;
   try {
-    await mallApi.saveCart(selectedSku.value.id, quantity.value);
+    // SaveCart 按绝对数量覆盖。读车失败中止，不能按空车把已有数量写掉。
+    const cart = await mallApi.getCart();
+    const current = cart.find((row) => row.skuId === sku.id)?.quantity ?? 0;
+    const next = Math.min(current + quantity.value, Math.max(sku.availableStock, 0));
+    if (next < 1) {
+      ElMessage.warning('该规格当前库存不足');
+      return;
+    }
+    await mallApi.saveCart(sku.id, next);
     ElMessage.success('已加入购物车');
+  } catch {
+    // 失败文案由请求层提示
   } finally {
     adding.value = false;
   }

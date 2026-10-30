@@ -4,6 +4,7 @@
     description="平台健康、账号安全与治理待办"
     :todos="todos"
     :loading="loading"
+    :error="partialError"
     @refresh="loadAll"
   >
     <template #insights>
@@ -38,6 +39,8 @@ const counts = reactive<Record<string, HomeCountItem>>({
   loginSuccess: newHomeCount(),
   loginFailure: newHomeCount()
 })
+
+const partialError = computed(() => Object.values(counts).some(item => item.denied))
 
 /** 近 7 天登录口径与登录日志页一致 */
 const weekAgo = new Date(Date.now() - 7 * 24 * 3600 * 1000).toISOString()

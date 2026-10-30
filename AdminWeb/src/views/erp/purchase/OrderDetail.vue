@@ -45,7 +45,7 @@
         <el-table :data="detail.items" border size="small">
           <el-table-column prop="lineNo" label="#" width="50" align="center" />
           <el-table-column label="物料" min-width="200" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.materialName || row.materialId }}</template>
+            <template #default="{ row }">{{ row.materialName || '—' }}</template>
           </el-table-column>
           <el-table-column prop="specification" label="规格" min-width="120" show-overflow-tooltip />
           <el-table-column prop="orderedQty" label="数量" width="110" align="right" />
@@ -68,7 +68,7 @@
         <el-table :data="detail.items" border size="small">
           <el-table-column prop="lineNo" label="#" width="50" align="center" />
           <el-table-column label="物料" min-width="200" show-overflow-tooltip>
-            <template #default="{ row }">{{ row.materialName || row.materialId }}</template>
+            <template #default="{ row }">{{ row.materialName || '—' }}</template>
           </el-table-column>
           <el-table-column label="报价来源" width="120" align="center">
             <template #default="{ row }">

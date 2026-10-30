@@ -11,6 +11,14 @@
       </div>
     </header>
 
+    <el-alert
+      v-if="error"
+      title="部分统计加载失败，数值可能显示为 0 或「无查看权限」，请点击右上角刷新重试。"
+      type="warning"
+      :closable="false"
+      show-icon
+    />
+
     <el-row :gutter="16" class="home-row">
       <el-col :xs="24" :md="16">
         <section class="home-panel">
@@ -44,6 +52,10 @@
                 <el-icon class="announce-arrow" @click="stepAnnounce(1)"><ArrowRight /></el-icon>
               </div>
             </div>
+          </div>
+          <div v-else-if="noticesError" class="announce-body">
+            <el-alert title="系统公告加载失败，请稍后重试。" type="error" :closable="false" show-icon />
+            <el-button size="small" class="announce-retry" @click="loadNotices">重新加载</el-button>
           </div>
           <el-empty v-else :description="loading ? '公告加载中' : '暂无系统公告'" :image-size="72" />
         </section>
@@ -140,6 +152,10 @@
         </small>
         <div class="notice-content">{{ noticeDetail.content || '（无正文）' }}</div>
       </div>
+      <div v-else-if="noticeDetailError" class="notice-error">
+        <el-alert title="公告详情加载失败，请稍后重试。" type="error" :closable="false" show-icon />
+        <el-button size="small" @click="retryNotice">重新加载</el-button>
+      </div>
       <el-skeleton v-else :rows="5" />
       <template #footer>
         <el-button @click="noticeVisible = false">关闭</el-button>
@@ -173,10 +189,12 @@ const props = withDefaults(
     description: string
     todos?: HomeTodo[]
     loading?: boolean
+    error?: boolean
   }>(),
   {
     todos: () => [],
-    loading: false
+    loading: false,
+    error: false
   }
 )
 
@@ -263,18 +281,23 @@ function confirmPicker() {
 
 // —— 系统公告（全站公告由 OA 域维护，各首页共用同一数据源） ——
 const notices = ref<OaNotice[]>([])
+const noticesError = ref(false)
 const announceIndex = ref(0)
 let announceTimer: ReturnType<typeof setInterval> | null = null
 const noticeVisible = ref(false)
 const noticeDetail = ref<OaNotice & { content?: string } | null>(null)
+const noticeDetailError = ref(false)
+const noticeSource = ref<OaNotice | null>(null)
 
 async function loadNotices() {
+  noticesError.value = false
   try {
     const result = await getNoticesApi({ pageIndex: 1, pageSize: 5, status: 1 })
     notices.value = result.items
     announceIndex.value = 0
   } catch {
     notices.value = []
+    noticesError.value = true
   }
 }
 
@@ -296,13 +319,19 @@ function stopAnnounceTimer() {
 }
 
 async function openNotice(item: OaNotice) {
+  noticeSource.value = item
   noticeVisible.value = true
   noticeDetail.value = null
+  noticeDetailError.value = false
   try {
     noticeDetail.value = await getNoticeApi(item.id)
   } catch {
-    noticeDetail.value = { ...item, content: '公告详情加载失败' }
+    noticeDetailError.value = true
   }
+}
+
+function retryNotice() {
+  if (noticeSource.value) openNotice(noticeSource.value)
 }
 
 function refreshAll() {
@@ -360,6 +389,7 @@ h1 { margin: 0; color: var(--el-text-color-primary); font-size: 22px; font-weigh
 
 // 系统公告
 .announce-body { padding: 14px 20px 16px; }
+.announce-retry { margin-top: 10px; }
 .announce-card {
   display: flex; align-items: center; gap: 14px;
   padding: 14px 16px; cursor: pointer;
@@ -448,6 +478,7 @@ h1 { margin: 0; color: var(--el-text-color-primary); font-size: 22px; font-weigh
 
 // 公告详情
 .notice-detail { display: flex; flex-direction: column; gap: 12px; }
+.notice-error { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
 .notice-meta { color: var(--el-text-color-secondary); }
 .notice-content {
   white-space: pre-line; line-height: 1.7;

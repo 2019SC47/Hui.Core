@@ -87,8 +87,26 @@
             </template>
             <template #createdAt="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
             <template #actions="{ row }">
-              <el-button link type="primary" size="small" @click="handleDownload(row as CloudDiskAdminFileItem)">下载</el-button>
-              <el-button link type="danger" size="small" @click="handleDeleteFile(row as CloudDiskAdminFileItem)">物理删除</el-button>
+              <el-button
+                link
+                type="primary"
+                size="small"
+                :loading="downloadingId === row.id"
+                :disabled="!!downloadingId || !!deletingId"
+                @click="handleDownload(row as CloudDiskAdminFileItem)"
+              >
+                下载
+              </el-button>
+              <el-button
+                link
+                type="danger"
+                size="small"
+                :loading="deletingId === row.id"
+                :disabled="!!downloadingId || !!deletingId"
+                @click="handleDeleteFile(row as CloudDiskAdminFileItem)"
+              >
+                物理删除
+              </el-button>
             </template>
             <template #empty>
               <ErrorState v-if="filesError" @retry="loadFiles" />
@@ -175,7 +193,16 @@
             </template>
             <template #createdAt="{ row }">{{ fmtDateTime(row.createdAt) }}</template>
             <template #actions="{ row }">
-              <el-button link type="danger" size="small" @click="handleRevokeShare(row as CloudDiskAdminShareItem)">撤销</el-button>
+              <el-button
+                link
+                type="danger"
+                size="small"
+                :loading="revokingId === row.id"
+                :disabled="!!revokingId"
+                @click="handleRevokeShare(row as CloudDiskAdminShareItem)"
+              >
+                撤销
+              </el-button>
             </template>
             <template #empty>
               <ErrorState v-if="sharesError" @retry="loadShares" />
@@ -208,6 +235,7 @@
                 :remote-method="searchUsers"
                 :loading="userSearching"
                 style="width: 260px"
+                @change="handleQuotaUserChange"
               >
                 <el-option v-for="user in userOptions" :key="user.id" :label="userLabel(user)" :value="user.id" />
               </el-select>
@@ -225,8 +253,17 @@
               <span class="table-desc">系统默认配额由后台配置；用户级覆盖优先生效</span>
             </div>
             <div class="left-actions">
-              <el-button size="small" type="primary" @click="openQuotaDialog">设置覆盖配额</el-button>
-              <el-button size="small" type="danger" plain :disabled="!quota.isOverride" @click="handleClearQuota">清除覆盖</el-button>
+              <el-button size="small" type="primary" :disabled="quotaClearing" @click="openQuotaDialog">设置覆盖配额</el-button>
+              <el-button
+                size="small"
+                type="danger"
+                plain
+                :disabled="!quota.isOverride || quotaClearing"
+                :loading="quotaClearing"
+                @click="handleClearQuota"
+              >
+                清除覆盖
+              </el-button>
             </div>
           </div>
 
@@ -249,7 +286,8 @@
         </el-card>
 
         <el-card v-else shadow="never" class="table-card">
-          <EmptyState description="选择用户后查询配额" />
+          <ErrorState v-if="quotaError" @retry="loadQuota" />
+          <EmptyState v-else description="选择用户后查询配额" />
         </el-card>
       </el-tab-pane>
     </el-tabs>
@@ -309,15 +347,19 @@ function userLabel(user: UserListItem): string {
   return user.name ? `${user.name}（${user.account}）` : user.account
 }
 
+let userSearchTicket = 0
+
 async function searchUsers(keyword: string) {
+  const ticket = ++userSearchTicket
   userSearching.value = true
   try {
     const result = await getUsersApi({ pageIndex: 1, pageSize: 20, keyword: keyword?.trim() || undefined })
+    if (ticket !== userSearchTicket) return
     userOptions.value = result.items
   } catch {
-    userOptions.value = []
+    if (ticket === userSearchTicket) userOptions.value = []
   } finally {
-    userSearching.value = false
+    if (ticket === userSearchTicket) userSearching.value = false
   }
 }
 
@@ -326,6 +368,8 @@ const files = ref<CloudDiskAdminFileItem[]>([])
 const filesTotal = ref(0)
 const filesLoading = ref(false)
 const filesError = ref(false)
+const deletingId = ref<string | null>(null)
+const downloadingId = ref<string | null>(null)
 const fileMinSizeMB = ref<number | undefined>(undefined)
 const fileQuery = reactive<CloudDiskAdminFileQuery>({
   pageIndex: 1,
@@ -355,7 +399,11 @@ function handlePageChange(page: { pageIndex: number; pageSize: number }) {
   loadFiles()
 }
 
+/** 查询或翻页比请求快时，先发出的响应可能后到，用票号丢弃旧页 */
+let fileLoadTicket = 0
+
 async function loadFiles() {
+  const ticket = ++fileLoadTicket
   filesLoading.value = true
   filesError.value = false
   try {
@@ -368,14 +416,17 @@ async function loadFiles() {
       minSizeBytes: fileMinSizeMB.value != null ? Math.round(fileMinSizeMB.value * 1024 * 1024) : undefined,
       includeDeleted: fileQuery.includeDeleted
     })
+    if (ticket !== fileLoadTicket) return
     files.value = result.items
     filesTotal.value = result.totalCount
   } catch {
-    filesError.value = true
-    files.value = []
-    filesTotal.value = 0
+    if (ticket === fileLoadTicket) {
+      filesError.value = true
+      files.value = []
+      filesTotal.value = 0
+    }
   } finally {
-    filesLoading.value = false
+    if (ticket === fileLoadTicket) filesLoading.value = false
   }
 }
 
@@ -394,6 +445,8 @@ function resetFileQuery() {
 }
 
 async function handleDownload(file: CloudDiskAdminFileItem) {
+  if (downloadingId.value) return
+  downloadingId.value = file.id
   try {
     const blob = await downloadCloudDiskFileApi(file.id)
     const url = URL.createObjectURL(blob)
@@ -406,10 +459,13 @@ async function handleDownload(file: CloudDiskAdminFileItem) {
     await loadFiles()
   } catch {
     ElMessage.error('下载失败，文件可能已删除或存储不可用')
+  } finally {
+    downloadingId.value = null
   }
 }
 
 async function handleDeleteFile(file: CloudDiskAdminFileItem) {
+  if (deletingId.value) return
   try {
     await ElMessageBox.confirm(
       `物理删除「${file.fileName}」将同时移除其分享记录与 FTP 存储对象，且不可恢复。确认删除？`,
@@ -419,12 +475,15 @@ async function handleDeleteFile(file: CloudDiskAdminFileItem) {
   } catch {
     return
   }
+  deletingId.value = file.id
   try {
     await deleteCloudDiskFileApi(file.id)
     ElMessage.success('文件已删除')
     await loadFiles()
   } catch {
     // 错误提示由请求层统一处理
+  } finally {
+    deletingId.value = null
   }
 }
 
@@ -453,6 +512,7 @@ const sharesTotal = ref(0)
 const sharesLoading = ref(false)
 const sharesError = ref(false)
 const shareExpired = ref<'' | 'active' | 'expired'>('')
+const revokingId = ref<string | null>(null)
 const shareQuery = reactive<CloudDiskAdminShareQuery>({
   pageIndex: 1,
   pageSize: 20,
@@ -479,7 +539,10 @@ function handleSharesPageChange(page: { pageIndex: number; pageSize: number }) {
   loadShares()
 }
 
+let shareLoadTicket = 0
+
 async function loadShares() {
+  const ticket = ++shareLoadTicket
   sharesLoading.value = true
   sharesError.value = false
   try {
@@ -490,14 +553,17 @@ async function loadShares() {
       userId: shareQuery.userId || undefined,
       isExpired: shareExpired.value === 'active' ? false : shareExpired.value === 'expired' ? true : undefined
     })
+    if (ticket !== shareLoadTicket) return
     shares.value = result.items
     sharesTotal.value = result.totalCount
   } catch {
-    sharesError.value = true
-    shares.value = []
-    sharesTotal.value = 0
+    if (ticket === shareLoadTicket) {
+      sharesError.value = true
+      shares.value = []
+      sharesTotal.value = 0
+    }
   } finally {
-    sharesLoading.value = false
+    if (ticket === shareLoadTicket) sharesLoading.value = false
   }
 }
 
@@ -514,6 +580,7 @@ function resetShareQuery() {
 }
 
 async function handleRevokeShare(share: CloudDiskAdminShareItem) {
+  if (revokingId.value) return
   try {
     await ElMessageBox.confirm(`撤销「${share.fileName}」的分享令牌？撤销后该链接立即失效。`, '撤销分享', {
       type: 'warning',
@@ -523,12 +590,15 @@ async function handleRevokeShare(share: CloudDiskAdminShareItem) {
   } catch {
     return
   }
+  revokingId.value = share.id
   try {
     await revokeCloudDiskShareApi(share.id)
     ElMessage.success('分享已撤销')
     await loadShares()
   } catch {
     // 错误提示由请求层统一处理
+  } finally {
+    revokingId.value = null
   }
 }
 
@@ -563,8 +633,10 @@ async function copyToken(token: string) {
 const quotaUserId = ref<string | undefined>(undefined)
 const quota = ref<CloudDiskUserQuota | null>(null)
 const quotaLoading = ref(false)
+const quotaError = ref(false)
 const quotaDialogVisible = ref(false)
 const quotaSaving = ref(false)
+const quotaClearing = ref(false)
 const quotaForm = reactive({ totalQuotaMB: 1024, remark: '' })
 
 const quotaPercent = computed(() => {
@@ -578,19 +650,35 @@ const quotaStatus = computed<'success' | 'warning' | 'exception' | undefined>(()
   return undefined
 })
 
+let quotaLoadTicket = 0
+
 async function loadQuota() {
   if (!quotaUserId.value) {
     ElMessage.warning('请先选择用户')
     return
   }
+  const ticket = ++quotaLoadTicket
   quotaLoading.value = true
+  quotaError.value = false
   try {
-    quota.value = await getCloudDiskUserQuotaApi(quotaUserId.value)
+    const result = await getCloudDiskUserQuotaApi(quotaUserId.value)
+    if (ticket !== quotaLoadTicket) return
+    quota.value = result
   } catch {
-    quota.value = null
+    if (ticket === quotaLoadTicket) {
+      quotaError.value = true
+      quota.value = null
+    }
   } finally {
-    quotaLoading.value = false
+    if (ticket === quotaLoadTicket) quotaLoading.value = false
   }
+}
+
+function handleQuotaUserChange() {
+  // 切换用户后旧配额与在途响应都不再对应当前选择
+  quotaLoadTicket++
+  quota.value = null
+  quotaError.value = false
 }
 
 function openQuotaDialog() {
@@ -601,7 +689,7 @@ function openQuotaDialog() {
 }
 
 async function submitQuota() {
-  if (!quota.value) return
+  if (!quota.value || quotaSaving.value) return
   if (!quotaForm.totalQuotaMB || quotaForm.totalQuotaMB <= 0) {
     ElMessage.warning('配额必须大于 0')
     return
@@ -622,7 +710,7 @@ async function submitQuota() {
 }
 
 async function handleClearQuota() {
-  if (!quota.value) return
+  if (!quota.value || quotaClearing.value) return
   try {
     await ElMessageBox.confirm('清除用户级覆盖配额后将回退到系统默认配额，确认继续？', '清除覆盖配额', {
       type: 'warning',
@@ -632,11 +720,15 @@ async function handleClearQuota() {
   } catch {
     return
   }
+  const userId = quota.value.userId
+  quotaClearing.value = true
   try {
-    quota.value = await clearCloudDiskUserQuotaApi(quota.value.userId)
+    quota.value = await clearCloudDiskUserQuotaApi(userId)
     ElMessage.success('已清除覆盖配额')
   } catch {
     // 错误提示由请求层统一处理
+  } finally {
+    quotaClearing.value = false
   }
 }
 

@@ -27,6 +27,7 @@ public sealed class OaCertificateAdminDto
     public string Name { get; set; } = string.Empty;
     public Guid KeeperEmployeeId { get; set; }
     public string KeeperName { get; set; } = string.Empty;
+    public bool IsOnLoan { get; set; }
     public DateTime? ExpiresOn { get; set; }
     public bool Enabled { get; set; }
     public int Revision { get; set; }

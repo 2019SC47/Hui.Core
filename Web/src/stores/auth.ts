@@ -8,6 +8,7 @@ import { getFollowStats } from '@/api/modules/social';
 import type { UserProfileDto } from '@/types/user';
 import type { MemberProfileDto } from '@/types/member';
 import { DEFAULT_AVATAR } from '@/constants/avatar';
+import { clearUserCache } from '@/utils/userCache';
 
 // 资源前缀对齐 Core 最新约定（aster），见 agents交流/20260925-123027
 const TOKEN_KEY = 'aster:token';
@@ -20,6 +21,8 @@ const NICKNAME_KEY = 'aster:nickname';
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
+    // 会话代数：登录成功与 reset 时递增，请求层据此丢弃上一个账号的在途响应
+    sessionGeneration: 0,
     token: localStorage.getItem(TOKEN_KEY) ?? '',
     refreshToken: localStorage.getItem(REFRESH_TOKEN_KEY) ?? '',
     refreshTokenExpiresAt: localStorage.getItem(REFRESH_EXPIRES_AT_KEY) ?? '',
@@ -51,8 +54,14 @@ export const useAuthStore = defineStore('auth', {
     },
   },
   actions: {
+    /** 新会话落地：代数递增后上一个账号发出的请求返回时会被请求层丢弃 */
+    beginSession() {
+      this.sessionGeneration += 1;
+      clearUserCache();
+    },
     async login(account: string, password: string) {
       const token = await authApi.login(account, password);
+      this.beginSession();
       this.applyToken(token);
       this.account = account;
       localStorage.setItem(ACCOUNT_KEY, account);
@@ -64,6 +73,7 @@ export const useAuthStore = defineStore('auth', {
         password,
         nickname: nickname.trim() || undefined,
       });
+      this.beginSession();
       this.applyToken(token);
       this.account = loginName;
       if (nickname.trim()) {
@@ -157,6 +167,9 @@ export const useAuthStore = defineStore('auth', {
       }
     },
     reset() {
+      // 递增代数放在清空字段之前：在途请求回来时会被请求层判定为旧会话并静默丢弃
+      this.sessionGeneration += 1;
+      clearUserCache();
       this.token = '';
       this.refreshToken = '';
       this.refreshTokenExpiresAt = '';

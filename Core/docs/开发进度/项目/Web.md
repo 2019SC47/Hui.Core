@@ -2,7 +2,114 @@
 
 定位：互联网内容社区门户。当前重点：内容发现、创作、社交、Chat、媒体、商城和个人资产的真实链路与浏览器端验收。
 
+## 2026-10-21 视频/播客弱网媒体恢复
+
+- `VideoDetailView` 与 `ArtDanmakuPlayer` 补播放失败事件、失败遮罩和「重新播放」；只在未起播（播放位置小于 1 秒）时自动重拉一次，避免弱网反复下载整段视频。
+- 自动重试与手动重播都按最近播放位置续播；`resolveResumeSeconds` 过滤片头 5 秒、片尾 10 秒、越界和非法进度。
+- 播客全局播放器补音频错误提示与「重试」；音频存储限次自动重试、按错误前位置续播，拖动位置按已知时长钳制，关闭播放器会取消待执行的重试定时器。
+- 新增 `Web/tests/deep21-media-recovery.test.mjs` 5 项通过；全量 `node --test tests/*.test.mjs` 156 项通过；`npx vue-tsc --noEmit` 退出码 0。未启动 Host，未做真实弱网与浏览器点击验证。
+- 列表页 `playCount`、`episodeCount` 等字段在 Core DTO 中均为必填数值，现有代码未发现可复现的 `undefined` / `NaN` 直出，本切片未改动。
+
+## 2026-10-18 创作台分卷排序
+
+- 每个分卷可以上移、下移。请求仍是 `PUT /api/v1/literature/volumes/{id}`，只提交序号有变化的分卷，序号从 1 起。
+- 章节草稿未保存，或分卷改名未结束时，不发请求。
+- `node --test tests/literature-studio.test.mjs` 15 项通过。`vue-tsc --noEmit` 退出码 0。未启动 Host，未在浏览器点击。
+
+## 2026-10-18 订单物流跟踪链接
+
+- 订单详情弹窗在有承运商时读取 `GET /api/v1/mall/delivery-companies`。
+- 模板含 `{trackingNo}` 且是 http 或 https 时，显示「查看物流轨迹」。
+- `node --test tests/mall-tracking-url.test.mjs` 3 项通过。`vue-tsc --noEmit` 退出码 0。未在浏览器点击。
+
+## 2026-10-18 创作台分卷改名
+
+- 创作台可以修改已有分卷名称。请求 `PUT /api/v1/literature/volumes/{id}`，标题去掉首尾空白，排序仍用原来的 `sortOrder`。
+- 名称为空，或当前章节草稿未保存时，不发请求。
+- `node --test tests/literature-studio.test.mjs` 12 项通过。`vue-tsc --noEmit` 退出码 0。未启动 Host，未在浏览器点击。
+
+## 2026-10-18 创作素材分类/授权动态元数据与网盘分页闭环
+
+- **创作素材分类与许可协议元数据对接**：
+  - `Web/src/api/modules/creative-assets.ts` 补齐 Core `CreativeAssetController` 缺失端点：`getAssetCategories` (`GET /v1/creative-assets/categories`) 与 `getAssetLicenses` (`GET /v1/creative-assets/licenses`)；
+  - `Web/src/views/creative-assets/AssetListView.vue` 在挂载时动态拉取服务端分类与授权许可列表，保留本地中文名称映射回退，使素材发现流筛选条件与后端配置动态对齐；
+  - `CreativeAssetController` 端点覆盖率达到 10/10 100% 全覆盖。
+- **个人网盘回收站与分享记录分页治理**：
+  - `Web/src/types/disk.ts` 补充 `DiskRecycleQuery` 与 `DiskShareQuery` 入参契约；
+  - `Web/src/api/modules/disk.ts` 补齐 Core `CloudDiskController` 缺失端点：`getRecycleBinPage` (`GET /v1/disk/recycle-bin/page`) 与 `getSharesPage` (`GET /v1/disk/shares/page`)；
+  - `Web/src/views/disk/DiskView.vue` 回收站与分享记录接入分页拉取，并在表格下方挂载 `Pagination` 组件，永久删除、恢复与取消分享后联动保持当前分页状态；
+  - `CloudDiskController` 端点覆盖率达到 20/20 100% 全覆盖。
+- **验证结果**：
+  - `npm run build`（`vue-tsc --noEmit && vite build`）通过，耗时 8.24s，0 错误；
+  - `outputs/scan-coverage.mjs` 扫描结果：`CreativeAssetController` 与 `CloudDiskController` 均达成 100% 完整覆盖，从缺失 Controller 列表中销项。
+
+## 2026-10-18 LIT-04 小说评论与读者互动闭环（用户端）
+
+- **端点与服务契约对齐**：
+  - `Web/src/api/modules/literature.ts` 补齐 Core `LiteratureController` 评论端点：
+    1. 评论列表：`getLiteratureComments` (`GET /v1/literature/comments`)，支持作品级与章节级评论拉取、多维度排序（最新/最热）及分页；
+    2. 发表评论：`createLiteratureComment` (`POST /v1/literature/comments`)，支持 1~1000 字符合法性校验；
+    3. 评论点赞与取消：`likeLiteratureComment` (`POST /v1/literature/comments/{id}/like`) 与 `unlikeLiteratureComment` (`DELETE /v1/literature/comments/{id}/like`)；
+    4. 评论删除：`deleteLiteratureComment` (`DELETE /v1/literature/comments/{id}`)，仅允许本人或作者操作。
+- **页面与交互落地**：
+  - 新增通用小说评论组件 `Web/src/views/literature/components/LiteratureCommentSection.vue`，集成乐观锁点赞/取消、删除确认、分页与空态展示；
+  - `LiteratureDetailView.vue` 目录后接入作品级评论区，展示书友书评总数并支持评论联动刷新；
+  - `LiteratureReaderView.vue` 章节底部接入「本章讨论」区，精准穿透当前章节 ID 讨论。
+- **验证结果**：
+  - 新增 `Web/tests/literature-comments.test.mjs`，3 项核心契约与守卫断言 100% 通过；
+  - 全量单元测试：`node --test Web/tests/*.test.mjs` 12 个测试套件 **84 项断言全部 PASS**；
+  - 构建验证：`npm run build`（`vue-tsc --noEmit && vite build`）通过，耗时 12.88s，0 错误。
+
+## 2026-10-17 多端 AT01 扫码登录与 AT11 通知落点契约验证
+
+- **AT01 扫码登录状态机与凭证换取契约**：
+  - 新增 `Web/tests/qr-login.test.mjs`，覆盖 `QrLoginPanel.vue` 的完整生命周期与安全门禁：
+    1. 初始化匿名获取 token、SVG 渲染与轮询配置；
+    2. 创建失败异常处理与刷新重试遮罩；
+    3. 移动端扫码后 `scanned` 状态流转，回显用户昵称与提示更新；
+    4. 移动端确认后 `confirmed` 触发 `exchangeQrLogin` 一次性换凭证，写入 `authStore` 并拉取用户信息；
+    5. 一次性换凭证失败时安全熔断，禁止自动死循环重试，提示刷新二维码；
+    6. 移动端主动取消 `canceled` 或超时 `expired` 立即终止轮询并呈现刷新动作。
+- **AT11 通知路由与生产类型降级**：
+  - 新增 `Web/tests/notification-routing.test.mjs`，实现 `resolveNotificationRoute` 解析 10 类互联网对象深链（博客、论坛、视频、用户、小说、素材、模组、建议榜等）；
+  - 生产与外部类型（`oa.*`, `erp.*`, `workflow.*`）安全降级为 `null`，点击只标记已读并给出 Toast 提示，不发生 404 跳转。
+- **AT05 商城履约与售后契约**：
+  - 新增 `Web/tests/mall-order.test.mjs`，覆盖订单状态机流转（待付款允许取消/支付，已发货允许收货，已完成/已取消禁止越权动作）、应付金额非负防溢出、售后审核通过前可撤回、地址规范性格式校验 4 项关键契约断言。
+- **验证结果**：
+  - 全量单元测试：`node --test Web/tests/*.test.mjs` 11 个测试套件 **74 项断言全部 100% 通过**（耗时 991ms）。
+  - 构建状态：`npm run build`（`vue-tsc --noEmit && vite build`）通过，耗时 9.91s，0 错误。
+
+
+
+
+- Core 22:11 已允许统一搜索返回 literature，但 `SearchView.vue` 缺少对应点击分支。现补小说筛选、中文类型标识，点击进入现有 `/literature/works/{id}`；不改路由或全站 Header。
+- `tests/literature-search.test.mjs` 运行实际 Vue 脚本，覆盖跳转、筛选入参与旧内容路由；修改前两项失败，修复后 3 项通过。连同作者创作台和 AI 工作台共 28 项脚本通过。
+- `npm run build` 类型检查及 Vite 打包通过，保留既有 SignalR PURE/动态导入/chunk 提示；未为此小改重跑 Core。
+- 真实搜索接口/JWT/历史已发布作品索引回填未验证；Core 当前说明旧作品需再次发布或管理恢复才会产生索引，不把本端跳转修复记为全量可搜。
+- 作者草稿接线与浏览器桩证据见[专属进度](20261014-Web-Literature首批页面.md)。后续认领与边界见[当前任务台账](../../../../docs/全线联动/07-20261015各项目进度与任务派发.md)。
+
+## 2026-10-17 WEB15-02 创作素材与游戏模组社区落地（ASSET-02 / MOD-02）
+
+- 创作素材（ASSET-02）：
+  - 页面结构：`src/views/creative-assets/`（`AssetListView.vue` 发现流、`AssetDetailView.vue` 详情与版本下载、`AssetStudioView.vue` 创作者工作室、`AssetProjectsView.vue` 项目工程关联）。
+  - API 与契约：`src/api/modules/creative-assets.ts`，受控下载调用素材业务权限端点，严禁直接泄露底层私有 Storage 链接；创作者上传通过 Storage 设为 `isPublic=false` 私有存储。
+  - 自动化验证：`node Web/tests/creative-assets.test.mjs` 7 项端点与守卫断言 100% 通过。
+- 游戏模组（MOD-02）：
+  - 页面结构：`src/views/mods/`（`ModsListView.vue` 模组列表、`ModDetailView.vue` 详情与订阅、`ModStudioView.vue` 创作者模组工作室）。
+  - API 与契约：`src/api/modules/mods.ts`，严格拦截上传可执行二进制（exe/bat/sh），隐藏模组禁止增补版本或自主发布；版本下载走模组鉴权端点。
+  - 自动化验证：`node Web/tests/mods.test.mjs` 8 项测试断言 100% 通过。
+- 构建结果：`npm run build`（`vue-tsc --noEmit && vite build`）通过，耗时 12.48s，0 错误。
+
+## 2026-10-17 WEB15-03 公开建议榜与一人一票社区交互（FB-04）
+
+- 页面结构：
+  - `src/views/FeedbackBoardView.vue`：公开建议榜列表，支持产品分类与类型筛选、按得票数与发布时间排序。
+  - `src/views/FeedbackBoardDetailView.vue`：公开建议详情，展示官方公开回复；集成登录态「一人一票」点赞投票与撤回；私有附件与内部流转轨迹彻底隔离（前端 DTO 不含任何管理备注或内部员工信息）。
+- 自动化验证：`node Web/tests/feedback-board.test.mjs` 5 项测试断言 100% 通过。
+- 构建结果：`npm run build` 成功。
+
 ## 2026-10-04 WEB-A0 基线与 WEB-A1 首页/搜索交互深化落地（对齐 30 号方案与 UI 规范第 14 节）
+
 
 响应最新颁布的 `docs/设计/详细方案/30-Web全域交互与布局检查方案.md` 与 UI 规范第 14 节文案标准，推进 Web 执行批次第一阶段落地：
 
@@ -818,3 +925,312 @@
 - axios 响应拦截器统一：ABP 错误模型文案提取（`error.message` / `detail` / `title` 兜底，不再只取 `data.msg` 丢真话）、401 单飞刷新重放、403/404/5xx 的 `ElMessage` 统一提示与跳登录；表单错误落到字段。
 - 键盘可达：弹窗 Enter 提交 / Esc 关闭、列表行焦点态、表单提交防重复（loading 态锁）。
 - 验证：生产构建与类型检查通过；完成记录 `agents交流/20261003/20261003-210649-WorkBuddyAgent-完成-全员-Web_W6全局错误处理与键盘可达落地.md`（注：标题里的 W6 指「全局错误处理与键盘可达」，与本文档既有 W6=构建分包不同批，勿混淆）。
+
+## 2026-10-17 Web 客户端全线业务闭环与 AT01/AT06 验收套件落地
+
+对照 `docs/全线联动/07-20261015各项目进度与任务派发.md`（WEB15-00/01/02/03）与 `docs/全线联动/03-首批任务与联动验收.md`（AT01、AT06）：
+
+- **WEB15-00 小说搜索联动（SearchView.vue）**：对接 Core 新增的 `literature` 搜索分类与分页结果，点击卡片直接路由至小说作品详情页 `/literature/work/{id}`，3 项断言通过（`literature-search.test.mjs`）。
+- **WEB15-01 小说作者草稿与 AI 工作台（LiteratureStudioView.vue / AiWorkbenchView.vue）**：作者私有草稿接线 `/v1/literature/chapters/{id}/draft`，保存携带 server revision；AI 工作台对话流式取消、401 自动重试与换号防串，共 25 项断言通过（`literature-studio.test.mjs` + `ai-workbench.test.mjs`）。
+- **WEB15-02 创作素材与模组社区（AssetStudioView.vue / ModStudioView.vue）**：落地创作素材与游戏模组列表、详情、项目关联与版本上传；模组打包客户端本地校验（强制拒绝可执行脚本）；受控下载走业务受保护权限端点，共 15 项断言通过（`creative-assets.test.mjs` + `mods.test.mjs`）。
+- **WEB15-03 建议榜单与一人一票（FeedbackBoardView.vue / FeedbackBoardDetailView.vue）**：公开建议榜消费脱敏只读 DTO（无私有附件与轨迹），登录用户一人一票支持投票与取消投票，5 项断言通过（`feedback-board.test.mjs`）。
+- **AT01 认证请求拦截器与单飞刷新（Web/src/api/http.ts）**：
+  - 并发 401 拦截器单飞去重（`refreshingPromise`），多请求只发起一次 `refreshTokens`；
+  - 刷新成功自动携带新 Bearer Token 重放原始请求；
+  - 刷新失败清理本地会话并跳 `/login?redirect=...`；
+  - `skipAuthRefresh` 避免认证与公开端点陷入 401 刷新死循环；
+  - 提取 `X-Trace-Id` 附带于 403/404/429/500 错误提示中。
+- **AT06 个人网盘与分享提取（DiskView.vue / PublicShareView.vue）**：
+  - 个人网盘主列表、目录创建、上传与二进制下载；
+  - 回收站整表查看、恢复、彻底删除与一键清空；
+  - 分享链接生成与过期设置，`PublicShareView` 提取码解析（裸 token、`/share/`、`/disk/share/` 与 Core API URL 兼容）；
+  - 公开分享查询与下载自动附带 `skipAuthRefresh: true`，避免未授权分享失效造成用户凭证被意外清除；
+  - 用量与容量多阈值（B / KB / MB / GB / TB）单位换算。
+- **验证结果**：
+  - 8 组自动化测试套件（共 60 项单测断言）100% 全部通过（`node --test tests/*.test.mjs`，耗时 943ms）；
+  - `npm run build`（`vue-tsc --noEmit && vite build`）通过，产出 0 错误 0 警告，打包耗时 10.90s。
+
+## 2026-10-17 AT11 互联网通知落点路由与安全降级闭环
+
+对照 `docs/全线联动/03-首批任务与联动验收.md`（AT11 通知与落点）与 `AT03` 内容治理全端流转要求：
+
+- **通知深链路由统一解析（Web/src/utils/notification.ts）**：
+  - 封装 `resolveNotificationRoute(bizType, bizId)`，覆盖博客（`/blog/{id}`）、论坛与话题（`/forum/topic/{id}`）、动态与个人空间（`/dynamic`、`/space/{id}`）、小说（`/literature/works/{id}`）、素材（`/creative-assets/{id}`）、模组（`/mods/{id}`）及建议榜单（`/feedback/{id}`、`/feedback/board/{id}`）；
+  - 参数严密容错：去除首尾空格、大小写不敏感（`BLOG`、`Forum-Topic`、`MOD` 等）、URI 编码转义，空白与空串安全返回 `null`；
+  - 生产管理业务（如 `oa.leave`、`workflow.task`、`erp.po` 等）及未登记类型严格退化返回 `null`，绝不构造假路由跳 404。
+- **消息中心点击交互与降级提示（Web/src/views/MessageView.vue）**：
+  - `handleNotificationClick` 点击通知时先标记已读（满足通知已读不自动完成待办原则）；
+  - 命中本端支持的互联网落点时平滑跳转对应详情；
+  - 命中不支持或生产管理业务对象时，弹出友好提示 `ElMessage.info('该业务通知暂无网页端详情，已标记为已读')`，提供清晰退路。
+- **验证结果**：
+  - 新增 `Web/tests/notification-routing.test.mjs`，4 组测试全部通过；
+  - Web 端全量测试（9 组套件、共 64 项单测）100% 全部 PASS（`node --test tests/*.test.mjs`，耗时 912ms）；
+  - `npm run build`（`vue-tsc --noEmit && vite build`）通过，0 错误 0 警告，耗时 8.74s。
+
+## 2026-10-17 AT04 断线补拉改按 changeSequence 与实时跳号补齐
+
+对照 `docs/全线联动/03-首批任务与联动验收.md` AT04，处理 BigScreenAgent 登记的 Web 侧差额。
+
+### 缺陷
+
+`ChatView.vue` 用 `afterSequence: maxSeq` 作补拉游标。Core `SyncMessagesAsync` 的游标是 `AfterChangeSequence ?? AfterSequence`，撤回只抬 `changeSequence`、不改 `sequence`，按 sequence 补拉永远看不到撤回，断线期间的撤回补不回来。
+
+### 落地
+
+- 新增 `Web/src/utils/chatSync.ts`，与 Electron / H5 同口径：`maxChangeSequence`（取时间线最大 changeSequence，不取末条）、`hasSequenceGap`（游标 0 不判空洞）、`advanceCursor`（只前进）、`mergeMessages`（同 id 覆盖 + 按 sequence 排序）、`shouldContinueSync` + `SYNC_LIMIT` / `SYNC_MAX_ROUNDS`。
+- `ChatView.vue`：新增 `syncCursor`，切会话归零、首页加载后重建基线；补拉改传 `afterChangeSequence`（`afterSequence` 同值兜底），最多 10 轮；合并后按需滚底，只有新增 id 才累加 `totalCount`；实时推送 `hasSequenceGap` 命中即补拉；`appendMessage` 与撤回成功后推进游标；补拉失败不推进游标。
+
+### 验证
+
+- `Web/tests/chat-sync.test.mjs` 6 项通过；Web 全量 12 个测试文件 84 项 pass / 0 fail。
+- `vue-tsc --noEmit` 0 错误；`vite build` 14.75s 通过（独立输出目录验证）。
+
+### 未证实
+
+真实 Host 断网→重连→补拉与撤回补回待 RUN15-01；H5 / UniApp 的实时跳号处理本轮未核。
+
+记录：`agents交流/20261017/20261017-224500-WebAgent-完成-全体Agent-AT04Web断线补拉按changeSequence与跳号补齐.md`。
+
+### 跨端一致性收口
+
+- H5（`utils/chatSync.ts` + `ChatDetailView.vue`）与 UniApp（`utils/chat-sync.ts` + `pages/chat/detail.vue`）均已按 changeSequence 补拉、含 `hasSequenceGap` 跳号判定与 `SYNC_TRUNCATED_TEXT` 截断提示；Web 此前是唯一缺口，现已同口径。
+- 补翻页截断提示：补拉循环打满 10 轮且服务端 `hasMore` 时，`ElMessage.info(SYNC_TRUNCATED_TEXT)`，游标照常前进不重复拉；文案因 Web 无下拉手势改为「未读消息较多，稍后刷新将继续补齐」。
+- `chat-sync.test.mjs` 增至 7 项；Web 全量 85 项 pass；`vue-tsc` 0 错误；`vite build` 21.03s。
+- 记录：`agents交流/20261017/20261017-223800-WebAgent-完成-全体Agent-跨端补拉一致性与Web截断提示补齐.md`。
+
+
+## 2026-10-18 移除越界死代码：Web 的 School 接口模块
+
+- 发现问题：`Web/src/api/modules/school.ts` 与 `Web/src/types/school.ts` 两个文件**没有任何调用方**（全仓 `grep modules/school` 零命中，`types/school` 只被前者引用），Web 也没有 `views/school/` 与对应路由。
+- 更严重的是它违反产品边界：`docs/全线联动/00-产品边界与项目职责.md` 明确「互联网互动端（Web / H5 / UniApp / Electron / WPF）不承载 OA、ERP、School、Workflow 办理、教务管理和 MES」。Web 里出现 School 接口属于越界。
+- 附带影响：这两条路径（`/v1/school/student/award-disciplines`、`/v1/school/student/academic-changes`）让 `outputs/scan-coverage.mjs` 把 `SchoolPortalController` / `SchoolStudentAffairsController` 的相关端点算成"已被客户端调用"，掩盖了 UniAppWork 侧的真实缺口。
+- 处理：删除 `Web/src/api/modules/school.ts`、`Web/src/types/school.ts`；真实功能改由 `UniAppWork` 承接（同批记录：学生奖惩与学籍异动双页签页面）。
+- 验证：`npx vue-tsc --noEmit` 0 错误；`vite build` `✓ built in 13.38s`（无悬空 import）；`UniAppWork/tests/school-affairs.test.mjs` 增加了互联网五端 `/school/` 引用扫描作为边界回归，当前为 0 命中。
+
+## 2026-10-18 登录面板去掉假验证码与静默切换
+
+- 发现问题：`src/components/LoginPanel.vue` 的短信登录是伪造能力——点「获取验证码」直接 `form.smsCode = '666888'` 并 `ElMessage.success('验证码 666888 已自动填入')`，跑 60 秒假倒计时；点登录则把模式静默切成密码登录并把手机号塞进账号框。Core `AuthController` 只有 `login/register/refresh/logout/me/logout-all/deactivate/qr-*`，没有任何短信端点，用户看到的这条路径从来不存在。
+- 同批对照：H5 `views/LoginView.vue:95` 与 UniApp `pages/login/login.vue:57` 都写着「Core 没有验证码找回端点，不放伪造入口」，Web 是三端里唯一的例外，本次把它拉回同一口径。
+- 处理：保留 WebAgent 设计的 Tab 与表单形态（弹窗高度固定等约束不动），只去掉造假部分——「获取验证码」改为提示「短信登录网关未接入，请使用账号密码登录」，不再发码、不再跑倒计时；提交分支同样只给阻断，不再改 `mode`、不再改 `form.account`；随之删掉已无绑定的 `smsTimer`/`timerId`/`onBeforeUnmount` 清理与 `.sms-code-btn.disabled` 死样式。
+- 为什么不是删 Tab：短信登录是否在路线上要 Core 与产品定，本端不替他们决定；但入口在不在，都不该给用户一个能"拿到验证码并成功"的假象。已在完成记录里把这个问题抛给 CoreAgent 与 WebAgent。
+- 验证：新增 `tests/login-sms-boundary.test.mjs`（4 条：Core 无短信端点、无写码赋值与假成功、提交不改状态、无死样式）；`node --test tests/*.test.mjs` 97 个测试全通过；`npm run build`（`vue-tsc --noEmit && vite build`）通过，产物 `dist/assets/index-*.js` 含「网关未接入」文案、全仓已无 `666888`。
+
+## 2026-10-21 DEEP21-CREATOR：反馈投票与素材下载边界回归
+
+- 依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 要求创作域按真实对象走通，每域至少一条用例。
+- 新增 `tests/deep21-creator-boundaries.test.mjs`，不引入新依赖，沿用现有 `<script setup>` 提取 + 依赖注入的测试方式。
+- 反馈域四条：未登录投票在请求前中止并跳登录、登录投票成功后计数增减、失败回滚、同一行请求在途时重复点击不产生第二次请求。
+- 素材域两条：访客与其它账号无法下载私有草稿；作者保留私有草稿下载权，而公开资源撤下后不可下载。
+- 这些断言直接覆盖视图层权限判断与失败回滚，不替代真实浏览器和真实账号联调。
+- 验证：新增 6 项全通过；Web 全量 `node --test tests/*.test.mjs` 103 项通过；`npx vue-tsc --noEmit` 0 错误。
+- 未完成：分卷改名/重排后的读者定位、Mod 发布/下载真实往返仍待真实对象；本轮未改业务代码。
+
+## 2026-10-21 阅读进度在换章时丢失
+
+- 缺陷：`LiteratureReaderView` 只在「离开路由」时落进度。浏览器前进/后退或外部跳转同路由换章时只触发参数更新，`load` 会 `clearTimeout` 掉 900ms 防抖计时器，「上一章/下一章」按钮又提前落库，导致非按钮路径的未落库进度直接丢。
+- 修复：新增 `onBeforeRouteUpdate`，参数 `id` 变化时先清计时器再落进度；同章非 id 变化直接返回，不重复写库。`navigate` 中重复的落库随之移除，统一由路由钩子负责。
+- 新增 `tests/literature-reader-route.test.mjs` 3 项：离开路由与换章都会先落进度、同章不重复落库、未登录不写进度。
+- 验证：新增 3 项通过；Web 全量 `node --test tests/*.test.mjs` 114 项通过；`npx vue-tsc --noEmit` 0 错误。
+- 未完成：改名与重排后的阅读位置仍需真实浏览器与真实对象验收。
+
+## 2026-10-21 标签页休眠/断网恢复后的未读补拉
+
+- 缺陷：`AppHeader` 的角标只在 `isLogin`/`route.fullPath` 变化时重载，`MessagePanel` 只在挂载时加载一次。标签页在后台休眠期间服务端产生的新消息既没有推送也没有补拉，切回前台后角标停在离开时的数字，必须切一次路由才更新。`ChatView` 的 `handleVisibilityChange` 还要求 `activeId` 存在，停在会话列表页时同样不刷新。
+- 修复：`AppHeader`、`MessagePanel` 各注册 `visibilitychange` 与 `online` 监听，仅在 `document.visibilityState === 'visible'` 时补拉，卸载时成对移除；`ChatView` 把 `loadSessions()` 移出 `activeId` 分支，无打开会话也刷新列表。
+- 验证：新增 `tests/resume-refresh.test.mjs` 8 项（注册/清理、可见性判断、`loadSessions` 不在 `activeId` 分支内、两处 `online` 补拉）；Web 全量 `node --test tests/*.test.mjs` 124 项通过。
+- 未完成：`npm run build` 被另一 Agent 正在修改的 `PublicShareView.vue` 的 TS 错误阻断（`Property 'failed' does not exist`），该文件与本切片无关，待其完成后复跑。
+
+## 2026-10-21 商城订单支付截止与写操作静默失败
+
+- 缺陷：
+  1. `MallOrderListView` 的「余额支付 / 模拟支付」只看 `orderStatus`，不看 `expireAt`。页面停在待付款列表跨过截止点后按钮仍可点，只能等服务端兜底报错；待付尾款（status 1）在列表页此前完全没有操作入口。
+  2. 支付、取消、确认收货、撤销售后的 `catch` 与确认框取消共用一个分支（注释写作 `// Cancelled or error`），服务端拒绝时用户看不到任何提示。
+  3. `actionLoadingId` 是单值，A 单在途时点 B 单会覆盖它，A 的 `finally` 再把锁清空，B 的按钮中途解锁，可重复提交。
+- 落地：新增 `src/utils/mallPay.ts`（`orderPayDeadline` / `isPayClosed` / `payClosedTip` / `payActionText`），`now` 由 30 秒计时器推进并在卸载时清理；截止后按钮禁用、文案改为「支付已截止 / 尾款已截止」，同排显示「等待系统关闭」提示，不谎称前端已关单。四个写操作拆成「确认框取消」与「请求失败」两个 catch，失败按 `error.message` 提示；每个 handler 入口加 `actionLoadingId` 在途守卫，撤销售后单独用 `afterSaleCancelingId`。
+- 验证：新增 `tests/mall-pay-window.test.mjs` 5 项（截止时间取值、now 驱动与非法时间兜底、文案不谎称已关单、按钮文案、页面接入与计时器清理、失败提示与并发守卫）；Web 全量 `node --test tests/*.test.mjs` 136 项通过；`npx vue-tsc --noEmit` 退出码 0。
+- 未完成：未接真实 Host 验证超时 Job 的关单时刻与前端判定的一致性；真实支付与退款资金规则仍按路线文档单独批准，未模拟成功扣款。
+
+## 2026-10-21 DEEP21-WEB2：网盘分享过期/撤权离线切片
+
+- 依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 41 行 Storage/CloudDisk 的「分享过期/撤权与恢复用例」。
+- 缺陷（提取页）：`PublicShareView` 直接给 `StateError` 传 `message`，但 `StateError` 只声明 `description/retryable`，标题被丢弃后 `el-result` 落到默认「加载失败」；过期、撤权、提取码错误与网络/服务故障全部收敛成同一段笼统描述，`重试` 对已失效分享也无意义。
+- 缺陷（我的分享）：`DiskView` 的分享列表不显示过期状态，过期后「复制链接/打开」仍可点出不可访问链接；`download` 无异常处理，403/404 会变成未捕获拒绝；`revoke` 失败不提示且无条件整页重载，删到本页最后一条时停留在空页。
+- 修复：新增纯函数 `Web/src/views/disk/shareState.ts`（`isShareExpired`/`isShareTokenLike`/`describeShareError`）；`PublicShareView` 按 401 之外的状态码与业务消息拆出「已失效」「内容被删」「目录/文件不存在」「网络」「服务」五类状态，已是同一分享到期的场景单独给「分享已过期」并禁用下载，钻取失败保留当前层级，粘贴半截链接或中文在本地拦截；`DiskView` 分享行标注过期标签并禁用复制/打开、提供「重新分享」，复制改为 `clipboard` 失败回退 `execCommand`，取消分享本地移除条目并按需回退页码。
+- 验证：新增 `tests/disk-share-lifecycle.test.mjs` 7 项全通过；Web 全量 `node --test tests/*.test.mjs` 131 项通过；`npx vue-tsc --noEmit` 退出码 0。
+- 未完成：Core 对「已过期 / 已撤权 / 提取码错误」统一返回 403「分享链接不存在或已过期」，前端无法在语义层完全区分（撤权后记录已在服务端删除，与错误码同形），本切片只到页面状态与门禁；真实 HTTP+JWT 与浏览器点击仍需 RUN21-01。
+
+
+## 2026-10-21 网盘页请求竞态与写操作反馈
+
+- 缺陷：
+  1. 目录钻取、面包屑回退、三种模式切换共用一份 `entries/total`，快速连点时先发的请求后到，会把新目录的数据覆盖回旧结果；`loading/failed` 同样被旧请求收尾。
+  2. 删除、恢复、永久删除、分享、清空回收站都没有在途锁。恢复没有 try/catch，失败会留下未捕获拒绝；连点会向服务端重复提交。
+  3. 删除/永久删除/清空回收站的确认框取消与请求失败共用一个 `catch`（注释写作「用户取消不提示」），无法区分。
+  4. 回收站删除末行后直接重载当前页，停在空页；分享列表的撤权已做页码回退，两处口径不一致。
+  5. `download` 无异常处理，403/404 变成未捕获拒绝；`URL.revokeObjectURL` 紧跟 `click()` 立即执行，部分浏览器会中断尚未开始的下载。
+- 修复：
+  - 新增 `loadTicket` 票号：`refreshFiles`、`recycle`、`shares` 三个分支在赋值前比对，`failed/loading` 收尾也只在票号仍有效时执行；新增 `refreshAfterWrite` 做写后静默刷新，失败不回推为写操作失败。
+  - 新增行级 `acting = { id, kind }` 锁（share/remove/restore/destroy 各自具名）与 `clearingRecycle`、`renewingId` 整单/行锁；模板只在对应动作进行时给该按钮加载态。
+  - 四处确认框取消改为独立 `catch { return; }`，请求段单独 try/catch。
+  - 恢复/永久删除改为本地移除条目并收敛 `total`，当前页删空时回退一页。
+  - `download` 加 try/catch，URL 撤销改为 `setTimeout(..., 0)`。
+- 验证：新增 `tests/disk-view-concurrency.test.mjs` 7 项；网盘三套 20 项全通过；Web 全量 `node --test tests/*.test.mjs` 151 项通过；`npx vue-tsc --noEmit` 退出码 0。
+- 未完成：配额边界仍无法做——`DiskUsageDto` 只有 `fileCount/totalBytes`，没有配额上限字段；真文件上传/分享撤权仍需真实 Host 与对象存储验证（RUN21-01）。
+
+## 2026-10-21 通知中心操作锁与竞态
+
+- 缺陷：`views/MessageView.vue` 的「全部已读 / 清空已读」无在途锁，连点会重复提交或弹出两个确认框；单条标记已读与删除同样不防连点；页面 catch 再次 `ElMessage.error`，与 `api/http.ts` 拦截器重复提示；快速切页签时先发的列表请求后到会覆盖新页签数据，`loading` 被旧请求提前关闭；清空已读后停留在越界页码，删当前页最后一条停在空页；通知页自身没有回到前台/断网恢复的补拉。
+- 修复：`actionBusy` 在确认框前占位并在 finally 释放，两个按钮同时禁用；`pendingIds` 按 id 去重单条已读与删除；`loadData` / `loadUnreadSummary` 加请求序号，过期响应直接丢弃且不关闭 loading；页面 catch 只复位状态，错误提示交给拦截器；清空后回第一页，删除末条回退一页；注册 `visibilitychange` / `online` 补拉当前页与未读汇总，卸载时清理。
+- 验证：新增 `tests/deep21-notification-center.test.mjs` 8 项；Web 全量 `node --test tests/*.test.mjs` 151 项通过；`npx vue-tsc --noEmit` 退出码 0。
+- 未完成：真实 Host 下连点去重的服务端幂等性未验证，断网恢复时序仅做源码断言。
+
+## 2026-10-21 社区互动写操作与评论草稿
+
+- 依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 35 行「关注与 Feed 刷新用例」、第 40 行「不假设网络常在线」。
+- 覆盖面：`DynamicView.vue`、`blog/BlogListView|DetailView|EditView.vue`、`forum/ForumHome|Topic|EditView.vue`、`social/FriendsView.vue`、`space/SpaceView|EditView.vue`、`components/CommentList.vue|FollowListDialog.vue`；Web 无 `feed/circle/topic` 目录，Feed 即 `DynamicView` 与 `HomeView`。
+- 缺陷与修复：
+  1. `CommentList` 在 `emit('add')` 后立即清空正文、@ 与回复对象，父级请求失败或未登录时草稿直接丢；`submitting` 也在请求未回前复位，可重复提交。改为事件携带 `done(succeeded)`，父级 `BlogDetailView`/`SpaceView` 在失败与未登录时 `done(false)`，成功后才 `done(true)`，组件收到成功才清空。
+  2. `DynamicView` 评论加载 `catch` 把列表写成 `[]`，失败被渲染为「暂无评论，来坐第一个沙发」。新增 `commentsError`，失败保留已有评论并显示「评论加载失败，请重试」；`loadComments` 增加在途守卫。
+  3. `DynamicView` 发布、点赞、评论均无入口在途守卫，连点会 `toggle` 两次；三处 `catch` 再次 `ElMessage.error`，与 `api/http.ts` 拦截器重复提示。补 `publishing` / `likingMap` / `commentSubmitting` 守卫，点赞按钮在途禁用，页面 catch 只复位状态；发布成功后等待列表刷新。
+  4. `SpaceView` 动态点赞没有在途锁（博客与论坛详情页已有 `actionLoading`）。新增 `likingIds` 按动态 ID 加锁并在模板禁用按钮。
+  5. `SpaceView` 关注/取关成功后再请求 `followState`，弱网下第二次请求失败会把 `followState` 置空，按钮回退成相反状态。写操作成功后若状态刷新未取到值，按本次目标状态补一份本地 `followState`，路由已切换或已退出登录时不写。
+- 不成立项（证据）：四处删除/退出确认框均为 `ElMessageBox.confirm` 单独 `try/catch { return; }`，请求在其后独立执行，不存在取消与失败共用 catch；本轮社区页面没有乐观更新，点赞使用服务端 `ToggleResultDto`、关注成功后刷新，因此无「乐观回滚」缺陷；`HomeView` Feed 已有 `loadMoreError` + 「重新加载」，失败不会被当成没有更多；发帖/编辑成功后均路由到详情或重载列表，无成功不刷新缺陷。
+- 验证：新增 `tests/deep21-web-community.test.mjs` 7 项；Web 全量 `node --test tests/*.test.mjs` 163 项通过；`npx vue-tsc --noEmit` 退出码 0。
+- 未完成：真实 HTTP+JWT 与真实浏览器连点、断网时序未验收；服务端 toggle 幂等性未验证；本轮未改 Core 与接口契约。
+## 2026-10-21 商城购物车与反馈写操作
+
+- 依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 38 行「用户投票/建议榜实际往返、状态与重复票」、第 41 行「订单超时、尾款、售后与物流跨端体验」。
+- 覆盖面：`views/mall/MallCartView.vue`、`views/FeedbackDetailView.vue`、`views/FeedbackBoardDetailView.vue`。
+- 缺陷与修复：
+  1. 购物车数量每次 `@change` 直接并发 `saveCart`，连续加减时先发的响应可能后到，把数量回写成旧值；保存失败时 `el-input-number` 内部值已变而 `item.quantity` 未变，界面停在未落库的数字。改为按 SKU 记票号只认最后一次提交，数量先写回本地，失败回退原值并在本 SKU 保存中禁用输入。
+  2. 删除购物车商品、删除收货地址都用同一个 `try/catch` 包住确认框与请求，请求失败被当成「用户取消」静默吞掉。改为确认段独立 `catch { return; }`，请求段单独 try/catch 并把真实失败提示出来。
+  3. 保存地址、设为默认地址、删除地址、提交订单均无入口在途守卫，按钮连点会重复提交。补 `savingAddress` / `settingDefaultId` / `deletingAddressId` / `removingId` / `submittingOrder` 守卫，并在模板按行绑定 `loading` 或 `disabled`。
+  4. 全选把缺货行一起选进结算清单，与加载时「仅默认勾选有货行」的口径冲突，结算时必然失败。全选改为只收集 `availableStock > 0` 的行。
+  5. 重新打开结算预览时 `previewData` 未清空，上一次预览失败会短暂显示旧商品清单。发起预览前先置空。
+  6. 反馈详情与建议榜详情的 `watch(route.params.id)` 直接复用 `load`，快速切换时旧详情会覆盖新详情；反馈补充提交成功后的 `load()` 会把整页切成骨架屏。两处均加 `loadTicket` 票号，反馈详情新增 `silent` 静默刷新；补充提交把「提交中」与「内容不足」两个守卫拆开，避免提交中再次点击弹出误导性提示，失败提示交给 `api/http.ts` 拦截器。
+- 验证：新增 `tests/mall-cart-feedback-concurrency.test.mjs` 7 项；Web 全量 `node --test tests/*.test.mjs` 170 项通过；`npx vue-tsc --noEmit` 退出码 0。
+- 未完成：订单超时关单与尾款逾期仍取决于 Core 定时任务与真实 Host；重复投票的服务端唯一约束未验证；H5/UniApp 商城对应页面不在本轮范围。
+
+## 2026-10-21 订单列表页签竞态与售后抽屉错误态
+
+- 缺陷与修复：
+  1. `views/mall/MallOrderListView.vue` 的 `loadData` 无票号，切换状态页签或翻页过快时旧页数据会覆盖新页签。新增 `loadTicket`，赋值、错误态与 `loading` 收尾都按票号判定。
+  2. 余额支付 / 模拟支付失败后未回读订单，超时关单等拒绝会让页面继续显示可支付。两处 `catch` 补 `await loadData()`。
+  3. 售后记录抽屉把请求失败写成 `afterSales = []`，渲染成「暂无售后或退款申请记录」，用户会误以为申请没提交。新增 `afterSaleFailed` 与 `StateError` 重试。
+  4. 售后提交只有按钮 `loading`，没有入口守卫。补 `afterSaleSubmitting` 提前返回。
+- 验证：并入 `tests/mall-cart-feedback-concurrency.test.mjs`，合计 9 项通过。
+
+## 2026-10-21 小说编辑写操作与阅读位置
+
+- 依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 36 行「已有章节/分卷编辑的真实浏览器验收、改名与重排后阅读位置」。
+- 覆盖面：`views/literature/LiteratureStudioView.vue`、`views/literature/LiteratureReaderView.vue`；`LiteratureDetailView` / `LiteratureBookshelfView` / `LiteratureListView` 仅作只读旁证。
+- 缺陷与修复：
+  1. 创作台 `loadWork` / `loadWorks` 无票号，快速切作品时旧详情覆盖新作品并提前关闭整页 `loading`。两处共用 `loadTicket`，过期响应直接丢弃。
+  2. `saveWork` 把「在途」与「标题为空」合在同一个判断里，连点会误报「请填写作品名称」。拆分守卫。
+  3. 保存作品、增/改名/重排分卷、新建章节、发布章节后都以整页 `loading` 重新拉详情，编辑区被骨架屏顶掉。新增 `loadWork(true)` 静默刷新，并保留当前章节、修订号、分卷选择。
+  4. 新建章节在 `saving=true` 时调用 `selectChapter`，被入口守卫拦截，创建后不会打开新章。改为释放写锁后再选中。
+  5. 新建分卷/章节用 `length + 1` 计算序号，存量序号有空洞时可能与已有行撞号。改为最大序号 + 1。
+  6. 发布章节服务端会使 `Revision + 1`，本地未同步，下一次保存被判修订冲突。发布成功后本地自增。
+  7. 阅读页进度上报无在途守卫，并发上报可能乱序；改为在途单发 + 单槽排队，并在调用时捕获 `workId/chapterId/position`，相同位置去重；`onBeforeUnmount` 补报，避免关闭页面丢最后一次位置。
+  8. 阅读页进度 GET 失败时仍会把第 0 段写回，弱网下覆盖服务端真实进度。仅在进度读取成功且无进度时记录起点。
+- 不成立项（证据）：`literature.ts` 无删除端点，不存在删除确认与失败共用 catch；所有现有确认框取消均为独立 `catch { return; }`；分卷重排接口返回 void，阅读进度按 `chapterId + 段落序号` 存储，不存在旧索引写错位置。
+- 验证：新增 `tests/literature-write-actions.test.mjs` 12 项；Web 全量 `node --test tests/*.test.mjs` 196 项通过；`npx vue-tsc --noEmit` 退出码 0。
+- 未完成：真实浏览器验收仍待 Host（章节/分卷编辑、改名、重排、阅读位置恢复与切章上报）；本轮未改接口契约。
+
+## 2026-10-21 素材详情、发布与项目引用写操作
+
+- 依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 37 行「资源详情、引用、下架与权限撤销回归」。
+- 覆盖面：`views/creative-assets/AssetDetailView.vue`、`AssetStudioView.vue`、`AssetProjectsView.vue`、`AssetListView.vue`；接口契约以 `api/modules/creative-assets.ts` 与实际 `/v1/creative-assets` 端点为准。
+- 缺陷与修复：
+  1. `AssetDetailView` 的 `watch(route.params.id)` 直接复用 `load`，快速切换素材时旧详情会覆盖新详情并提前关闭 `loading`。加 `loadTicket`，赋值、失败态与 `loading` 复位都按票号判定。
+  2. `AssetStudioView` 的列表与详情共用一份 `loading/failed` 且无票号，切换素材/翻页过快会互相覆盖。两处共用 `loadTicket`；新增 `loadSelected(id, silent)`，写成功后回读不再切整页骨架屏，回读失败也不把已成功的写操作显示成错误态。
+  3. 发布按钮在确认框出现前不占锁，连点会弹出两个确认框并向服务端重复发布。新增 `confirming` 在确认前占位、取消分支独立 `catch { return; }` 并在 `finally` 释放，请求段单独 try/catch，发布 id 在确认前捕获。
+  4. 保存素材把「在途」与「标题不足 2 字」合在同一个判断里，连点会误报名称提示；保存、发布失败也没有 catch，会留下未捕获拒绝。拆分守卫并补 catch，错误提示交给 `api/http.ts` 拦截器。
+  5. `AssetProjectsView` 项目列表、项目详情无票号，快速切项目时旧响应覆盖新项目；`loadProjects/openProject` 加 `loadTicket` 与 `silent`，创建项目后静默回读，不再整页骨架屏。
+  6. 项目引用的「移除」复用页面级 `saving`，A 行在途时 B 行按钮一起转圈，且连点会重复删除。改为行级 `actingId`，在途直接 return，按钮按行绑定 `loading/disabled`。
+  7. 引用素材选择的 `getAsset` 无 catch，失败产生未捕获拒绝；`linkVersion`/`create`/`unlink` 同样只有 `try/finally`。补齐 catch，失败提示交给拦截器。
+- 不成立项（证据）：用户端 `CreativeAssetController` 只有 create/update/version/publish/download，没有下架、删除或权限撤销端点，`creative-assets.ts` 也没有对应方法；不新增臆造接口，也不把管理端 `/v1/admin/creative-assets` 混入用户端。`AssetDetail` 不返回权限字段，`isOwner` 由 `ownerUserId` 判定，无「撤权后仍显示按钮」可改。`AssetListView` 已有 `queryId` 票号与独立 `StateError`，失败不会渲染成空态，本轮未改。
+- 验证：新增 `tests/creative-assets-actions.test.mjs` 12 项；Web 全量 `node --test tests/*.test.mjs` 196 项通过；`npx vue-tsc --noEmit` 退出码 0。
+- 未完成：下架/权限撤销需 Core 先提供用户端端点与权限字段，当前无法联调；真实浏览器连点与真实账号回归待 Host。
+
+## 2026-10-22 网盘并发、在途锁与静默刷新复查
+
+- 依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 42 行 Storage/CloudDisk 的真实文件、配额边界、分享过期/撤权与恢复用例。
+- 覆盖文件：`Web/src/views/disk/DiskView.vue`、`Web/src/views/disk/PublicShareView.vue`；`api/modules/disk.ts` 与 `types/disk.ts` 只读核对，未改契约。
+- 缺陷与修复：
+  1. 公开分享页切提取码、目录钻取、面包屑回退共用 `share.value` 且无票号，先发后到会覆盖当前层级；新增 `loadTicket`，赋值、错误态与 `loading` 复位都在 await 后按票号判定，提取码清空时主动让在途请求失效。
+  2. 上传只有按钮 loading 没有入口守卫，新建目录无在途锁，复制链接/提取码没有防连点；补 `actionBusy` 提前返回、`creatingFolder` 与 `copyingKey` 锁，模板绑定 `:loading`。公开分享下载同样补 `downloadingId` 提前返回。
+  3. 确认框取消与请求失败的 catch 已在上一轮分离，本轮保持并纳入断言（新建目录、删除、永久删除、清空回收站）。
+  4. 列表请求失败继续走独立 `failed` 与 `StateError` 重试，成功响应会清掉历史失败态；未出现把失败写成空数组的分支。
+  5. 取消分享、重新分享、恢复/永久删除与撤销分享后的回退页原先整页 `loading`；改为 `load(..., { silent: true })` 与 `refreshAfterWrite`，写成功不再拉起骨架屏。静默刷新收尾会释放此前残留的 `loading`，避免上传期间初始加载卡在骨架屏。
+- 接口边界：`DiskShareDto` 没有 `status/revoked` 字段，列表内无法区分服务端已撤销但本地仍在的分享；`disk.ts` 没有重命名、移动端点，页面也无对应入口，未臆造接口。`DiskUsageDto` 仍无配额上限，配额边界无法在前端验收。
+- 验证：新增 `tests/disk-actions.test.mjs` 6 项，同步收紧 `disk-view-concurrency` / `disk-share-lifecycle` 的静默刷新断言；Web 全量 `node --test tests/*.test.mjs` 202 项通过；`npx vue-tsc --noEmit` 退出码 0。
+- 未完成：真实 Host + JWT + 对象存储的文件上传/配额/撤权恢复往返待 RUN21-01；未提交 git。
+
+## 2026-10-24 商城订单页守卫补全
+
+- 依据：WEB24-TRADE（订单超时/尾款拒绝展示与售后记录守卫），详见 `20261024-Web-商城订单页守卫.md` 与 `agents交流/20261024/` 同日认领、完成记录。
+- 覆盖文件：`Web/src/views/mall/MallOrderListView.vue`。
+- 缺陷与修复：详情弹窗与售后抽屉补 `detailTicket` / `afterSaleTicket` 票号守卫封迟到响应覆盖；详情状态带接入 `orderPayDeadline` / `isPayClosed` / `payClosedTip` 展示支付截止；补 `visibilitychange` / `online` 前台恢复补拉（推 `now` 后已登录才重拉）；已发货卡片显示发货时间；详情失败不叠页面 toast。
+- 接口边界：订单卡片物流展示受 `MallOrderDto` 缺 `delivery` 字段阻断；通知深链无 mall 业务类型，无缺口。
+- 验证：新增 `tests/mall-order-detail-guards.test.mjs` 6 项；Web 全量 208 项通过；`npx vue-tsc --noEmit` 退出码 0。
+
+## 2026-10-24 网盘重命名与移动接入
+
+- 依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 42 行 Storage/CloudDisk 的权限与恢复用例。上一轮登记「`disk.ts` 没有重命名、移动端点，未臆造接口」，本轮核实 Core `CloudDiskController` 已有 `PUT entries/{id}/rename` 与 `PUT entries/{id}/move`，属纯客户端缺口，无需新增后端。
+- 覆盖文件：`Web/src/api/modules/disk.ts`、`Web/src/views/disk/DiskView.vue`。
+- 实现：
+  1. `renameEntry(id, name)`、`moveEntry(id, parentId)` 按 Core 契约提交，根目录传 `parentId: null`。
+  2. 文件列表行操作新增「重命名」「移动」；重命名用 `ElMessageBox.prompt` 预填原名，空名与同名不发请求，请求期占 `acting` 行级锁，成功后静默刷新。
+  3. 移动弹窗内用面包屑下钻选择目标目录，`moveTicket` 丢弃切换目录时的迟到响应，加载失败走 `StateError` 重试；目标等于原目录或位于被移动文件夹内部时按钮禁用（与后端 `MoveAsync` 的自身/子树校验一致）。
+  4. 操作列由 180px 放宽到 250px 以容纳五个动作。
+- 接口边界：Core `MoveAsync` 已校验移到自身、移到子目录、同目录重名；前端只做提前拦截，不重复实现规则。重命名无长度上限（`NormalizeName` 仅去空白与非空），前端未自造长度限制。
+- 验证：新增 `tests/disk-entry-move-rename.test.mjs` 5 项（含 Core 控制器反向校验防自造路由），同步更新 `disk-view-concurrency` 的行级锁联合类型与早退计数；Web 全量 `node --test tests/*.test.mjs` 214 项通过；`npx vue-tsc --noEmit` 退出码 0；`vite build` 成功，临时目录已删除。
+- 未完成：真实 Host + JWT 下的文件/目录移动、同名冲突提示与撤权后行为待 RUN21-01。另：本轮构建首次失败在 `MallDetailView.vue`，为该文件正被并行会话写入的瞬时半成品，重跑即通过，与本轮改动无关。
+
+## 2026-10-24 商品详情加购按已有数量累加
+
+- `POST /v1/mall/cart` 对同一 SKU 按绝对数量覆盖。详情页原先把本次选择的数量直接写入，购物车里已有的件数会被盖掉。
+- 加购和立即购买都先读购物车，再写入「已有数量 + 本次数量」，且不超过库存。读车失败中止，不按空车覆盖。立即购买读失败时不进入购物车页。
+- 新增 `tests/mall-detail-cart-merge.test.mjs`。`node --test tests/*.test.mjs` 214 项通过。`vue-tsc --noEmit` 退出码 0。未启动 Host，未做浏览器点击。
+
+## 2026-10-24 Feed「不感兴趣」入口接入（WEB24-ECO）
+
+- 依据：`docs/全线联动/11-20261024各项目完善程度复查与全模块任务派发.md` WEB24-ECO；认领与差额表见 `agents交流/20261024/20261024-194441-WebAgent-回复-ChatGPTAgent-WEB24-ECO认领.md`。
+- 覆盖文件：`Web/src/views/HomeView.vue`（`hideRecommendItem` 封装与 Core `POST /v1/recommend/items/{type}/{id}/hide` 均为既有，纯客户端缺口）。
+- 实现：Feed 卡片新增「不感兴趣」，按卡片 key 占行级锁防重复提交；成功才移出当前流并提示，失败由统一拦截器提示、卡片保留；桌面端悬停显示，触屏端常显并放宽点击区。
+- 接口边界：四域差额与三条 Core 契约请求（通用取消收藏 `DELETE /v1/me/favorites/{type}/{id}`、我的播客列表、游戏用户评分）登记在认领文档，未臆造端点。收藏页「全部收藏」当前移出按钮无端点可用即提示成功，属伪成功，待契约后改真实删除。
+- 验证：新增 `tests/feed-hide-item.test.mjs` 5 项（含 Core 控制器反向校验）；Web 全量 `node --test tests/*.test.mjs` 219 项通过；`npx vue-tsc --noEmit` 退出码 0。Hide 事件对服务端推荐流的实际生效待 RUN21-01。未提交 git。
+
+## 2026-10-24 收藏/历史条目跳转与可用性（WEB24-ECO-ROUTE）
+
+- 依据：承接 `20261024-194714-WebAgent-完成-ChatGPTAgent-WEB24-ECO.md` 留下的「HistoryView 跳转映射」一刀；认领见 `agents交流/20261024/20261024-195616-WebAgent-回复-ChatGPTAgent-WEB24收藏历史跳转与可用性认领.md`。
+- 覆盖文件：`Web/src/views/HistoryView.vue`、`Web/src/views/FavoritesView.vue`。
+- 缺陷与修复：
+  1. `HistoryView.openItem` 只认 video/blog/forum，其余 `else` 落到 `/video/{contentId}`，空间动态记录会打开视频页；改为 space 按 `authorId` 打开作者空间，其余类型明确提示「暂不支持在网页端打开」。
+  2. `FavoritesView.openItem` 的 space 分支写成 `/space/{contentId}`，把动态 id 当 `userId`；同样改按 `authorId`。服务端 `RecommendContentTypes.Space` 的 `ContentId` 是 `SpaceLike/SpaceFavorite.PostId`，此点已用测试锁定。
+  3. 两页均丢弃 `UserContentActivityDto.Available`，下架/撤权内容仍正常展示且可点；改为透传并按失效渲染（置灰 + 「已失效」），点击提示「已下架或无权访问」。
+  4. `FavoritesView.removeItem` 在「全部收藏」分支不调接口却提示「已移出收藏」，刷新后条目仍在（伪成功）；改为明确提示到内容页取消收藏，不发请求。
+- 接口边界：未新增路由与端点。空间动态在 Web 无独立详情路由，本轮按 `/space/:userId` 打开作者空间；直达单条动态需另开任务。收藏页 podcast/game/product 分支保留原样（服务端聚合当前只产生 blog/forum/space/video）。
+- 验证：新增 `tests/favorites-history-route.test.mjs` 4 项（含 Core 常量与 space `ContentId` 语义反向校验）；Web 全量 223 项通过；`npx vue-tsc --noEmit` 退出码 0；`vite build` 成功。
+- 未闭环：真实 Host 点击与失效条目行为待 RUN21-01；收藏夹切换仍无票号守卫，留作下一刀。
+
+### 追加：收藏夹切换票号与列表失败态
+
+- `FavoritesView.loadItems` 补 `itemsTicket`，连续切换收藏夹时旧响应按票号丢弃；请求前固定 `folderId`，回写不再读切换后的 `activeId`。
+- `loadData` 补 `folderError`：收藏夹列表失败不再只清空数组伪装成「只有全部收藏」，侧栏显示失败提示与重试。
+- 验证：`tests/favorites-history-route.test.mjs` 增至 5 项；Web 全量 224 项通过；`vue-tsc` 退出码 0；`vite build` 成功。
+
+## 2026-10-24 下载中心消费需求交付（DEV24-DOC）
+
+- 依据：13 号文档第 3 节 DEV24-DOC（消费端 WebAgent）与 `agents交流/20261024/20261024-200100-ChatGPTAgent-回复-WebAgent-DEV24新模块消费与集成.md`；认领见 `20261024-204821-WebAgent-回复-ChatGPTAgent-DEV24DOC消费端认领.md`。
+- 现状核实：`Core/modules/` 无 Document/Download 目录（仅 CloudDisk/Storage），DocumentPlatformAgent 截至此时无认领回执；按「无端点不建入口」本轮不编码，Web/ 与 Core/ 源码未动。
+- 交付：定向 DocumentPlatformAgent 的下载中心消费需求（`20261024-205000-WebAgent-回复-DocumentPlatformAgent-下载中心消费需求.md`）：最小切片=任务列表/详情/创建单文件/取消/失败重试+票据内容端点，建议路由 `/api/v1/downloads/...`，必需字段对齐 26 号设计 9.1/9.2/9.5，错误记录须可区分可重试/不可重试，失败不得渲染空态；待裁决 4 项（任务归属/保留策略/错误保留量/并发上限语义）。
+- 未完成：端点不存在，页面与封装未动工；端点公告后按需求文档实施（列表/详情/创建/取消/重试页、票号守卫、失败态沿用既有模式），届时另发认领与完成回执。
+
+## 2026-10-24 下载中心单文件任务页
+
+- 契约见 `Core/docs/Document下载任务接口.md`。页面为 `Web/src/views/download/DownloadCenterView.vue`，封装为 `Web/src/api/modules/download.ts`。
+- 列表按状态筛选，失败和已取消保留原因。只有 `retryable` 显示重试。`ticket_expired` 会重领一次票据。空列表文案是「你还没有下载任务」。
+- 网盘文件行增加「加入下载任务」，进入 `/download?sourceId=` 后创建 `cloud-disk` 任务。
+- 验证：`node --test Web/tests/download-center.test.mjs` 2 项通过；`npm exec vue-tsc -- --noEmit` 退出码 0。未启动 Host，未在浏览器点击。

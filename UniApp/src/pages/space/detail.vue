@@ -15,6 +15,8 @@
           />
         </view>
 
+        <topic-chips :topics="post.topics" />
+
         <poll-card v-if="pollId" class="detail__poll" :poll-id="pollId" />
 
         <view v-if="isMine(post.userId)" class="detail__ops">
@@ -185,6 +187,7 @@ import { useMention } from '@/composables/use-mention';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
 import { timeAgo, toFileUrl } from '@/utils/format';
 import { showConfirm, showToast, toastError } from '@/utils/ui';
+import { createWriteLock } from '@/utils/write-lock';
 import { useUsersStore } from '@/stores/users';
 import { usePagedList, type ListState } from '@/composables/use-paged-list';
 
@@ -232,6 +235,8 @@ const {
   },
 });
 const reportOpen = ref(false);
+/** 点赞与收藏互不阻塞，但同一动作在途时不接受第二次触发。 */
+const postActions = createWriteLock();
 /** 收藏态下出现的「归入收藏夹」浮层开关。 */
 const folderOpen = ref(false);
 /** 详情接口只给 `favorited` 不给收藏数，所以收藏数在用户点过一次之后才显示。 */
@@ -365,21 +370,24 @@ async function toggleLike(): Promise<void> {
     return;
   }
 
-  try {
-    const result = await requestLike(postId.value);
-    post.value.liked = result.active;
-    post.value.likeCount = result.count;
-    if (result.active) {
-      // 只在真实点亮时记事件：取消动作没有对应 eventType，不伪造。
-      trackRecommendEvent({
-        contentType: RECOMMEND_CONTENT_TYPE.space,
-        contentId: postId.value,
-        eventType: RECOMMEND_EVENT_TYPE.like,
-      });
+  const target = post.value;
+  await postActions.run('like', async () => {
+    try {
+      const result = await requestLike(target.id);
+      target.liked = result.active;
+      target.likeCount = result.count;
+      if (result.active) {
+        // 只在真实点亮时记事件：取消动作没有对应 eventType，不伪造。
+        trackRecommendEvent({
+          contentType: RECOMMEND_CONTENT_TYPE.space,
+          contentId: target.id,
+          eventType: RECOMMEND_EVENT_TYPE.like,
+        });
+      }
+    } catch (error) {
+      toastError(error, '操作失败');
     }
-  } catch (error) {
-    toastError(error, '操作失败');
-  }
+  });
 }
 
 async function toggleFavorite(): Promise<void> {
@@ -387,21 +395,24 @@ async function toggleFavorite(): Promise<void> {
     return;
   }
 
-  try {
-    const result = await requestFavorite(postId.value);
-    post.value.favorited = result.active;
-    favoriteCount.value = result.count;
-    if (result.active) {
-      trackRecommendEvent({
-        contentType: RECOMMEND_CONTENT_TYPE.space,
-        contentId: postId.value,
-        eventType: RECOMMEND_EVENT_TYPE.favorite,
-      });
+  const target = post.value;
+  await postActions.run('favorite', async () => {
+    try {
+      const result = await requestFavorite(target.id);
+      target.favorited = result.active;
+      favoriteCount.value = result.count;
+      if (result.active) {
+        trackRecommendEvent({
+          contentType: RECOMMEND_CONTENT_TYPE.space,
+          contentId: target.id,
+          eventType: RECOMMEND_EVENT_TYPE.favorite,
+        });
+      }
+      showToast(result.active ? '已收藏' : '已取消收藏', 'success');
+    } catch (error) {
+      toastError(error, '操作失败');
     }
-    showToast(result.active ? '已收藏' : '已取消收藏', 'success');
-  } catch (error) {
-    toastError(error, '操作失败');
-  }
+  });
 }
 
 function focusInput(): void {

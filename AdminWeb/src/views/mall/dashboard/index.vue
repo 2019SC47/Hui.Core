@@ -4,6 +4,7 @@
     description="交易履约优先：先处理支付、发货与售后待办"
     :todos="todos"
     :loading="loading"
+    :error="partialError"
     @refresh="loadAll"
   >
     <template #insights>
@@ -38,6 +39,8 @@ const counts = reactive<Record<string, HomeCountItem>>({
   order40: newHomeCount(),
   order90: newHomeCount()
 })
+
+const partialError = computed(() => Object.values(counts).some(item => item.denied))
 
 const ORDER_STATUS_TEXT: Record<number, string> = {
   10: '待支付', 20: '待发货', 30: '已发货', 40: '已完成', 90: '已取消'

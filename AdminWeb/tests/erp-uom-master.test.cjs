@@ -1,0 +1,21 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const assert = require('node:assert/strict')
+
+const root = path.join(__dirname, '..')
+const apiSource = fs.readFileSync(path.join(root, 'src/api/erp-master.ts'), 'utf8')
+const viewSource = fs.readFileSync(path.join(root, 'src/views/erp/master/Uom.vue'), 'utf8')
+
+assert.match(apiSource, /get<ErpUomDto\[\]>\('\/admin\/erp\/uoms'/)
+assert.match(apiSource, /post<string>\('\/admin\/erp\/uoms\/save'/)
+assert.match(apiSource, /`\/admin\/erp\/uoms\/\$\{id\}`/)
+assert.match(viewSource, /getErpUomsApi/)
+assert.match(viewSource, /saveErpUomApi/)
+assert.match(viewSource, /deleteErpUomApi/)
+assert.match(viewSource, /小数位只能是 0 到 4/)
+assert.match(viewSource, /没有找到符合条件的计量单位/)
+assert.match(viewSource, /还没有计量单位/)
+assert.match(viewSource, /toUpperCase\(\)/)
+assert.doesNotMatch(viewSource, /label="主键"|prop="id"/)
+
+console.log('erp-uom-master.test.cjs passed')

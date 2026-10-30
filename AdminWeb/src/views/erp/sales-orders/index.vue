@@ -31,7 +31,7 @@
         </template>
       </el-table-column>
       <el-table-column v-if="isColVisible('客户')" label="客户" min-width="200">
-        <template #default="{ row }">{{ row.customerName ? `${row.customerName}（${row.customerCode}）` : row.customerId }}</template>
+        <template #default="{ row }">{{ row.customerName ? `${row.customerName}（${row.customerCode}）` : '—' }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('项目')" label="项目" min-width="160">
         <template #default="{ row }">{{ row.projectName ? `${row.projectName}（${row.projectNo}）` : '—' }}</template>
@@ -192,7 +192,7 @@ function emptyForm() {
 
 function uomLabel(id?: string | null): string {
   if (!id) return '—'
-  return uoms.value.find(item => item.id === id)?.name || id
+  return uoms.value.find(item => item.id === id)?.name || '—'
 }
 
 function addLine() {

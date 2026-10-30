@@ -63,7 +63,7 @@
     <div class="card" style="margin-bottom:16px;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <div style="display:flex; gap:10px;">
-          <input type="text" class="input" placeholder="输入入库单号 GR 或采购单 PO..." style="width:260px;">
+          <input aria-label="输入入库单号 GR 或采购单 PO..." type="text" class="input" placeholder="输入入库单号 GR 或采购单 PO..." style="width:260px;">
           <button class="btn primary" onclick="AsterUI.toast('单据检索完毕', 'info')">查询</button>
         </div>
         <div style="display:flex; gap:10px;">
@@ -77,7 +77,7 @@
       <table class="data-table" style="width:100%;">
         <thead>
           <tr>
-            <th style="width:40px;"><input type="checkbox" checked></th>
+            <th style="width:40px;"><input type="checkbox" aria-label="全选入库验收单" checked></th>
             <th>入库验收单号</th>
             <th>关联采购单 (PO)</th>
             <th>物料名称与技术规范</th>
@@ -90,7 +90,7 @@
         </thead>
         <tbody>
           <tr>
-            <td><input type="checkbox" checked></td>
+            <td><input type="checkbox" aria-label="选择入库验收单 GR-20261005-0012" checked></td>
             <td><code>GR-20261005-0012</code></td>
             <td><code>PO-20260920-881</code></td>
             <td><strong>工业伺服驱动板卡 Rev-C</strong></td>
@@ -101,7 +101,7 @@
             <td><button class="btn small" onclick="AsterUI.toast('已打开入库质检详情单', 'info')">详情</button></td>
           </tr>
           <tr>
-            <td><input type="checkbox" checked></td>
+            <td><input type="checkbox" aria-label="选择入库验收单 GR-20261006-0034" checked></td>
             <td><code>GR-20261006-0034</code></td>
             <td><code>PO-20260928-912</code></td>
             <td><strong>高精度光电旋转编码器</strong></td>
@@ -112,7 +112,7 @@
             <td><button class="btn small" onclick="AsterUI.toast('已打开入库质检详情单', 'info')">详情</button></td>
           </tr>
           <tr>
-            <td><input type="checkbox" checked></td>
+            <td><input type="checkbox" aria-label="选择入库验收单 GR-20261007-0003" checked></td>
             <td><code>GR-20261007-0003</code></td>
             <td><code>PO-20261001-945</code></td>
             <td><strong>高强度屏蔽信号线缆 (50m)</strong></td>

@@ -10,7 +10,10 @@ let observer: ResizeObserver | null = null
 
 function render() {
   if (!root.value) return
-  chart ||= echarts.init(root.value)
+  // 整屏会被 ScaleBox 放大到 2K/4K，canvas 位图必须预留更高像素密度，否则扇形与图例发虚
+  chart ||= echarts.init(root.value, undefined, {
+    devicePixelRatio: Math.max(window.devicePixelRatio || 1, 2)
+  })
   chart.setOption({
     animationDuration: 450,
     tooltip: { trigger: 'item' },
@@ -40,4 +43,9 @@ onBeforeUnmount(() => {
 })
 </script>
 
-<template><div ref="root" class="status-chart"></div></template>
+<template>
+  <div class="status-chart">
+    <div ref="root" class="status-chart__canvas"></div>
+    <p v-if="!data.length" class="status-chart__empty">暂无数据</p>
+  </div>
+</template>

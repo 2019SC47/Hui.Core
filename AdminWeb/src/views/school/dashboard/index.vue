@@ -18,6 +18,7 @@
     </header>
 
     <template v-if="schoolId">
+      <el-alert v-if="partialError" title="部分统计数据加载失败，数值显示为 —，可点击右上角刷新重试。" type="warning" :closable="false" show-icon />
       <!-- 待处理 -->
       <section class="home-panel">
         <header class="panel-head"><h3>待处理</h3></header>
@@ -82,7 +83,10 @@
               <el-tag v-for="reason in row.reasons" :key="reason" size="small" type="danger" effect="plain" class="reason-tag">{{ reason }}</el-tag>
             </template>
           </el-table-column>
-          <template #empty><EmptyState description="当前阈值下无预警学生" /></template>
+          <template #empty>
+            <ErrorState v-if="warningError" @retry="loadWarnings" />
+            <EmptyState v-else description="当前阈值下无预警学生" />
+          </template>
         </el-table>
       </section>
 
@@ -118,7 +122,10 @@
           <el-table-column prop="studentCount" label="学生" width="80" align="right" />
           <el-table-column prop="courseCount" label="课程" width="80" align="right" />
           <el-table-column prop="teachingClassCount" label="教学班" width="90" align="right" />
-          <template #empty><EmptyState description="当前学校暂无院系数据" /></template>
+          <template #empty>
+            <ErrorState v-if="deptError" @retry="loadDepartmentStats" />
+            <EmptyState v-else description="当前学校暂无院系数据" />
+          </template>
         </el-table>
       </section>
 
@@ -143,6 +150,7 @@ import {
 } from '@/api/school-affairs'
 import { loadSchoolOptions, getTermOptionsApi, type SchoolDto, type SchoolOptionDto } from '@/api/school-base'
 import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 
 const router = useRouter()
 const schools = ref<SchoolDto[]>([])
@@ -156,7 +164,10 @@ const termOperation = ref<SchoolTermOperationDto | null>(null)
 const departmentStats = ref<SchoolDepartmentStatsDto[]>([])
 const warnings = ref<SchoolStudentWarningDto[]>([])
 const deptLoading = ref(false)
+const deptError = ref(false)
 const warningLoading = ref(false)
+const warningError = ref(false)
+const partialError = ref(false)
 
 const absenceThreshold = ref(3)
 const failedCourseThreshold = ref(2)
@@ -198,23 +209,34 @@ async function searchTerms(keyword = '') {
 /** 学期切换只影响学期口径的运行/院系/预警三段 */
 async function loadTermScoped() {
   if (!schoolId.value) return
+  partialError.value = false
   await Promise.all([loadTermOperation(), loadDepartmentStats(), loadWarnings()])
 }
 
 async function loadAll() {
   if (!schoolId.value) return
-  const overview = getSchoolDashboardApi(schoolId.value).then(result => { dashboard.value = result }).catch(() => { dashboard.value = null })
+  const overview = getSchoolDashboardApi(schoolId.value).then(result => { dashboard.value = result }).catch(() => {
+    dashboard.value = null
+    partialError.value = true
+  })
   await Promise.all([overview, loadTermScoped()])
 }
 
 async function loadTermOperation() {
-  termOperation.value = await getDashboardTermOperationApi(schoolId.value, termId.value).catch(() => null)
+  termOperation.value = await getDashboardTermOperationApi(schoolId.value, termId.value).catch(() => {
+    partialError.value = true
+    return null
+  })
 }
 
 async function loadDepartmentStats() {
   deptLoading.value = true
+  deptError.value = false
   try {
-    departmentStats.value = await getDashboardDepartmentStatsApi(schoolId.value, termId.value).catch(() => [])
+    departmentStats.value = await getDashboardDepartmentStatsApi(schoolId.value, termId.value).catch(() => {
+      deptError.value = true
+      return []
+    })
   } finally {
     deptLoading.value = false
   }
@@ -222,11 +244,15 @@ async function loadDepartmentStats() {
 
 async function loadWarnings() {
   warningLoading.value = true
+  warningError.value = false
   try {
     warnings.value = await getDashboardStudentWarningsApi({
       schoolId: schoolId.value, termId: termId.value || null,
       absenceThreshold: absenceThreshold.value, failedCourseThreshold: failedCourseThreshold.value
-    }).catch(() => [])
+    }).catch(() => {
+      warningError.value = true
+      return []
+    })
   } finally {
     warningLoading.value = false
   }

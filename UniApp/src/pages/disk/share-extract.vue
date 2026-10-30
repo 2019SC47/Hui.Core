@@ -114,10 +114,23 @@ const downloadingId = ref('');
 const rootIsFolder = computed(() => share.value?.root.entryType === DISK_ENTRY_TYPE.folder);
 const rows = computed(() => (rootIsFolder.value ? (share.value?.entries ?? []) : []));
 const rootIcon = computed(() => (rootIsFolder.value ? 'hui-icon--folder' : iconClassOf(share.value!.root)));
+const expired = computed(() => {
+  const expiresAt = share.value?.expiresAt;
+  if (!expiresAt) {
+    return false;
+  }
+
+  const expiresTime = Date.parse(expiresAt);
+
+  return Number.isFinite(expiresTime) && expiresTime <= Date.now();
+});
 const expireText = computed(() => {
   const expiresAt = share.value?.expiresAt;
+  if (!expiresAt) {
+    return '长期有效';
+  }
 
-  return expiresAt ? `${timeUntil(expiresAt)}失效` : '长期有效';
+  return expired.value ? '已过期' : `${timeUntil(expiresAt)}失效`;
 });
 
 function isFolder(entry: DiskEntry): boolean {
@@ -146,19 +159,34 @@ function iconClassOf(entry: DiskEntry): string {
   return 'hui-icon--doc';
 }
 
-async function fetchEntries(parentId?: string): Promise<boolean> {
+/** 提取码切换、重复提取或钻取返回时，只有最后一次请求能写界面。 */
+let loadTicket = 0;
+
+async function requestShare(
+  parentId: string | undefined,
+  apply: (result: PublicDiskShare) => void,
+  onFailure: () => void
+): Promise<void> {
+  const ticket = ++loadTicket;
   state.value = 'loading';
   try {
-    share.value = await getPublicShare(token.value, parentId);
+    const result = await getPublicShare(token.value, parentId);
+    if (ticket !== loadTicket) {
+      return;
+    }
 
-    return true;
+    apply(result);
+    state.value = 'ready';
   } catch (error) {
+    if (ticket !== loadTicket) {
+      return;
+    }
+
     // 失效、被撤销、目录越界的文案由 Core 给出，直接落到错误态而不是换成笼统提示。
     errorText.value = error instanceof Error && error.message ? error.message : '分享读取失败';
     share.value = null;
+    onFailure();
     state.value = 'error';
-
-    return false;
   }
 }
 
@@ -171,15 +199,27 @@ async function load(): Promise<void> {
     return;
   }
 
-  if (!(await fetchEntries())) {
-    trail.value = [];
+  await requestShare(
+    undefined,
+    (result) => {
+      share.value = result;
+      trail.value = result.root.entryType === DISK_ENTRY_TYPE.folder ? [result.root] : [];
+    },
+    () => {
+      trail.value = [];
+    }
+  );
+}
 
-    return;
+/** 过期后不再发浏览/下载请求，避免把服务端 403 当成普通网络失败。 */
+function blockIfExpired(): boolean {
+  if (!expired.value) {
+    return false;
   }
 
-  const root = share.value!.root;
-  trail.value = root.entryType === DISK_ENTRY_TYPE.folder ? [root] : [];
-  state.value = 'ready';
+  showToast('分享已过期，文件不再允许下载');
+
+  return true;
 }
 
 function submit(): void {
@@ -204,31 +244,43 @@ function submit(): void {
 }
 
 async function openFolder(entry: DiskEntry): Promise<void> {
-  if (state.value === 'loading') {
+  if (state.value === 'loading' || blockIfExpired()) {
     return;
   }
 
-  if (await fetchEntries(entry.id)) {
-    trail.value = [...trail.value, entry];
-    state.value = 'ready';
-  }
+  await requestShare(
+    entry.id,
+    (result) => {
+      share.value = result;
+      trail.value = [...trail.value, entry];
+    },
+    () => undefined
+  );
 }
 
 /** 面包屑回退：depth 0 是分享根（不带 parentId），其后是各级目录本身。 */
 async function goToDepth(depth: number): Promise<void> {
-  if (state.value === 'loading' || depth < 0 || depth >= trail.value.length) {
+  if (state.value === 'loading' || depth < 0 || depth >= trail.value.length || blockIfExpired()) {
     return;
   }
 
   const node = trail.value[depth];
 
-  if (await fetchEntries(depth === 0 ? undefined : node.id)) {
-    trail.value = trail.value.slice(0, depth + 1);
-    state.value = 'ready';
-  }
+  await requestShare(
+    depth === 0 ? undefined : node.id,
+    (result) => {
+      share.value = result;
+      trail.value = trail.value.slice(0, depth + 1);
+    },
+    () => undefined
+  );
 }
 
 function open(entry: DiskEntry): void {
+  if (blockIfExpired()) {
+    return;
+  }
+
   if (isFolder(entry)) {
     void openFolder(entry);
 
@@ -252,14 +304,15 @@ function openDownloaded(entry: DiskEntry, filePath: string): void {
     filePath,
     showMenu: true,
     fail: () => {
-      showToast('已保存到本地，该平台不支持预览此类型文件');
+      // 临时文件不会持久化，不能提示已保存，否则用户会误以为文件已落到本地
+      showToast('当前离线文件仅临时缓存，且该平台不支持预览此类型');
     },
   });
   // #endif
 }
 
 async function download(entry: DiskEntry): Promise<void> {
-  if (downloadingId.value) {
+  if (downloadingId.value || blockIfExpired()) {
     return;
   }
 

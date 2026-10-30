@@ -21,28 +21,39 @@ export function usePagedList<T>(
   let pageIndex = 0;
   // van-list 先通过 v-model 把 loading 置 true 再 emit load，用 loading 做重入判断会吃掉每一次翻页请求
   let busy = false;
+  // 目录/筛选切换后，上一轮在途请求的响应不能再写进当前列表
+  let ticket = 0;
 
   async function load() {
     if (busy || finished.value) {
       return;
     }
+    const current = ticket;
     busy = true;
     loading.value = true;
     error.value = false;
     try {
       const result = await loader(pageIndex + 1, pageSize);
+      if (current !== ticket) {
+        return;
+      }
       items.value.push(...result.items);
       totalCount.value = result.totalCount;
       pageIndex = result.pageIndex;
       finished.value = result.items.length === 0 || items.value.length >= result.totalCount;
     } catch {
       // 只置 error：van-list 的"加载失败，点击重试"依赖 error 复位后重新 check，finished 一起置 true 会让重试失效
-      error.value = true;
+      if (current === ticket) {
+        error.value = true;
+      }
     } finally {
-      loading.value = false;
-      busy = false;
-      loaded.value = true;
-      refreshing.value = false;
+      // 迟到响应连 loading / refreshing 也不能收尾，否则会把新一轮请求的加载态提前关掉
+      if (current === ticket) {
+        loading.value = false;
+        busy = false;
+        loaded.value = true;
+        refreshing.value = false;
+      }
     }
   }
 
@@ -54,12 +65,16 @@ export function usePagedList<T>(
     const keepDepth = options.keepDepth === true;
     const pages = keepDepth ? Math.max(1, Math.ceil(items.value.length / pageSize)) : 1;
     const toTail = keepDepth && finished.value;
+    ticket += 1;
+    const current = ticket;
+    // 旧请求仍在途时也要立刻为新目录让路，结果由票号决定是否采用
+    busy = false;
     pageIndex = 0;
     items.value = [];
     finished.value = false;
     error.value = false;
     await load();
-    while ((pageIndex < pages || toTail) && !finished.value && !error.value) {
+    while (current === ticket && (pageIndex < pages || toTail) && !finished.value && !error.value) {
       await load();
     }
   }

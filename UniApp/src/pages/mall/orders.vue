@@ -75,6 +75,7 @@ import { listOrders, ORDER_STATUS, ORDER_STATUS_TEXT, type MallOrder } from '@/a
 import { usePagedList } from '@/composables/use-paged-list';
 import { toFileUrl, formatTime } from '@/utils/format';
 import { formatCountdown, formatMoney } from '@/utils/mall';
+import { orderPayRemainingSeconds } from '@/utils/mall-pay';
 import { afterSaleMarkText, afterSaleStatusChipClass } from '@/utils/mall-after-sale';
 import { navigateTo } from '@/utils/navigate';
 import { toastError } from '@/utils/ui';
@@ -124,14 +125,13 @@ function statusChipClass(status: number): string {
   return 'is-warn';
 }
 
-/** 待付款与待付尾款都按 expireAt 倒计时；尾款阶段的 expireAt 即 Core 写入的尾款截止时间。 */
+/** 待付款与待付尾款共用同一截止口径；尾款阶段的 expireAt 即 Core 写入的尾款截止时间。 */
 function countdownText(order: MallOrder): string {
-  const payableStage = order.orderStatus === ORDER_STATUS.pendingPayment || order.orderStatus === ORDER_STATUS.pendingFinal;
-  if (!payableStage || !order.expireAt) {
+  const left = orderPayRemainingSeconds(order, nowTick.value);
+  if (left == null) {
     return '';
   }
 
-  const left = (Date.parse(order.expireAt) - nowTick.value) / 1000;
   if (left <= 0) {
     return '处理中...';
   }
@@ -164,12 +164,11 @@ function startTicker(): void {
   timer = setInterval(() => {
     nowTick.value = Date.now();
 
-    const hasExpired = items.value.some(
-      (order) =>
-        (order.orderStatus === ORDER_STATUS.pendingPayment || order.orderStatus === ORDER_STATUS.pendingFinal) &&
-        order.expireAt &&
-        Date.parse(order.expireAt) <= nowTick.value
-    );
+    const hasExpired = items.value.some((order) => {
+      const left = orderPayRemainingSeconds(order, nowTick.value);
+
+      return left != null && left <= 0;
+    });
 
     // 超时关闭由服务端 Job 执行，前端只刷新拿最终状态，不本地置为已取消。
     if (hasExpired && !expiredRefreshed) {

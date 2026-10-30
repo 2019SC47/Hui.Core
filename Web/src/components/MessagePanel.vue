@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { getReceivedRequests } from '@/api/modules/social';
@@ -49,8 +49,23 @@ watch(() => auth.isLogin, (val) => {
   if (val) loadCounts();
 });
 
+// 面板常驻头部，标签页在后台期间收到的消息不会推送过来；
+// 切回前台或断网恢复时补拉，否则角标要等到用户切路由才更新。
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    void loadCounts();
+  }
+}
+
 onMounted(() => {
   if (auth.isLogin) loadCounts();
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('online', handleVisibilityChange);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+  window.removeEventListener('online', handleVisibilityChange);
 });
 </script>
 

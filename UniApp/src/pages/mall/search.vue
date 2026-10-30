@@ -69,6 +69,23 @@ const { items, state, errorText, loadingMore, finished, load, loadMore } = usePa
 
 const hasQuery = computed(() => Boolean(keyword.value || activeCategoryId.value || activeIpId.value));
 
+/** 同一查询已在途时不再重复整页重拉；数据正确性由分页 composable 的票号保证。 */
+let pendingQuery = '';
+
+function queryKey(): string {
+  return [keyword.value, activeCategoryId.value, activeIpId.value].join('|');
+}
+
+async function reload(): Promise<void> {
+  const nextQuery = queryKey();
+  if (state.value === 'loading' && nextQuery === pendingQuery) {
+    return;
+  }
+
+  pendingQuery = nextQuery;
+  await load(true).catch(() => undefined);
+}
+
 const filterChip = computed(() => {
   if (activeIpId.value) {
     return `IP：${filterName.value || '系列专区'}`;
@@ -80,10 +97,6 @@ const filterChip = computed(() => {
 
   return '';
 });
-
-async function reload(): Promise<void> {
-  await load(true).catch(() => undefined);
-}
 
 function applySearch(): void {
   keyword.value = keywordInput.value.trim();
@@ -108,15 +121,14 @@ onLoad((query) => {
   activeCategoryId.value = query?.categoryId ?? '';
   activeIpId.value = query?.ipId ?? '';
 
+  // 两个筛选名并行写同一个 ref 会互踩；胶囊优先显示 IP，无 ipId 时才需要分类名。
   if (activeIpId.value) {
     listIps()
       .then((list) => {
         filterName.value = list.find((ip) => ip.id === activeIpId.value)?.name ?? '';
       })
       .catch(() => undefined);
-  }
-
-  if (activeCategoryId.value) {
+  } else if (activeCategoryId.value) {
     listCategories()
       .then((list) => {
         filterName.value = list.find((cat) => cat.id === activeCategoryId.value)?.name ?? '';

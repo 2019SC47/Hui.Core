@@ -18,7 +18,7 @@
         <text class="recycle__count">{{ list.length }} 个条目</text>
         <view class="recycle__clear" hover-class="hui-press" @tap="empty">
           <view class="hui-glyph is-xs recycle__clear-icon icon-shanchu" />
-          <text class="recycle__clear-text">清空回收站</text>
+          <text class="recycle__clear-text">{{ clearingRecycle ? '清空中…' : '清空回收站' }}</text>
         </view>
       </view>
 
@@ -34,8 +34,12 @@
               <text class="hui-chip is-pill row__tag">删除于 {{ timeAgo(entry.deletedAt) }}</text>
             </view>
           </view>
-          <view class="row__op" hover-class="hui-press" @tap="restore(entry)">还原</view>
-          <view class="row__op row__op--danger" hover-class="hui-press" @tap="destroy(entry)">彻底删除</view>
+          <view class="row__op" hover-class="hui-press" @tap="restore(entry)">
+            {{ acting?.id === entry.id && acting.kind === 'restore' ? '还原中…' : '还原' }}
+          </view>
+          <view class="row__op row__op--danger" hover-class="hui-press" @tap="destroy(entry)">
+            {{ acting?.id === entry.id && acting.kind === 'destroy' ? '删除中…' : '彻底删除' }}
+          </view>
         </view>
       </view>
     </state-block>
@@ -60,61 +64,103 @@ import { showConfirm, showToast, toastError } from '@/utils/ui';
 const list = ref<DiskEntry[]>([]);
 const state = ref<'loading' | 'ready' | 'empty' | 'error'>('loading');
 const errorText = ref('加载失败');
-const busy = ref(false);
+/** 行级在途标记：同一行同时只允许一个写操作，还原与彻底删除互不占用对方的按钮。 */
+const acting = ref<{ id: string; kind: 'restore' | 'destroy' } | null>(null);
+const clearingRecycle = ref(false);
+
+let loadTicket = 0;
 
 async function loadAll(): Promise<void> {
+  const ticket = ++loadTicket;
   state.value = 'loading';
   try {
     const rows = await listRecycleBin();
+    if (ticket !== loadTicket) {
+      return;
+    }
+
     list.value = rows;
     state.value = rows.length ? 'ready' : 'empty';
   } catch (error) {
+    if (ticket !== loadTicket) {
+      return;
+    }
+
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
     state.value = 'error';
   }
 }
 
-async function run(action: () => Promise<void>, successText: string, fallback: string): Promise<void> {
-  if (busy.value) {
-    return;
-  }
-
-  busy.value = true;
-  try {
-    await action();
-    showToast(successText, 'success');
-    await loadAll();
-  } catch (error) {
-    toastError(error, fallback);
-  } finally {
-    busy.value = false;
+function dropEntry(id: string): void {
+  list.value = list.value.filter((item) => item.id !== id);
+  if (!list.value.length) {
+    state.value = 'empty';
   }
 }
 
-function restore(entry: DiskEntry): void {
-  void run(() => restoreEntry(entry.id), '已还原', '还原失败');
+async function restore(entry: DiskEntry): Promise<void> {
+  if (acting.value || clearingRecycle.value) {
+    return;
+  }
+
+  acting.value = { id: entry.id, kind: 'restore' };
+  try {
+    await restoreEntry(entry.id);
+    showToast('已还原', 'success');
+    dropEntry(entry.id);
+  } catch (error) {
+    toastError(error, '还原失败');
+  } finally {
+    acting.value = null;
+  }
 }
 
 async function destroy(entry: DiskEntry): Promise<void> {
-  const accepted = await showConfirm(`「${entry.name}」将从网盘彻底删除，无法恢复。`, '彻底删除');
-  if (!accepted) {
+  if (acting.value || clearingRecycle.value) {
     return;
   }
 
-  void run(() => permanentlyDeleteEntry(entry.id), '已删除', '删除失败');
+  // 锁先占住确认框：连点不能在多个确认框里各提交一次。
+  acting.value = { id: entry.id, kind: 'destroy' };
+  const accepted = await showConfirm(`「${entry.name}」将从网盘彻底删除，无法恢复。`, '彻底删除');
+  if (!accepted) {
+    acting.value = null;
+    return;
+  }
+
+  try {
+    await permanentlyDeleteEntry(entry.id);
+    showToast('已删除', 'success');
+    dropEntry(entry.id);
+  } catch (error) {
+    toastError(error, '删除失败');
+  } finally {
+    acting.value = null;
+  }
 }
 
 async function empty(): Promise<void> {
-  if (!list.value.length) {
+  if (clearingRecycle.value || acting.value || !list.value.length) {
     return;
   }
 
+  clearingRecycle.value = true;
   const accepted = await showConfirm(`回收站里的 ${list.value.length} 个条目会全部彻底删除，无法恢复。`, '清空回收站');
   if (!accepted) {
+    clearingRecycle.value = false;
     return;
   }
 
-  void run(() => emptyRecycleBin(), '已清空', '清空失败');
+  try {
+    await emptyRecycleBin();
+    showToast('已清空', 'success');
+    list.value = [];
+    state.value = 'empty';
+  } catch (error) {
+    toastError(error, '清空失败');
+  } finally {
+    clearingRecycle.value = false;
+  }
 }
 
 let loaded = false;

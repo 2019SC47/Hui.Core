@@ -6,7 +6,14 @@ import PageContainer from '@/components/PageContainer.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
-import { createFeedback, getFeedbacks, type FeedbackInput, type FeedbackSummary } from '@/api/modules/feedback';
+import {
+  createFeedback,
+  getFeedbacks,
+  getProductLabel,
+  getStatusLabel,
+  type FeedbackInput,
+  type FeedbackSummary,
+} from '@/api/modules/feedback';
 
 const router = useRouter();
 const loading = ref(true);
@@ -55,15 +62,33 @@ async function submit() {
   }
 }
 
+function typeLabel(type: string): string {
+  switch (type) {
+    case 'bug':
+      return '问题反馈';
+    case 'feature':
+      return '功能建议';
+    case 'experience':
+      return '体验改进';
+    default:
+      return type;
+  }
+}
+
 onMounted(load);
 </script>
 
 <template>
   <PageContainer>
     <div class="feedback-header">
-      <div>
+      <div class="header-info">
         <h1>意见反馈</h1>
-        <p>提交产品问题或改进建议，你的反馈仅对本人和平台管理人员可见。</p>
+        <p>提交产品问题或改进建议。你的私有反馈仅对本人与平台管理人员可见；功能建议可自主决定是否公开至建议榜。</p>
+      </div>
+      <div class="header-action">
+        <el-button type="primary" plain @click="router.push('/feedback/board')">
+          浏览产品建议榜 →
+        </el-button>
       </div>
     </div>
 
@@ -73,9 +98,19 @@ onMounted(load);
         <el-form-item label="反馈类型">
           <el-radio-group v-model="form.type">
             <el-radio value="bug">问题反馈</el-radio>
-            <el-radio value="feature">功能建议</el-radio>
+            <el-radio value="feature">功能建议（支持公开至建议榜投票）</el-radio>
             <el-radio value="experience">体验改进</el-radio>
           </el-radio-group>
+        </el-form-item>
+        <el-form-item label="所属产品">
+          <el-select v-model="form.productCode" style="width: 220px">
+            <el-option label="互联网 Web" value="web" />
+            <el-option label="移动应用 App" value="app" />
+            <el-option label="游戏 ProjectEve" value="game" />
+            <el-option label="桌面客户端" value="desktop" />
+            <el-option label="管理后台" value="adminweb" />
+            <el-option label="平台核心接口" value="core_api" />
+          </el-select>
         </el-form-item>
         <el-form-item label="标题" required>
           <el-input v-model="form.title" maxlength="200" show-word-limit placeholder="简要描述问题或建议" />
@@ -93,24 +128,146 @@ onMounted(load);
       <StateError v-else-if="failed" message="反馈列表加载失败" @retry="load" />
       <StateEmpty v-else-if="feedbacks.length === 0" description="暂无反馈记录" />
       <div v-else class="feedback-list">
-        <button v-for="item in feedbacks" :key="item.id" class="feedback-item" type="button" @click="router.push(`/feedback/${item.id}`)">
-          <span class="feedback-item-title">{{ item.title }}</span>
-          <span>{{ item.status }} · {{ new Date(item.createdAt).toLocaleDateString() }}</span>
+        <button
+          v-for="item in feedbacks"
+          :key="item.id"
+          class="feedback-item"
+          type="button"
+          @click="router.push(`/feedback/${item.id}`)"
+        >
+          <div class="feedback-item-main">
+            <div class="item-title-row">
+              <span class="feedback-item-title">{{ item.title }}</span>
+              <el-tag size="small" effect="plain">{{ typeLabel(item.type) }}</el-tag>
+              <el-tag v-if="item.isPublic" size="small" type="success" effect="plain">
+                建议榜 · 赞同 {{ item.voteCount ?? 0 }}
+              </el-tag>
+            </div>
+            <div class="item-sub">
+              <span>{{ getProductLabel(item.productCode) }}</span>
+            </div>
+          </div>
+          <div class="feedback-item-status">
+            <span class="status-text">{{ getStatusLabel(item.status) }}</span>
+            <span class="date-text">{{ new Date(item.createdAt).toLocaleDateString() }}</span>
+          </div>
         </button>
-        <el-pagination v-if="totalCount > 20" v-model:current-page="pageIndex" :page-size="20" :total="totalCount" layout="prev, pager, next" @current-change="load" />
+        <el-pagination
+          v-if="totalCount > 20"
+          v-model:current-page="pageIndex"
+          :page-size="20"
+          :total="totalCount"
+          layout="prev, pager, next"
+          @current-change="load"
+        />
       </div>
     </section>
   </PageContainer>
 </template>
 
 <style scoped>
-.feedback-header { margin-bottom: 24px; }
-.feedback-header h1 { font-size: 24px; margin: 0 0 8px; }
-.feedback-header p { color: var(--el-text-color-secondary); margin: 0; }
-.feedback-panel { border: 1px solid var(--el-border-color-light); border-radius: 8px; padding: 24px; margin-bottom: 20px; }
-.feedback-panel h2 { font-size: 18px; margin: 0 0 20px; }
-.feedback-list { display: flex; flex-direction: column; gap: 8px; }
-.feedback-item { background: transparent; width: 100%; border: 1px solid var(--el-border-color-light); padding: 14px; text-align: left; border-radius: 6px; display: flex; justify-content: space-between; gap: 16px; cursor: pointer; color: var(--el-text-color-regular); }
-.feedback-item:hover { border-color: var(--el-color-primary); }
-.feedback-item-title { font-weight: 600; color: var(--el-text-color-primary); }
+.feedback-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.feedback-header h1 {
+  font-size: 24px;
+  margin: 0 0 8px;
+  color: var(--el-text-color-primary);
+}
+
+.feedback-header p {
+  color: var(--el-text-color-secondary);
+  margin: 0;
+  font-size: 14px;
+}
+
+.feedback-panel {
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
+  padding: 24px;
+  margin-bottom: 20px;
+  background: var(--el-bg-color);
+}
+
+.feedback-panel h2 {
+  font-size: 18px;
+  margin: 0 0 20px;
+  color: var(--el-text-color-primary);
+}
+
+.feedback-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.feedback-item {
+  background: transparent;
+  width: 100%;
+  border: 1px solid var(--el-border-color-light);
+  padding: 14px 18px;
+  text-align: left;
+  border-radius: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  cursor: pointer;
+  color: var(--el-text-color-regular);
+  transition: all 0.2s ease;
+}
+
+.feedback-item:hover {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+}
+
+.feedback-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.item-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.feedback-item-title {
+  font-weight: 600;
+  color: var(--el-text-color-primary);
+  font-size: 15px;
+}
+
+.item-sub {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.feedback-item-status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+
+.status-text {
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.date-text {
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
 </style>

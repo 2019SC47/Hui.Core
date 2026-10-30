@@ -82,7 +82,7 @@
           <text class="sheet__title hui-ellipsis">{{ actionEntry.name }}</text>
           <view v-if="!isFolder(actionEntry)" class="sheet__item" hover-class="hui-press" @tap="download(actionEntry)">
             <view class="hui-icon sheet__item-icon hui-icon--download" />
-            <text class="sheet__item-text">下载</text>
+            <text class="sheet__item-text">{{ downloadingId === actionEntry.id ? '下载中…' : '下载' }}</text>
           </view>
           <view class="sheet__item" hover-class="hui-press" @tap="rename(actionEntry)">
             <view class="hui-icon sheet__item-icon hui-icon--edit" />
@@ -180,6 +180,7 @@ import {
   type DiskEntry,
   type DiskUsage,
 } from '@/api/disk';
+import { PAGE_SIZE } from '@/config';
 import { chooseFiles, type PickedFile } from '@/platform';
 import { usePagedList } from '@/composables/use-paged-list';
 import { currentUserId, requireLogin } from '@/utils/auth-guard';
@@ -202,8 +203,10 @@ const {
   errorText,
   loadingMore,
   finished,
-  load,
+  pageIndex,
+  totalCount,
   loadMore,
+  replaceItems,
 } = usePagedList((pageIndex, pageSize) =>
   pageEntries(pageIndex, pageSize, parentId.value ? { parentId: parentId.value } : undefined)
 );
@@ -211,6 +214,9 @@ const {
 const createOpen = ref(false);
 const actionEntry = ref<DiskEntry | null>(null);
 const moveTarget = ref<DiskEntry | null>(null);
+/** 行级在途标记：同一行同时只允许一个写操作，连点会重复提交。 */
+const acting = ref<{ id: string; kind: 'remove' } | null>(null);
+const downloadingId = ref('');
 /** 移动面板当前所在路径，空数组即根目录。 */
 const movePath = ref<Array<{ id: string; name: string }>>([]);
 const moveFolders = ref<DiskEntry[]>([]);
@@ -262,22 +268,57 @@ function iconClassOf(entry: DiskEntry): string {
   return 'hui-icon--doc';
 }
 
-/** 重载当前目录：分页回到第一页；重命名 / 移动 / 删除后只刷这一页，不整页乱跳。 */
-async function loadAll(): Promise<void> {
-  usageFailed.value = false;
-  try {
-    await load(true);
-  } catch {
-    /* 列表错误态已展示，不再叠 toast */
-  }
+/** 目录、容量与写后刷新共用票号：迟到的请求不能再覆盖后一次加载的结果。 */
+let loadTicket = 0;
 
+async function loadEntries(ticket: number, index: number): Promise<void> {
+  state.value = 'loading';
   try {
-    usage.value = await getUsage();
+    const page = await pageEntries(index, PAGE_SIZE, parentId.value ? { parentId: parentId.value } : undefined);
+    if (ticket !== loadTicket) {
+      return;
+    }
+
+    replaceItems(page.items);
+    totalCount.value = page.totalCount;
+    finished.value = page.items.length === 0 || page.items.length >= page.totalCount;
+    pageIndex.value = index + 1;
+  } catch (error) {
+    if (ticket !== loadTicket) {
+      return;
+    }
+
+    errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
+    state.value = 'error';
+  }
+}
+
+async function loadUsage(ticket: number): Promise<void> {
+  try {
+    const usageDto = await getUsage();
+    if (ticket !== loadTicket) {
+      return;
+    }
+    usage.value = usageDto;
   } catch {
     // 容量信息拉不到不影响文件浏览，顶栏降级为不可用而不是让整页报错。
+    if (ticket !== loadTicket) {
+      return;
+    }
     usage.value = null;
     usageFailed.value = true;
   }
+}
+
+/** 重载当前目录：分页回到第一页；重命名 / 移动 / 删除后只刷这一页，不整页乱跳。 */
+async function loadAll(): Promise<void> {
+  const ticket = ++loadTicket;
+  usageFailed.value = false;
+  await loadEntries(ticket, 1);
+  if (ticket !== loadTicket) {
+    return;
+  }
+  await loadUsage(ticket);
 }
 
 function closeSheets(): void {
@@ -356,6 +397,11 @@ async function createNewFolder(): Promise<void> {
 }
 
 async function download(entry: DiskEntry): Promise<void> {
+  if (downloadingId.value) {
+    return;
+  }
+
+  downloadingId.value = entry.id;
   showLoading('下载中');
   try {
     const filePath = await downloadEntry(entry);
@@ -364,6 +410,8 @@ async function download(entry: DiskEntry): Promise<void> {
   } catch (error) {
     hideLoading();
     toastError(error, '下载失败');
+  } finally {
+    downloadingId.value = '';
   }
 }
 
@@ -381,7 +429,8 @@ function openDownloaded(entry: DiskEntry, filePath: string): void {
     filePath,
     showMenu: true,
     fail: () => {
-      showToast('已保存到本地，该平台不支持预览此类型文件');
+      // 临时文件不会持久化，不能提示已保存，否则用户会误以为文件已落到本地
+      showToast('当前离线文件仅临时缓存，且该平台不支持预览此类型');
     },
   });
   // #endif
@@ -411,20 +460,28 @@ async function startMove(entry: DiskEntry): Promise<void> {
   await loadMoveFolders(true);
 }
 
+/** 移动选择器的目录、面包屑切换同样只认最后一次请求。 */
+let moveTicket = 0;
+
 /** 移动目标选择器同样走分页端点；服务端目录优先返回，逐页过滤掉文件即可。 */
 async function loadMoveFolders(reset: boolean): Promise<void> {
-  if (moveLoading.value || (!reset && moveLoadedRaw.value >= moveTotalCount.value)) {
+  if (!reset && (moveLoading.value || moveLoadedRaw.value >= moveTotalCount.value)) {
     return;
   }
 
+  const ticket = ++moveTicket;
   moveLoading.value = true;
-  const pageIndex = reset ? 1 : moveNextIndex.value;
+  const pageToLoad = reset ? 1 : moveNextIndex.value;
   try {
     const page = await pageEntries(
-      pageIndex,
+      pageToLoad,
       MOVE_PAGE_SIZE,
       moveParentId.value ? { parentId: moveParentId.value } : undefined
     );
+    if (ticket !== moveTicket) {
+      return;
+    }
+
     // 不能把条目移进自己，服务端同样会拒绝这种请求。
     const folders = page.items.filter(
       (entry) => entry.entryType === DISK_ENTRY_TYPE.folder && entry.id !== moveTarget.value?.id
@@ -433,11 +490,16 @@ async function loadMoveFolders(reset: boolean): Promise<void> {
     moveFolders.value = reset ? folders : [...moveFolders.value, ...folders];
     moveLoadedRaw.value = reset ? page.items.length : moveLoadedRaw.value + page.items.length;
     moveTotalCount.value = page.totalCount;
-    moveNextIndex.value = pageIndex + 1;
+    moveNextIndex.value = pageToLoad + 1;
   } catch (error) {
+    if (ticket !== moveTicket) {
+      return;
+    }
     toastError(error, '读取目录失败');
   } finally {
-    moveLoading.value = false;
+    if (ticket === moveTicket) {
+      moveLoading.value = false;
+    }
   }
 }
 
@@ -474,7 +536,26 @@ async function confirmMove(): Promise<void> {
   }
 }
 
+/** 删除成功后先本地摘掉条目；只删空当前页时才回退一页，避免整页跳回第一页。 */
+function dropEntry(id: string): boolean {
+  entries.value = entries.value.filter((item) => item.id !== id);
+  totalCount.value = Math.max(0, totalCount.value - 1);
+
+  if (entries.value.length) {
+    state.value = 'ready';
+    finished.value = entries.value.length >= totalCount.value;
+    return false;
+  }
+
+  finished.value = true;
+  return true;
+}
+
 async function remove(entry: DiskEntry): Promise<void> {
+  if (acting.value) {
+    return;
+  }
+
   actionEntry.value = null;
   const accepted = await showConfirm(
     isFolder(entry)
@@ -486,12 +567,26 @@ async function remove(entry: DiskEntry): Promise<void> {
     return;
   }
 
+  acting.value = { id: entry.id, kind: 'remove' };
   try {
     await deleteEntry(entry.id);
     showToast('已移入回收站', 'success');
-    await loadAll();
+
+    const ticket = ++loadTicket;
+    const pageEmptied = dropEntry(entry.id);
+    if (pageEmptied && totalCount.value > 0) {
+      const currentPage = Math.max(1, pageIndex.value - 1);
+      await loadEntries(ticket, Math.max(1, currentPage - 1));
+    } else if (!entries.value.length) {
+      state.value = 'empty';
+    }
+
+    usageFailed.value = false;
+    await loadUsage(ticket);
   } catch (error) {
     toastError(error, '删除失败');
+  } finally {
+    acting.value = null;
   }
 }
 

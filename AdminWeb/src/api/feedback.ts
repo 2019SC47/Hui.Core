@@ -21,6 +21,8 @@ export interface FeedbackListItem {
   assigneeUserId?: string | null
   assigneeName?: string | null
   status: string
+  isPublic: boolean
+  voteCount: number
   revision: number
   createdAt: string
   updatedAt?: string | null
@@ -80,6 +82,10 @@ export function assignFeedbackApi(id: string, data: AssignFeedbackInput): Promis
 
 export function processFeedbackApi(id: string, data: ProcessFeedbackInput): Promise<void> {
   return post<void>(`/admin/feedback/${id}/process`, data)
+}
+
+export function unpublishFeedbackApi(id: string): Promise<void> {
+  return post<void>(`/admin/feedback/${id}/unpublish`)
 }
 
 export function downloadFeedbackAttachmentApi(id: string, fileId: string): Promise<Blob> {

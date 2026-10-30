@@ -25,7 +25,6 @@
               placeholder="单据编号 / 询价主题"
               clearable
               style="width: 220px;"
-              @keyup.enter="handleSearch"
             />
           </el-form-item>
           <el-form-item label="单据状态">
@@ -33,18 +32,15 @@
               v-model="query.status"
               placeholder="全部状态"
               clearable
-              style="width: 150px;"
-              @change="handleSearch"
+              style="width: 170px;"
             >
-              <el-option label="待报价 (Pending)" value="Pending" />
-              <el-option label="已报价 (Quoted)" value="Quoted" />
-              <el-option label="已拒绝 (Rejected)" value="Rejected" />
-              <el-option label="已截止 (Expired)" value="Expired" />
-              <el-option label="已评选 (Closed)" value="Closed" />
+              <el-option label="待响应 (Pending)" value="Pending" />
+              <el-option label="已提交报价 (Submitted)" value="Submitted" />
+              <el-option label="已存草稿 (Draft)" value="Draft" />
+              <el-option label="已放弃报价 (Declined)" value="Declined" />
             </el-select>
           </el-form-item>
           <el-form-item>
-            <el-button type="primary" :icon="Search" @click="handleSearch">查询</el-button>
             <el-button :icon="Delete" @click="handleReset">重置</el-button>
           </el-form-item>
         </el-form>
@@ -53,84 +49,82 @@
       <!-- 表格数据 -->
       <el-table
         v-loading="loading"
-        :data="tableData"
+        :data="paginatedData"
         border
         stripe
         style="width: 100%"
         class="rfq-table"
       >
-        <el-table-column prop="rfqNo" label="询价单号" width="170">
+        <el-table-column prop="inquiryNo" label="询价单号" width="180">
           <template #default="{ row }">
-            <el-link type="primary" :underline="false" @click="goToDetail(row.rfqId)">
-              <span class="rfq-no">{{ row.rfqNo }}</span>
+            <el-link type="primary" :underline="false" @click="goToDetail(row.inquiryId)">
+              <span class="rfq-no">{{ row.inquiryNo }}</span>
             </el-link>
-            <el-tag v-if="row.hasDraft" type="warning" size="small" effect="plain" class="draft-tag">
+            <el-tag
+              v-if="row.quotationStatus === 'Draft'"
+              type="warning"
+              size="small"
+              effect="plain"
+              class="draft-tag"
+            >
               草稿
             </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column prop="title" label="询价标题" min-width="200" show-overflow-tooltip>
+        <el-table-column prop="title" label="询价标题" min-width="220" show-overflow-tooltip>
           <template #default="{ row }">
             <span class="rfq-title">{{ row.title }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="itemCount" label="物料项数" width="100" align="center">
+        <el-table-column prop="quoteDeadlineAt" label="报价截止时间" width="180">
           <template #default="{ row }">
-            <el-tag size="small" type="info">{{ row.itemCount || 0 }} 项</el-tag>
-          </template>
-        </el-table-column>
-
-        <el-table-column prop="quoteDeadline" label="报价截止时间" width="180">
-          <template #default="{ row }">
-            <div :class="getDeadLineClass(row.quoteDeadline, row.status)">
-              {{ formatDate(row.quoteDeadline) }}
-              <div v-if="getDeadLineHint(row.quoteDeadline, row.status)" class="deadline-hint">
-                {{ getDeadLineHint(row.quoteDeadline, row.status) }}
+            <div :class="getDeadLineClass(row.quoteDeadlineAt, row)">
+              {{ formatDate(row.quoteDeadlineAt) }}
+              <div v-if="getDeadLineHint(row.quoteDeadlineAt, row)" class="deadline-hint">
+                {{ getDeadLineHint(row.quoteDeadlineAt, row) }}
               </div>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column prop="status" label="报价状态" width="120" align="center">
+        <el-table-column label="协同响应状态" width="140" align="center">
           <template #default="{ row }">
-            <el-tag :type="getStatusTag(row.status)">
-              {{ formatStatus(row.status) }}
+            <el-tag :type="getStatusTag(row)">
+              {{ formatStatus(row) }}
             </el-tag>
           </template>
         </el-table-column>
 
-        <el-table-column prop="totalAmount" label="已报总额" width="130" align="right">
+        <el-table-column prop="quotationVersionNo" label="报价版本" width="100" align="center">
           <template #default="{ row }">
-            <span v-if="row.totalAmount !== undefined && row.totalAmount !== null" class="amount-text">
-              {{ row.currency || 'CNY' }} {{ Number(row.totalAmount).toLocaleString('zh-CN', { minimumFractionDigits: 2 }) }}
-            </span>
+            <span v-if="row.quotationVersionNo">v{{ row.quotationVersionNo }}</span>
             <span v-else class="text-muted">-</span>
           </template>
         </el-table-column>
 
-        <el-table-column prop="creationTime" label="收到时间" width="160">
+        <el-table-column prop="publishedAt" label="接收时间" width="160">
           <template #default="{ row }">
-            {{ formatDate(row.creationTime) }}
+            {{ formatDate(row.publishedAt) }}
           </template>
         </el-table-column>
 
         <el-table-column label="协同操作" width="130" fixed="right" align="center">
           <template #default="{ row }">
             <el-button
-              v-if="row.status === 'Pending' || row.status === 'New'"
+              v-if="row.responseStatus === 'Pending' || row.quotationStatus === 'Draft'"
               type="primary"
               size="small"
-              @click="goToDetail(row.rfqId)"
+              @click="goToDetail(row.inquiryId)"
             >
-              在线报价
+              {{ row.quotationStatus === 'Draft' ? '继续报价' : '在线报价' }}
             </el-button>
             <el-button
               v-else
               type="default"
               size="small"
-              @click="goToDetail(row.rfqId)"
+              @click="goToDetail(row.inquiryId)"
             >
               查看详情
             </el-button>
@@ -141,13 +135,11 @@
       <!-- 分页栏 -->
       <div class="pagination-footer">
         <el-pagination
-          v-model:current-page="query.page"
-          v-model:page-size="query.pageSize"
-          :total="total"
+          v-model:current-page="page"
+          v-model:page-size="pageSize"
+          :total="filteredData.length"
           :page-sizes="[10, 20, 50, 100]"
           layout="total, sizes, prev, pager, next, jumper"
-          @size-change="loadData"
-          @current-change="loadData"
         />
       </div>
     </el-card>
@@ -155,96 +147,103 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { ElMessage } from 'element-plus'
-import { Tickets, Refresh, Search, Delete } from '@element-plus/icons-vue'
+import { Tickets, Refresh, Delete } from '@element-plus/icons-vue'
 import { useCompanyStore } from '@/stores/company'
-import { getSupplierRfqsApi, type SupplierRfqListItemDto, type SupplierRfqQuery } from '@/api/rfq'
+import { getRfqsApi, type PartnerRfqListDto } from '@/api/rfq'
+import { isStaleCompanyError } from '@/api/http'
 
 const router = useRouter()
 const route = useRoute()
 const companyStore = useCompanyStore()
 
 const loading = ref(false)
-const tableData = ref<SupplierRfqListItemDto[]>([])
-const total = ref(0)
+const rawData = ref<PartnerRfqListDto[]>([])
 
-const query = ref<SupplierRfqQuery>({
-  page: 1,
-  pageSize: 20,
+const page = ref(1)
+const pageSize = ref(20)
+const query = ref({
   keyword: '',
   status: ''
 })
 
+let loadSeq = 0
+
 const loadData = async () => {
-  if (!companyStore.currentCompanyId) return
+  const companyId = companyStore.currentCompanyId
+  if (!companyId) {
+    rawData.value = []
+    return
+  }
+  const seq = ++loadSeq
   loading.value = true
   try {
-    const res = await getSupplierRfqsApi(query.value)
-    if (res) {
-      tableData.value = res.items || []
-      total.value = res.totalCount || 0
-    }
+    const res = await getRfqsApi()
+    if (seq !== loadSeq || companyStore.currentCompanyId !== companyId) return
+    rawData.value = res || []
   } catch (err: any) {
-    ElMessage.error(err.response?.data?.message || err.message || '加载询价单列表失败')
+    // 错误提示已由请求层统一处理，这里只丢弃迟到响应
+    if (isStaleCompanyError(err) || seq !== loadSeq) return
   } finally {
-    loading.value = false
+    if (seq === loadSeq) loading.value = false
   }
 }
 
-const handleSearch = () => {
-  query.value.page = 1
-  loadData()
-}
+const filteredData = computed(() => {
+  return rawData.value.filter((item) => {
+    if (query.value.keyword) {
+      const kw = query.value.keyword.toLowerCase()
+      const matchNo = item.inquiryNo?.toLowerCase().includes(kw)
+      const matchTitle = item.title?.toLowerCase().includes(kw)
+      if (!matchNo && !matchTitle) return false
+    }
+
+    if (query.value.status) {
+      if (query.value.status === 'Pending') {
+        if (item.responseStatus !== 'Pending') return false
+      } else if (query.value.status === 'Submitted') {
+        if (item.quotationStatus !== 'Submitted') return false
+      } else if (query.value.status === 'Draft') {
+        if (item.quotationStatus !== 'Draft') return false
+      } else if (query.value.status === 'Declined') {
+        if (item.responseStatus !== 'Declined') return false
+      }
+    }
+
+    return true
+  })
+})
+
+const paginatedData = computed(() => {
+  const start = (page.value - 1) * pageSize.value
+  return filteredData.value.slice(start, start + pageSize.value)
+})
 
 const handleReset = () => {
   query.value.keyword = ''
   query.value.status = ''
-  query.value.page = 1
-  loadData()
+  page.value = 1
 }
 
-const goToDetail = (rfqId: string) => {
-  router.push(`/supplier/rfq/${rfqId}`)
+const goToDetail = (inquiryId: string) => {
+  router.push(`/supplier/rfqs/${inquiryId}`)
 }
 
-const formatStatus = (status: string) => {
-  switch (status) {
-    case 'Pending':
-    case 'New':
-      return '待响应报价'
-    case 'Quoted':
-    case 'Submitted':
-      return '已提交报价'
-    case 'Rejected':
-      return '已放弃报价'
-    case 'Expired':
-      return '已过截止期'
-    case 'Closed':
-      return '询价已截止'
-    case 'Awarded':
-      return '已采纳中标'
-    default:
-      return status
-  }
+const formatStatus = (row: PartnerRfqListDto) => {
+  if (row.responseStatus === 'Declined') return '已放弃报价'
+  if (row.quotationStatus === 'Submitted') return '已提交报价'
+  if (row.quotationStatus === 'Draft') return '已存草稿'
+  if (row.responseStatus === 'Pending') return '待响应报价'
+  return row.status || '待处理'
 }
 
-const getStatusTag = (status: string) => {
-  switch (status) {
-    case 'Pending':
-    case 'New':
-      return 'warning'
-    case 'Quoted':
-    case 'Submitted':
-      return 'success'
-    case 'Rejected':
-      return 'danger'
-    case 'Awarded':
-      return 'success'
-    default:
-      return 'info'
-  }
+const getStatusTag = (row: PartnerRfqListDto) => {
+  if (row.responseStatus === 'Declined') return 'danger'
+  if (row.quotationStatus === 'Submitted') return 'success'
+  if (row.quotationStatus === 'Draft') return 'warning'
+  if (row.responseStatus === 'Pending') return 'warning'
+  return 'info'
 }
 
 const formatDate = (dateStr?: string) => {
@@ -252,16 +251,16 @@ const formatDate = (dateStr?: string) => {
   return dateStr.replace('T', ' ').substring(0, 16)
 }
 
-const getDeadLineClass = (deadline?: string, status?: string) => {
-  if (!deadline || status === 'Quoted' || status === 'Submitted') return ''
+const getDeadLineClass = (deadline?: string, row?: PartnerRfqListDto) => {
+  if (!deadline || row?.quotationStatus === 'Submitted' || row?.responseStatus === 'Declined') return ''
   const diff = new Date(deadline).getTime() - Date.now()
   if (diff < 0) return 'deadline-expired'
   if (diff < 24 * 3600 * 1000) return 'deadline-urgent'
   return ''
 }
 
-const getDeadLineHint = (deadline?: string, status?: string) => {
-  if (!deadline || status === 'Quoted' || status === 'Submitted') return ''
+const getDeadLineHint = (deadline?: string, row?: PartnerRfqListDto) => {
+  if (!deadline || row?.quotationStatus === 'Submitted' || row?.responseStatus === 'Declined') return ''
   const diff = new Date(deadline).getTime() - Date.now()
   if (diff < 0) return '已逾期'
   const hours = Math.floor(diff / (3600 * 1000))
@@ -270,6 +269,17 @@ const getDeadLineHint = (deadline?: string, status?: string) => {
   if (days <= 3) return `剩余 ${days} 天`
   return ''
 }
+
+watch(() => [query.value.keyword, query.value.status], () => {
+  // 筛选在本地做，条件变化后页码必须回到第一页，否则会停在已被筛空的页码
+  page.value = 1
+})
+
+watch(() => companyStore.currentCompanyId, () => {
+  rawData.value = []
+  page.value = 1
+  loadData()
+})
 
 onMounted(() => {
   if (route.query.status) {
@@ -340,12 +350,6 @@ onMounted(() => {
 .rfq-title {
   font-weight: 500;
   color: #1e293b;
-}
-
-.amount-text {
-  font-family: Consolas, monospace;
-  font-weight: 600;
-  color: #059669;
 }
 
 .text-muted {

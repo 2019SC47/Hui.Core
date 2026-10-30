@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../modules/System/Hui.Core.System.HttpApi/Hui.Core.System.HttpApi.csproj" />
+    <Compile Include="../../hosts/Hui.Core.HttpApi.Host/Middleware/AdminPermissionMiddleware.cs" Link="AdminPermissionMiddleware.cs" />
+    <Compile Include="../../hosts/Hui.Core.HttpApi.Host/Responses/ApiResponseWriter.cs" Link="ApiResponseWriter.cs" />
+  </ItemGroup>
+</Project>

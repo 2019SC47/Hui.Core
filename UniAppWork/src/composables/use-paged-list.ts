@@ -18,15 +18,20 @@ export function usePagedList<T>(
   const errorText = ref('加载失败');
   const pageIndex = ref(1);
   const totalCount = ref(0);
+  /** 切筛选条件或切 Tab 后，先发出的请求可能后到，用票号丢弃旧页 */
+  let ticket = 0;
 
   async function load(reset: boolean): Promise<void> {
     if (!reset && (finished.value || loadingMore.value)) {
       return;
     }
 
+    const current = reset ? ++ticket : ticket;
+
     if (reset) {
       pageIndex.value = 1;
       finished.value = false;
+      loadingMore.value = false;
       state.value = 'loading';
     } else {
       loadingMore.value = true;
@@ -34,6 +39,9 @@ export function usePagedList<T>(
 
     try {
       const result = await fetcher(pageIndex.value, PAGE_SIZE);
+      if (current !== ticket) {
+        return;
+      }
 
       items.value = reset ? result.items : [...items.value, ...result.items];
       totalCount.value = result.totalCount;
@@ -41,14 +49,31 @@ export function usePagedList<T>(
       state.value = items.value.length ? 'ready' : 'empty';
       pageIndex.value += 1;
     } catch (error) {
+      if (current !== ticket) {
+        return;
+      }
       if (reset) {
         errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
         state.value = 'error';
       }
       throw error;
     } finally {
-      loadingMore.value = false;
+      if (current === ticket) {
+        loadingMore.value = false;
+      }
     }
+  }
+
+  /**
+   * 失败已经写入错误态。下拉、返回刷新和重试按钮只需要这个结果，
+   * 再把拒绝抛回去会变成未处理拒绝，或把紧挨着的成功操作报成失败。
+   */
+  function loadQuiet(reset: boolean): Promise<void> {
+    return load(reset).catch(() => undefined);
+  }
+
+  function beginLoad(reset: boolean): void {
+    void loadQuiet(reset);
   }
 
   /** 触底加载；失败只在底部提示，不覆盖已展示内容。 */
@@ -69,5 +94,18 @@ export function usePagedList<T>(
     state.value = next.length ? 'ready' : 'empty';
   }
 
-  return { items, state, loadingMore, finished, errorText, totalCount, pageIndex, load, loadMore, replaceItems };
+  return {
+    items,
+    state,
+    loadingMore,
+    finished,
+    errorText,
+    totalCount,
+    pageIndex,
+    load,
+    loadQuiet,
+    beginLoad,
+    loadMore,
+    replaceItems,
+  };
 }

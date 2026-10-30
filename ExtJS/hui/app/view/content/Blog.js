@@ -111,7 +111,7 @@ Ext.define('Hui.view.content.Blog', {
             border: false,
             margin: '0 0 6 0',
             sortableColumns: false,
-            plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid', allowColumnPermission: true }],
+            plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             selModel: { mode: 'SINGLE' },
             viewConfig: {

@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Delete, Document, Folder, FolderAdd, Headset, Picture, Search, Upload } from '@element-plus/icons-vue';
-import type { DesktopDownloadProgress, DesktopDownloadResult } from '@shared/bridge';
+import type { DesktopDownloadInput, DesktopDownloadProgress, DesktopDownloadResult } from '@shared/bridge';
 
 import * as diskApi from '@/api/modules/disk';
 import { absoluteUrl } from '@/config/runtime';
@@ -71,6 +71,8 @@ const uploading = ref(false);
 const transfers = ref<TransferItem[]>([]);
 const transferPanelOpen = ref(false);
 const uploadAborts = new Map<string, AbortController>();
+/** 下载请求按传输标识留存，失败或取消后用同一标识重新发起，主进程仍能对上进度回调 */
+const downloadRequests = new Map<string, DesktopDownloadInput>();
 const runningTransfers = computed(() => transfers.value.filter((item) => item.status === '进行中').length);
 
 const fileInputRef = ref<HTMLInputElement | null>(null);
@@ -267,7 +269,31 @@ function cancelTransfer(item: TransferItem) {
   void cancelDownload(item.id);
 }
 
+/** 留存过请求的下载才能重发，上传的 File 对象不进队列 */
+function retryableTransfer(item: TransferItem): boolean {
+  return (
+    item.direction === '下载' &&
+    (item.status === '失败' || item.status === '已取消') &&
+    downloadRequests.has(item.id)
+  );
+}
+
+/** 沿用同一传输标识重发，主进程按标识回推，进度条与结果仍对得上这一行 */
+function retryTransfer(item: TransferItem) {
+  const request = downloadRequests.get(item.id);
+  if (!request) {
+    return;
+  }
+  item.status = '进行中';
+  item.percent = 0;
+  item.error = '';
+  void downloadFile(request);
+}
+
 function clearFinishedTransfers() {
+  transfers.value
+    .filter((item) => item.status !== '进行中')
+    .forEach((item) => downloadRequests.delete(item.id));
   transfers.value = transfers.value.filter((item) => item.status === '进行中');
 }
 
@@ -374,7 +400,16 @@ function downloadEntry(entry: DiskEntryDto) {
   if (entry.fileSize !== null) {
     item.totalBytes = entry.fileSize;
   }
-  void downloadFile({ id: item.id, url, headers, fileName: entry.name });
+  const request: DesktopDownloadInput = {
+    id: item.id,
+    url,
+    headers,
+    fileName: entry.name,
+    // 服务端为上传文件计算过 SHA-256（fileHash），交给主进程在完成时校验内容
+    expectedSha256: entry.fileHash ?? undefined,
+  };
+  downloadRequests.set(item.id, request);
+  void downloadFile(request);
 }
 
 async function renameEntry(entry: DiskEntryDto) {
@@ -589,6 +624,9 @@ onBeforeUnmount(() => {
           />
           <button v-if="item.status === '进行中'" type="button" class="op" @click="cancelTransfer(item)">
             取消
+          </button>
+          <button v-else-if="retryableTransfer(item)" type="button" class="op" @click="retryTransfer(item)">
+            重试下载
           </button>
         </div>
       </section>

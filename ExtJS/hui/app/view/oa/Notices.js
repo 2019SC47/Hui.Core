@@ -31,7 +31,9 @@ Ext.define('Hui.view.oa.Notices', {
             STATUS_TEXT = {0: '草稿', 1: '已发布', 2: '已下线'},
             STATUS_TAG = {0: 'hui-tag-warn', 1: 'hui-tag-ok', 2: 'hui-tag-off'},
             NOTICE_TYPES = ['GENERAL', 'SYSTEM', 'HOLIDAY', 'POLICY'],
-            TARGET_TYPES = ['ALL', 'DEPARTMENT', 'USER'];
+            TARGET_TYPES = ['ALL', 'DEPARTMENT', 'USER'],
+            editorWin = null,
+            actingId = null;
 
         function typeStore() {
             return {
@@ -346,6 +348,11 @@ Ext.define('Hui.view.oa.Notices', {
         }
 
         function showEditorWindow(detail, id) {
+            // 行内「编辑」是异步取详情后再开窗，双击会拿到两个响应；已开窗时只把现有窗提到前面
+            if (editorWin && !editorWin.destroyed) {
+                editorWin.toFront();
+                return;
+            }
             var form = Ext.create(buildForm()),
                 targetGrid = buildTargetGrid(detail ? detail.targets : null),
                 win;
@@ -384,6 +391,10 @@ Ext.define('Hui.view.oa.Notices', {
                     isTop: detail.isTop
                 });
             }
+            editorWin = win;
+            win.on('destroy', function () {
+                editorWin = null;
+            });
             win.show();
         }
 
@@ -414,24 +425,38 @@ Ext.define('Hui.view.oa.Notices', {
             });
         }
 
+        // 发布/下线是状态流转，双击行内链接会发两次：第一次成功后 status 已变，
+        // 第二次要么被拒要么把已发布又下线。按单据 id 挡住在途请求。
         function Publish(record) {
+            if (actingId === record.get('id')) {
+                return;
+            }
+            actingId = record.get('id');
             Hui.util.Api.request({url: 'admin/oa/notices/' + record.get('id') + '/publish', method: 'POST', data: {}})
                 .then(function () {
+                    actingId = null;
                     Ext.toast('已发布');
                     ReloadGrid();
                 })
                 .catch(function (error) {
+                    actingId = null;
                     Ext.toast(error.title || '发布失败 (' + error.status + ')');
                 });
         }
 
         function Offline(record) {
+            if (actingId === record.get('id')) {
+                return;
+            }
+            actingId = record.get('id');
             Hui.util.Api.request({url: 'admin/oa/notices/' + record.get('id') + '/offline', method: 'POST', data: {}})
                 .then(function () {
+                    actingId = null;
                     Ext.toast('已下线');
                     ReloadGrid();
                 })
                 .catch(function (error) {
+                    actingId = null;
                     Ext.toast(error.title || '下线失败 (' + error.status + ')');
                 });
         }
@@ -443,6 +468,10 @@ Ext.define('Hui.view.oa.Notices', {
                     if (choice !== 'yes') {
                         return;
                     }
+                    if (actingId === record.get('id')) {
+                        return;
+                    }
+                    actingId = record.get('id');
                     Hui.util.Api.request({url: 'admin/oa/notices/' + record.get('id'), method: 'DELETE'})
                         .then(function () {
                             Ext.toast('已删除');
@@ -450,6 +479,9 @@ Ext.define('Hui.view.oa.Notices', {
                         })
                         .catch(function (error) {
                             Ext.toast(error.title || '删除失败 (' + error.status + ')');
+                        })
+                        .finally(function () {
+                            actingId = null;
                         });
                 });
         }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
@@ -28,6 +28,7 @@ import {
 import type { NotificationDto, NotificationUnreadSummaryDto } from '@/types/notification';
 import { DEFAULT_AVATAR } from '@/constants/avatar';
 import { formatRelativeTime } from '@/utils/format';
+import { resolveNotificationRoute } from '@/utils/notification';
 
 const route = useRoute();
 const router = useRouter();
@@ -63,10 +64,20 @@ const unreadSummary = ref<NotificationUnreadSummaryDto>({
   byType: {},
 });
 
+/** 全部已读与清空已读互斥，避免连点发出两次破坏性请求或弹出两个确认框 */
+const actionBusy = ref(false);
+/** 正在标记已读 / 删除的通知 id，连点时不再重复发请求 */
+const pendingIds = new Set<string>();
+
+/** 只认最后一次列表与未读汇总请求，快速切页签时旧响应不能覆盖新数据 */
+let loadToken = 0;
+let summaryToken = 0;
+
 async function loadUnreadSummary() {
+  const token = ++summaryToken;
   try {
     const res = await getUnreadSummary();
-    if (res) {
+    if (res && token === summaryToken) {
       unreadSummary.value = res;
     }
   } catch {
@@ -80,6 +91,7 @@ async function loadData() {
     return;
   }
 
+  const token = ++loadToken;
   loading.value = true;
   errorMsg.value = '';
 
@@ -90,15 +102,23 @@ async function loadData() {
       pageIndex: pageIndex.value,
       pageSize: pageSize.value,
     });
+    if (token !== loadToken) {
+      return;
+    }
     if (res) {
       notificationList.value = res.items || [];
       total.value = res.totalCount || 0;
     }
   } catch (err: any) {
+    if (token !== loadToken) {
+      return;
+    }
     errorMsg.value = err?.message || '获取通知列表失败，请稍后重试';
     notificationList.value = [];
   } finally {
-    loading.value = false;
+    if (token === loadToken) {
+      loading.value = false;
+    }
   }
 }
 
@@ -120,28 +140,37 @@ function handlePageChange(page: number) {
 }
 
 async function handleMarkRead(item: NotificationDto) {
-  if (item.isRead) return;
+  if (item.isRead || pendingIds.has(item.id)) return;
+  pendingIds.add(item.id);
   try {
     await markNotificationRead(item.id);
     item.isRead = true;
-    loadUnreadSummary();
-  } catch (err: any) {
-    ElMessage.error(err?.message || '标记已读失败');
+    await loadUnreadSummary();
+  } catch {
+    // 失败提示由 http 拦截器统一弹出，这里不改本地状态
+  } finally {
+    pendingIds.delete(item.id);
   }
 }
 
 async function handleMarkAllRead() {
+  if (actionBusy.value) return;
+  actionBusy.value = true;
   try {
     await markAllNotificationsRead();
     notificationList.value.forEach((x) => (x.isRead = true));
     ElMessage.success('已全部标记为已读');
-    loadUnreadSummary();
-  } catch (err: any) {
-    ElMessage.error(err?.message || '操作失败');
+    await loadUnreadSummary();
+  } catch {
+    // 失败提示由 http 拦截器统一弹出
+  } finally {
+    actionBusy.value = false;
   }
 }
 
 async function handleClearRead() {
+  if (actionBusy.value) return;
+  actionBusy.value = true;
   try {
     await ElMessageBox.confirm('确定清空所有已读通知吗？', '提示', {
       confirmButtonText: '确定',
@@ -150,32 +179,44 @@ async function handleClearRead() {
     });
     await clearReadNotifications();
     ElMessage.success('已清空已读通知');
-    loadData();
-    loadUnreadSummary();
-  } catch {}
+    // 清空后当前页可能已越界，回到第一页重新拉取
+    pageIndex.value = 1;
+    await loadData();
+    await loadUnreadSummary();
+  } catch {
+    // 取消确认或请求失败；失败提示同样由拦截器负责
+  } finally {
+    actionBusy.value = false;
+  }
 }
 
 async function handleDelete(id: string, e: Event) {
   e.stopPropagation();
+  if (pendingIds.has(id)) return;
+  pendingIds.add(id);
   try {
     await deleteNotification(id);
     ElMessage.success('已删除');
-    loadData();
-    loadUnreadSummary();
-  } catch (err: any) {
-    ElMessage.error(err?.message || '删除失败');
+    // 删掉当前页最后一条时回退一页，避免停在空页
+    if (notificationList.value.length === 1 && pageIndex.value > 1) {
+      pageIndex.value -= 1;
+    }
+    await loadData();
+    await loadUnreadSummary();
+  } catch {
+    // 失败提示由 http 拦截器统一弹出
+  } finally {
+    pendingIds.delete(id);
   }
 }
 
 function handleNotificationClick(item: NotificationDto) {
   void handleMarkRead(item);
-  if (item.bizType && item.bizId) {
-    const bt = item.bizType.toLowerCase();
-    if (bt === 'blog') router.push(`/blog/${item.bizId}`);
-    else if (bt === 'forum' || bt === 'topic' || bt === 'forum-topic') router.push(`/forum/topic/${item.bizId}`);
-    else if (bt === 'video') router.push(`/video/${item.bizId}`);
-    else if (bt === 'space-post') router.push('/dynamic');
-    else if (bt === 'space' || bt === 'user') router.push(`/space/${item.bizId}`);
+  const route = resolveNotificationRoute(item.bizType, item.bizId);
+  if (route) {
+    router.push(route);
+  } else if (item.bizType) {
+    ElMessage.info('该业务通知暂无网页端详情，已标记为已读');
   }
 }
 
@@ -200,9 +241,23 @@ watch(
   },
 );
 
+function handleVisibilityChange() {
+  if (document.visibilityState !== 'visible') return;
+  // 休眠或断网期间收不到通知推送，回到前台重拉当前页与未读汇总
+  void loadData();
+  void loadUnreadSummary();
+}
+
 onMounted(() => {
   loadData();
   loadUnreadSummary();
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('online', handleVisibilityChange);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+  window.removeEventListener('online', handleVisibilityChange);
 });
 </script>
 
@@ -243,11 +298,11 @@ onMounted(() => {
             {{ navTabs.find((t) => t.key === activeTab)?.label || '全部通知' }}
           </h2>
           <div class="header-actions">
-            <button type="button" class="action-btn" @click="handleMarkAllRead">
+            <button type="button" class="action-btn" :disabled="actionBusy" @click="handleMarkAllRead">
               <el-icon :size="14"><Check /></el-icon>
               <span>全部已读</span>
             </button>
-            <button type="button" class="action-btn clear-btn" @click="handleClearRead">
+            <button type="button" class="action-btn clear-btn" :disabled="actionBusy" @click="handleClearRead">
               <el-icon :size="14"><Delete /></el-icon>
               <span>清空已读</span>
             </button>
@@ -467,6 +522,11 @@ onMounted(() => {
 .action-btn:hover {
   border-color: #00aeec;
   color: #00aeec;
+}
+
+.action-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }
 
 .action-btn.clear-btn:hover {

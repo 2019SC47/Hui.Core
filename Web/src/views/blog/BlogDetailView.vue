@@ -119,9 +119,18 @@ async function handleDeletePost() {
   router.replace('/blog');
 }
 
-async function handleCommentAdd(payload: AddBlogCommentInput) {
-  if (!requireLogin()) return;
-  await addComment(postId.value, payload);
+async function handleCommentAdd(payload: AddBlogCommentInput, done: (succeeded: boolean) => void) {
+  if (!requireLogin()) {
+    done(false);
+    return;
+  }
+  try {
+    await addComment(postId.value, payload);
+  } catch {
+    done(false);
+    return;
+  }
+  done(true);
   ElMessage.success('评论成功');
   await loadComments(true);
   if (post.value) post.value.commentCount += 1;

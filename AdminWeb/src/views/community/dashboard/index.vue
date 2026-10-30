@@ -4,6 +4,7 @@
     description="内容运营与治理：先处理待审内容与异常"
     :todos="todos"
     :loading="loading"
+    :error="partialError"
     @refresh="loadAll"
   >
     <template #insights>
@@ -34,6 +35,8 @@ const counts = reactive<Record<string, HomeCountItem>>({
   disabledDanmaku: newHomeCount(),
   published: newHomeCount()
 })
+
+const partialError = computed(() => Object.values(counts).some(item => item.denied))
 
 const VIDEO_STATUS_TEXT: Record<string, string> = {
   published: '已发布', auditing: '审核中', rejected: '已驳回', offline: '已下线'

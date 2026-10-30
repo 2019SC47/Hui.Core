@@ -232,9 +232,21 @@ export interface MallOrderItem {
 }
 
 export interface OrderDelivery {
+  deliveryCompanyId: string | null;
   company: string;
   trackingNo: string;
   shippedAt: string;
+}
+
+/** GET /api/v1/mall/delivery-companies；只回启用中的承运商 */
+export interface MallDeliveryCompany {
+  id: string;
+  code: string;
+  name: string;
+  website: string | null;
+  trackingUrlTemplate: string | null;
+  sort: number;
+  enabled: boolean;
 }
 
 /**
@@ -424,6 +436,11 @@ export function listOrders(query: {
 
 export function getOrder(id: string): Promise<MallOrderDetail> {
   return get<MallOrderDetail>(API_PATHS.shop.order(id));
+}
+
+/** 启用中的承运商。跟踪地址模板用 {trackingNo} 表示运单号。 */
+export function getDeliveryCompanies(): Promise<MallDeliveryCompany[]> {
+  return get<MallDeliveryCompany[]>(API_PATHS.shop.deliveryCompanies);
 }
 
 /** 以下三个动作成功都是 200 + ApiResponse（data 为 null）；状态不满足时服务端返回业务错误文案。 */

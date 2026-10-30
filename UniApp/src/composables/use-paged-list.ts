@@ -18,15 +18,19 @@ export function usePagedList<T>(
   const errorText = ref('加载失败');
   const pageIndex = ref(1);
   const totalCount = ref(0);
+  /** 请求票号：切页签/筛选会让上一轮请求变成过期结果，必须在 await 后丢弃。 */
+  let loadTicket = 0;
 
   async function load(reset: boolean): Promise<void> {
     if (!reset && (finished.value || loadingMore.value)) {
       return;
     }
 
+    const ticket = ++loadTicket;
     if (reset) {
       pageIndex.value = 1;
       finished.value = false;
+      loadingMore.value = false;
       state.value = 'loading';
     } else {
       loadingMore.value = true;
@@ -35,19 +39,30 @@ export function usePagedList<T>(
     try {
       const result = await fetcher(pageIndex.value, PAGE_SIZE);
 
+      if (ticket !== loadTicket) {
+        return;
+      }
+
       items.value = reset ? result.items : [...items.value, ...result.items];
       totalCount.value = result.totalCount;
       finished.value = items.value.length >= result.totalCount || result.items.length === 0;
       state.value = items.value.length ? 'ready' : 'empty';
       pageIndex.value += 1;
     } catch (error) {
+      if (ticket !== loadTicket) {
+        return;
+      }
+
       if (reset) {
         errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
         state.value = 'error';
       }
       throw error;
     } finally {
-      loadingMore.value = false;
+      // 过期请求的 finally 不能复位新一轮的 loading。
+      if (ticket === loadTicket) {
+        loadingMore.value = false;
+      }
     }
   }
 

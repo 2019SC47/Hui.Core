@@ -5,20 +5,24 @@
         <h2>往来单位</h2>
         <p>维护当前组织的供应商与客户档案</p>
       </div>
-      <el-button type="primary" @click="openCreate">新增{{ kindLabel }}</el-button>
+      <el-button v-if="kind !== 'collaboration'" type="primary" @click="openCreate">新增{{ kindLabel }}</el-button>
     </header>
 
     <el-tabs v-model="kind" @tab-change="changeKind">
       <el-tab-pane label="供应商" name="supplier" />
       <el-tab-pane label="客户" name="customer" :disabled="!canCustomers" />
+      <el-tab-pane label="外部协作" name="collaboration" />
     </el-tabs>
 
-    <div class="toolbar">
+    <CollaborationTab v-if="kind === 'collaboration'" />
+
+    <div v-if="kind !== 'collaboration'" class="toolbar">
       <el-input v-model="query.keyword" placeholder="按编码或名称搜索" clearable style="width: 260px" @keyup.enter="search" @clear="search" />
       <el-button @click="search">查询</el-button>
       <el-button @click="loadData">刷新</el-button>
     </div>
 
+    <template v-if="kind !== 'collaboration'">
     <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
         <GridColumnSetting grid-key="erp-partner-index" :columns="columns" @change="columns = $event" />
       </div>
@@ -51,6 +55,7 @@
           @change="handlePageChange"
           @refresh="loadData"
         />
+    </template>
 
     <el-dialog v-model="dialogVisible" :title="`${form.id ? '编辑' : '新增'}${kindLabel}`" width="600px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
@@ -148,14 +153,21 @@
 <script setup lang="ts">
 import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
+import CollaborationTab from './CollaborationTab.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
 import { getPartnersApi, savePartnerApi, deletePartnerApi, openSupplierCollaborationApi, type PartnerItem, type PartnerKind, type PartnerSaveInput, type AdminOpenCollaborationResult } from '@/api/partner'
 import { useUserStore } from '@/stores/user'
 
+type PartnerTab = PartnerKind | 'collaboration'
+
 const userStore = useUserStore()
-const kind = ref<PartnerKind>('supplier')
-const kindLabel = computed(() => kind.value === 'supplier' ? '供应商' : '客户')
+const kind = ref<PartnerTab>('supplier')
+const kindLabel = computed(() => {
+  if (kind.value === 'supplier') return '供应商'
+  if (kind.value === 'customer') return '客户'
+  return '外部协作'
+})
 const canCustomers = computed(() => userStore.hasPermission('erp.master.customer'))
 const query = reactive({ pageIndex: 1, pageSize: 20, keyword: '' })
 const items = ref<PartnerItem[]>([])
@@ -184,10 +196,12 @@ function handlePageChange(page: { pageIndex: number; pageSize: number }) {
 }
 
 async function loadData() {
+  const activeKind = kind.value
+  if (activeKind === 'collaboration') return
   loading.value = true
   loadError.value = false
   try {
-    const result = await getPartnersApi(kind.value, query)
+    const result = await getPartnersApi(activeKind, query)
     items.value = result.items
     total.value = result.totalCount
   } catch {
@@ -205,10 +219,12 @@ function openCreate() { Object.assign(form, emptyForm()); dialogVisible.value = 
 function openEdit(item: PartnerItem) { Object.assign(form, emptyForm(), item); dialogVisible.value = true }
 
 async function save() {
+  const activeKind = kind.value
+  if (activeKind === 'collaboration') return
   if (!formRef.value || !(await formRef.value.validate())) return
   saving.value = true
   try {
-    await savePartnerApi(kind.value, form)
+    await savePartnerApi(activeKind, form)
     dialogVisible.value = false
     ElMessage.success(`${kindLabel.value}档案已保存`)
     await loadData()
@@ -216,10 +232,12 @@ async function save() {
 }
 
 async function remove(item: PartnerItem) {
+  const activeKind = kind.value
+  if (activeKind === 'collaboration') return
   try {
     await ElMessageBox.confirm(`确认删除${kindLabel.value}「${item.name}」？`, '删除档案', { type: 'warning' })
   } catch { return }
-  await deletePartnerApi(kind.value, item.id)
+  await deletePartnerApi(activeKind, item.id)
   ElMessage.success('档案已删除')
   await loadData()
 }
@@ -245,10 +263,15 @@ function openCollaborationModal(item: PartnerItem) {
 
 async function confirmOpenCollaboration() {
   if (!selectedSupplier.value) return
+  const orgId = userStore.userInfo?.orgId
+  if (!orgId) {
+    ElMessage.warning('当前会话缺少组织信息，无法开通外部协作')
+    return
+  }
   openingCollab.value = true
   try {
     const res = await openSupplierCollaborationApi({
-      orgId: userStore.userInfo?.orgId,
+      orgId,
       supplierId: selectedSupplier.value.id,
       companyName: selectedSupplier.value.name,
       unifiedCreditCode: collabForm.unifiedCreditCode?.trim() || selectedSupplier.value.taxNo,

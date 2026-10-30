@@ -16,17 +16,31 @@ public partial class MallView : UserControl
     private bool _hasMore;
     private MallProductDetailDto? _detail;
     private MallSkuDto? _selectedSku;
-    private bool _loading;
+    private bool _initialized;
     private bool _suppressDetail;
+    private int _productsVersion;
+    private bool _productsLoading;
+    private int _detailVersion;
+    private bool _favoriteBusy;
+    private bool _addingCart;
+    private bool _checkoutOpening;
     private string _mode = "products";
     private short? _orderStatusFilter;
     private int _orderPageIndex;
     private bool _hasMoreOrders;
+    private int _ordersVersion;
+    private bool _ordersLoading;
     private short? _afterSaleStatusFilter;
     private int _afterSalePageIndex;
     private bool _hasMoreAfterSales;
+    private int _afterSalesVersion;
+    private bool _afterSalesLoading;
     private int _favoritePageIndex;
     private bool _hasMoreFavorites;
+    private int _favoritesVersion;
+    private bool _favoritesLoading;
+    private int _addressesVersion;
+    private int _cartVersion;
 
     /// <summary>对齐 Core MallOrderStatuses：0 待付款 1 待尾款 2 待发货 3 已发货 4 已完成 5 已取消 6 已退款</summary>
     private static readonly Dictionary<short, string> OrderStatusLabels = new()
@@ -49,8 +63,8 @@ public partial class MallView : UserControl
 
     private async Task InitializeAsync()
     {
-        if (CategoryList.Items.Count > 0 || _loading) return;
-        _loading = true;
+        if (_initialized) return;
+        _initialized = true;
         try
         {
             var categories = await _mall.GetCategoriesAsync();
@@ -68,10 +82,6 @@ public partial class MallView : UserControl
         catch (Exception ex)
         {
             StatusText.Text = ex.Message;
-        }
-        finally
-        {
-            _loading = false;
         }
     }
 
@@ -138,24 +148,27 @@ public partial class MallView : UserControl
 
     private async Task LoadProductsAsync(bool reset)
     {
-        if (_loading) return;
-        _loading = true;
+        if (!reset && _productsLoading) return;
+        var version = ++_productsVersion;
+        _productsLoading = true;
         try
         {
             if (reset)
             {
                 _pageIndex = 1;
-                _suppressDetail = true;
-                ProductList.ItemsSource = null;
-                _suppressDetail = false;
+                _detailVersion++;
                 ShowDetail(null);
             }
+            var pageIndex = _pageIndex;
             var recommend = RecommendOnly.IsChecked == true ? true : (bool?)null;
-            var page = await _mall.GetProductsAsync(_categoryId, _keyword, recommend, _pageIndex);
+            var page = await _mall.GetProductsAsync(_categoryId, _keyword, recommend, pageIndex);
+            if (version != _productsVersion) return;
             var rows = page.Items.Select(item => new MallProductRow(item)).ToList();
             if (reset)
             {
+                _suppressDetail = true;
                 ProductList.ItemsSource = rows;
+                _suppressDetail = false;
             }
             else if (ProductList.ItemsSource is List<MallProductRow> existing)
             {
@@ -163,16 +176,16 @@ public partial class MallView : UserControl
                 ProductList.Items.Refresh();
             }
             _hasMore = page.Items.Count > 0 && ProductList.Items.Count < page.TotalCount;
-            _pageIndex++;
+            _pageIndex = pageIndex + 1;
             MoreButton.Visibility = _hasMore ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception ex)
         {
-            StatusText.Text = ex.Message;
+            if (version == _productsVersion) StatusText.Text = ex.Message;
         }
         finally
         {
-            _loading = false;
+            if (version == _productsVersion) _productsLoading = false;
         }
     }
 
@@ -211,22 +224,20 @@ public partial class MallView : UserControl
         if (_suppressDetail) return;
         if (ProductList.SelectedItem is not MallProductRow row)
         {
+            _detailVersion++;
             ShowDetail(null);
             return;
         }
-        _loading = true;
+        var version = ++_detailVersion;
         try
         {
             var detail = await _mall.GetProductAsync(row.Source.Id);
+            if (version != _detailVersion) return;
             ShowDetail(detail);
         }
         catch (Exception ex)
         {
-            StatusText.Text = ex.Message;
-        }
-        finally
-        {
-            _loading = false;
+            if (version == _detailVersion) StatusText.Text = ex.Message;
         }
     }
 
@@ -283,15 +294,41 @@ public partial class MallView : UserControl
             return;
         }
         if (!TryReadQuantity(out var quantity)) return;
+        if (_addingCart) return;
+        var sku = _selectedSku;
+        _addingCart = true;
         try
         {
-            await _mall.SaveCartAsync(_selectedSku.Id, quantity);
+            // SaveCart 按绝对数量覆盖。读车失败不能按空车把已有数量写掉。
+            var cart = await _mall.GetCartAsync();
+            var current = 0;
+            foreach (var item in cart)
+            {
+                if (item.SkuId == sku.Id)
+                {
+                    current = item.Quantity;
+                    break;
+                }
+            }
+
+            var next = Math.Min(current + quantity, Math.Max(sku.AvailableStock, 0));
+            if (next < 1)
+            {
+                StatusText.Text = "该规格当前库存不足";
+                return;
+            }
+
+            await _mall.SaveCartAsync(sku.Id, next);
             StatusText.Text = "已加入购物车";
             await RefreshCartBadgeAsync();
         }
         catch (Exception ex)
         {
             StatusText.Text = ex.Message;
+        }
+        finally
+        {
+            _addingCart = false;
         }
     }
 
@@ -309,7 +346,8 @@ public partial class MallView : UserControl
 
     private async void Favorite_Click(object sender, RoutedEventArgs e)
     {
-        if (_detail is null) return;
+        if (_detail is null || _favoriteBusy) return;
+        _favoriteBusy = true;
         try
         {
             var result = await _mall.ToggleFavoriteAsync(_detail.Id);
@@ -324,6 +362,10 @@ public partial class MallView : UserControl
         catch (Exception ex)
         {
             StatusText.Text = ex.Message;
+        }
+        finally
+        {
+            _favoriteBusy = false;
         }
     }
 
@@ -398,22 +440,18 @@ public partial class MallView : UserControl
 
     private async Task LoadCartAsync()
     {
-        if (_loading) return;
-        _loading = true;
+        var version = ++_cartVersion;
         try
         {
             var cart = await _mall.GetCartAsync();
+            if (version != _cartVersion) return;
             CartList.ItemsSource = cart.Select(item => new MallCartRow(item)).ToList();
             CartEmptyHint.Visibility = cart.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             CartToggle.Content = cart.Count == 0 ? "购物车" : $"购物车（{cart.Count}）";
         }
         catch (Exception ex)
         {
-            StatusText.Text = ex.Message;
-        }
-        finally
-        {
-            _loading = false;
+            if (version == _cartVersion) StatusText.Text = ex.Message;
         }
     }
 
@@ -492,17 +530,15 @@ public partial class MallView : UserControl
 
     private async Task LoadOrdersAsync(bool reset)
     {
-        if (_loading || !IsLoaded) return;
-        _loading = true;
+        if (!IsLoaded || (!reset && _ordersLoading)) return;
+        var version = ++_ordersVersion;
+        _ordersLoading = true;
         try
         {
-            if (reset)
-            {
-                _orderPageIndex = 1;
-                OrderList.ItemsSource = null;
-                OrdersEmptyHint.Visibility = Visibility.Collapsed;
-            }
-            var page = await _mall.GetOrdersAsync(_orderStatusFilter, _orderPageIndex);
+            if (reset) _orderPageIndex = 1;
+            var pageIndex = _orderPageIndex;
+            var page = await _mall.GetOrdersAsync(_orderStatusFilter, pageIndex);
+            if (version != _ordersVersion) return;
             var rows = page.Items.Select(item => new MallOrderRow(item)).ToList();
             if (reset)
             {
@@ -514,17 +550,21 @@ public partial class MallView : UserControl
                 OrderList.Items.Refresh();
             }
             _hasMoreOrders = page.Items.Count > 0 && OrderList.Items.Count < page.TotalCount;
-            _orderPageIndex++;
+            _orderPageIndex = pageIndex + 1;
             OrdersMoreButton.Visibility = _hasMoreOrders ? Visibility.Visible : Visibility.Collapsed;
-            if (OrderList.Items.Count == 0) OrdersEmptyHint.Visibility = Visibility.Visible;
+            OrdersEmptyHint.Visibility = OrderList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception ex)
         {
-            StatusText.Text = ex.Message;
+            if (version == _ordersVersion)
+            {
+                StatusText.Text = ex.Message;
+                OrdersEmptyHint.Visibility = Visibility.Collapsed;
+            }
         }
         finally
         {
-            _loading = false;
+            if (version == _ordersVersion) _ordersLoading = false;
         }
     }
 
@@ -546,7 +586,7 @@ public partial class MallView : UserControl
 
     private async void Checkout_Click(object sender, RoutedEventArgs e)
     {
-        if (_loading) return;
+        if (_checkoutOpening) return;
         List<MallCartDto> cart;
         try
         {
@@ -567,6 +607,7 @@ public partial class MallView : UserControl
 
     private async void BuyNow_Click(object sender, RoutedEventArgs e)
     {
+        if (_checkoutOpening) return;
         if (_selectedSku is null)
         {
             StatusText.Text = "请先选择规格";
@@ -578,17 +619,26 @@ public partial class MallView : UserControl
 
     private async Task OpenCheckoutAsync(List<CreateMallOrderItemInput> items)
     {
-        var window = new MallCheckoutWindow(_mall, items)
+        if (_checkoutOpening) return;
+        _checkoutOpening = true;
+        try
         {
-            Owner = Application.Current.Windows.OfType<Window>().LastOrDefault()
-        };
-        if (window.ShowDialog() == true)
+            var window = new MallCheckoutWindow(_mall, items)
+            {
+                Owner = Application.Current.Windows.OfType<Window>().LastOrDefault()
+            };
+            if (window.ShowDialog() == true)
+            {
+                StatusText.Text = "下单成功，可在「订单」页查看进度";
+                UpdateModeUi("orders");
+                await LoadOrdersAsync(reset: true);
+                await RefreshCartBadgeAsync();
+                await LoadCartAsync();
+            }
+        }
+        finally
         {
-            StatusText.Text = "下单成功，可在「订单」页查看进度";
-            UpdateModeUi("orders");
-            await LoadOrdersAsync(reset: true);
-            await RefreshCartBadgeAsync();
-            await LoadCartAsync();
+            _checkoutOpening = false;
         }
     }
 
@@ -612,20 +662,17 @@ public partial class MallView : UserControl
 
     private async Task LoadAddressesAsync()
     {
-        if (_loading || !IsLoaded) return;
-        _loading = true;
+        if (!IsLoaded) return;
+        var version = ++_addressesVersion;
         try
         {
             var addresses = await _mall.GetAddressesAsync();
+            if (version != _addressesVersion) return;
             AddressList.ItemsSource = addresses.Select(item => new MallAddressRow(item)).ToList();
         }
         catch (Exception ex)
         {
-            StatusText.Text = ex.Message;
-        }
-        finally
-        {
-            _loading = false;
+            if (version == _addressesVersion) StatusText.Text = ex.Message;
         }
     }
 
@@ -737,17 +784,15 @@ public partial class MallView : UserControl
 
     private async Task LoadAfterSalesAsync(bool reset)
     {
-        if (_loading || !IsLoaded) return;
-        _loading = true;
+        if (!IsLoaded || (!reset && _afterSalesLoading)) return;
+        var version = ++_afterSalesVersion;
+        _afterSalesLoading = true;
         try
         {
-            if (reset)
-            {
-                _afterSalePageIndex = 1;
-                AfterSaleList.ItemsSource = null;
-                AfterSalesEmptyHint.Visibility = Visibility.Collapsed;
-            }
-            var page = await _mall.GetAfterSalesAsync(_afterSaleStatusFilter, _afterSalePageIndex);
+            if (reset) _afterSalePageIndex = 1;
+            var pageIndex = _afterSalePageIndex;
+            var page = await _mall.GetAfterSalesAsync(_afterSaleStatusFilter, pageIndex);
+            if (version != _afterSalesVersion) return;
             var rows = page.Items.Select(item => new MallAfterSaleRow(item)).ToList();
             if (reset)
             {
@@ -759,17 +804,21 @@ public partial class MallView : UserControl
                 AfterSaleList.Items.Refresh();
             }
             _hasMoreAfterSales = page.Items.Count > 0 && AfterSaleList.Items.Count < page.TotalCount;
-            _afterSalePageIndex++;
+            _afterSalePageIndex = pageIndex + 1;
             AfterSalesMoreButton.Visibility = _hasMoreAfterSales ? Visibility.Visible : Visibility.Collapsed;
-            if (AfterSaleList.Items.Count == 0) AfterSalesEmptyHint.Visibility = Visibility.Visible;
+            AfterSalesEmptyHint.Visibility = AfterSaleList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception ex)
         {
-            StatusText.Text = ex.Message;
+            if (version == _afterSalesVersion)
+            {
+                StatusText.Text = ex.Message;
+                AfterSalesEmptyHint.Visibility = Visibility.Collapsed;
+            }
         }
         finally
         {
-            _loading = false;
+            if (version == _afterSalesVersion) _afterSalesLoading = false;
         }
     }
 
@@ -808,17 +857,15 @@ public partial class MallView : UserControl
 
     private async Task LoadFavoritesAsync(bool reset)
     {
-        if (_loading || !IsLoaded) return;
-        _loading = true;
+        if (!IsLoaded || (!reset && _favoritesLoading)) return;
+        var version = ++_favoritesVersion;
+        _favoritesLoading = true;
         try
         {
-            if (reset)
-            {
-                _favoritePageIndex = 1;
-                FavoriteList.ItemsSource = null;
-                FavoritesEmptyHint.Visibility = Visibility.Collapsed;
-            }
-            var page = await _mall.GetFavoritesAsync(_favoritePageIndex);
+            if (reset) _favoritePageIndex = 1;
+            var pageIndex = _favoritePageIndex;
+            var page = await _mall.GetFavoritesAsync(pageIndex);
+            if (version != _favoritesVersion) return;
             var rows = page.Items.Select(item => new MallFavoriteRow(item)).ToList();
             if (reset)
             {
@@ -830,17 +877,21 @@ public partial class MallView : UserControl
                 FavoriteList.Items.Refresh();
             }
             _hasMoreFavorites = page.Items.Count > 0 && FavoriteList.Items.Count < page.TotalCount;
-            _favoritePageIndex++;
+            _favoritePageIndex = pageIndex + 1;
             FavoritesMoreButton.Visibility = _hasMoreFavorites ? Visibility.Visible : Visibility.Collapsed;
-            if (FavoriteList.Items.Count == 0) FavoritesEmptyHint.Visibility = Visibility.Visible;
+            FavoritesEmptyHint.Visibility = FavoriteList.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
         catch (Exception ex)
         {
-            StatusText.Text = ex.Message;
+            if (version == _favoritesVersion)
+            {
+                StatusText.Text = ex.Message;
+                FavoritesEmptyHint.Visibility = Visibility.Collapsed;
+            }
         }
         finally
         {
-            _loading = false;
+            if (version == _favoritesVersion) _favoritesLoading = false;
         }
     }
 
@@ -848,7 +899,8 @@ public partial class MallView : UserControl
 
     private async void FavoriteRemove_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is not FrameworkElement { DataContext: MallFavoriteRow row }) return;
+        if (sender is not FrameworkElement { DataContext: MallFavoriteRow row } || _favoriteBusy) return;
+        _favoriteBusy = true;
         try
         {
             await _mall.ToggleFavoriteAsync(row.Id);
@@ -858,6 +910,10 @@ public partial class MallView : UserControl
         catch (Exception ex)
         {
             StatusText.Text = ex.Message;
+        }
+        finally
+        {
+            _favoriteBusy = false;
         }
     }
 }

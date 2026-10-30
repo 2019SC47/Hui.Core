@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 
 import * as authApi from '@/api/modules/auth';
 import type { TokenDto } from '@/api/modules/auth';
+import { resetUserCaches } from '@/utils/userCache';
 
 // 资源前缀对齐 Core 约定（aster），见 agents交流/20260925-123027
 const TOKEN_KEY = 'aster:token';
@@ -39,6 +40,7 @@ export const useAuthStore = defineStore('auth', {
     applySession(token: TokenDto, account: string) {
       this.applyToken(token);
       this.sessionGeneration += 1;
+      resetUserCaches();
       this.account = account;
       localStorage.setItem(ACCOUNT_KEY, account);
     },
@@ -78,6 +80,8 @@ export const useAuthStore = defineStore('auth', {
     reset() {
       // 递增代数放在清空字段之前：在途请求的响应回来时会被请求层判定为旧会话并静默丢弃
       this.sessionGeneration += 1;
+      // 401 失效与注销账号都不经过页面，用户级缓存只能在这里统一清掉，否则下个账号会沿用上一个账号的资料
+      resetUserCaches();
       this.token = '';
       this.refreshToken = '';
       this.refreshTokenExpiresAt = '';

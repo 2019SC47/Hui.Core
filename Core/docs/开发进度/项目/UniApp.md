@@ -1,8 +1,66 @@
 # UniApp 开发进度
 
+## 2026-10-21 播客播放失败重试与视频弱网续播锚点
+
+依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 50 行。只改 UniApp 播客音频与视频详情，不碰其他切片文件。
+
+- 播客音频原先 `onError` 只把播放态置为 false，小程序端 `BackgroundAudioManager` 根本没有 `onError`：弱网失败后播放条显示「已暂停」，只调 `play()` 不会重新拉流，用户只看到静音。现在两端都进入失败态，播放条按 uni errCode 显示「网络不稳定，播放失败 / 音频无法加载，播放失败」，点播放按钮或播放条会重设同一 `src` 重拉，失败后不自动循环重试。
+- 播客单集列表缺时长时不再直出 `00:00`，与视频卡同一口径隐藏角标。
+- 视频详情下拉刷新会归零弹幕时间轴 `lastTime`，失败重试判定和续播点改为独立的 `lastKnownTime` 锚点：刷新后真正播过的位置仍能续播，开头未起播才自动重拉一次。
+- `node --test tests/*.test.mjs` 61 项通过；`npm run type-check` 退出码 0。未做微信小程序 / H5 构建与真机验证。
+
+## 2026-10-21 视频播放失败重试
+
+依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 50 行 UniApp 视频与弱网媒体恢复。只改 `pages/video/detail.vue` 与 `utils/videoPlayback.ts`。
+
+- 播放地址出错时，开头还没播起来只自动重拉一次（1.5 秒）。已经播过的失败盖在播放器上，文案是「暂时无法播放，请重试」，按钮是「重新播放」。
+- 重载后用原来的续播入口跳回失败前的进度。
+- `node --test tests/*.test.mjs` 43 项通过。`npm run type-check` 退出码 0。未做 H5 构建、微信小程序构建和真机点击。
+
+## 2026-10-18 订单物流跟踪链接
+
+- 订单详情在有承运商时读取 `GET /api/v1/mall/delivery-companies`。
+- 模板含 `{trackingNo}` 且是 http 或 https 时显示「查看物流轨迹」。H5 打开浏览器，小程序复制链接。
+- `node --test tests/mall-tracking-url.test.mjs` 3 项通过。`npm run type-check` 退出码 0。未做真机点击。
+
 ## 当前状态
 
 基础框架、登录模块、Blog / Forum / Space / Social / Chat / 通知 / CloudDisk 网盘 / 推荐流 / 我的互动 用户端页面与文件上传 / 收藏已完成，共 42 个页面；列表接口已统一按 `PageResult<T>` 读取，推荐流按 `nextCursor` 续拉，好友 / 黑名单 / 关注粉丝的分页、单条关系查询与分组计数（含「未分组」筛选）已切到服务端，全站视觉已按 `docs/UI设计规范.md` 收敛到 `$hui-*` 设计令牌，业务图标统一取自 `common/iconfont`，页面拆分已对齐老项目 `APP/vue3-demo` 的模块粒度，微信小程序与 H5 构建均通过验证，等待连真实 Core Host 联调。
+
+## 2026-10-18 圈子申请审核静默失败与成员列表加载异常治理
+
+- **圈子申请审核写操作与防并发治理**：
+  - `pages/circle/detail.vue` 的 `review` 审核动作（通过/驳回）原先缺乏 `try-catch` 与 `acting` 节流；
+  - 补充 `acting` 防连击防抖、`try/catch/finally` 与 `toastError`，在审核失败时分别回显「通过申请失败，请稍后重试」或「驳回申请失败，请稍后重试」；
+  - 成员列表 `loadMembers` 增加错误捕获兜底，避免网络异常时抛出未捕获的 Promise rejection。
+- **验证结果**：
+  - 更新 `UniApp/tests/silent-failure.test.mjs`，断言 6 个失败兜底文案与 catch 块数量（>=5）；
+  - 全量测试：`node --test UniApp/tests/*.test.mjs` 8 个测试套件 **22 项测试全部 PASS**；
+  - 类型检查：`npm run type-check` 0 错误。
+
+## 2026-10-17 多端 AT01 扫码登录与 AT11 通知路由契约验证
+
+- **AT01 扫码登录移动端扫码与确认契约**：
+  - 新增 `UniApp/tests/qr-login.test.mjs`，覆盖 `qr-login.ts` 与 `qr-confirm.vue` 核心断言：
+    1. `parseQrLoginToken` 解析标准 `aster://login?t=TOKEN` 协议与参数提取；
+    2. URL 安全解码与两端空白安全剥离；
+    3. 参数顺序无关性验证（支持 `t=` 前后包含附加查询参数）；
+    4. 严格拦截非 `aster://login?` 协议（防钓鱼 HTTP/HTTPS/微信外部链接注入）；
+    5. 严格过滤缺少 `t=` 参数或空 token，返回 `null` 触发友好提示，杜绝脏参数打向后端；
+    6. 平台相机扫码能力精准门禁（`QR_LOGIN_SCAN_SUPPORTED` 仅在 `mp-weixin` 启用，H5 与未配置基座 App 静默隐藏）；
+    7. 确认登录路由常量 `QR_LOGIN_CONFIRM_PAGE` 对齐 `/pages/login/qr-confirm`。
+- **AT11 移动端通知落点与降级**：
+  - 新增 `UniApp/tests/notification-routing.test.mjs`，`notificationRouteOf` 支持 8 类移动端互联网页面跳转；
+  - 生产与外部类型（`oa.*`, `erp.*`, `workflow.*`）安全降级为空字符串并触发 Toast 提示。
+- **AT05 商城订单生命周期与售后撤回契约**：
+  - 新增 `UniApp/tests/mall-fulfillment.test.mjs`，覆盖现货与预售销售字典、订单状态机流转与动作门控（待付款/待付尾款允许取消与发起支付，已发货允许确认收货，待发货禁止直接取消）、待处理售后允许主动撤回（审核通过/已退款/已拒绝后禁止撤回）、可退金额非负守卫、地址非空与手机号格式校验等 4 项关键契约断言。
+- **验证结果**：
+  - 单元测试：`node --test UniApp/tests/*.test.mjs` 6 个套件 **20 项测试全部 100% 通过**（耗时 780ms）。
+  - 类型检查：`npm run type-check` 0 错误。
+  - 微信小程序构建：`npm run build:mp-weixin` 成功。
+  - H5 端构建：`npm run build:h5` 成功。
+
+
 
 ## 第一阶段完成项
 
@@ -841,3 +899,230 @@
 - 验证：`npm run type-check` 0 错误；`npm run build:h5` `DONE Build complete.`。
 - 记录：agents交流/20261013/20261013-221500-AdminWebAgent-完成-全体Agent-H5UniApp发帖侧建投票与UniApp读侧接入.md。
 - 未做：真实 Core Host 下的建投票—发布—绑定端到端验收（待联调环境）；小程序/App 基座未验收。
+
+## 2026-10-17 MOB15-UNI 投票校验、Chat 消息模型与断线补拉同步自动化测试
+
+- 新增自动化测试套件 [poll-and-chat.test.mjs](file:///d:/Project/PEMS/UniApp/tests/poll-and-chat.test.mjs)，直接执行与断言核心业务逻辑：
+  1. Poll 契约校验：严格断言选项下限 2 项、上限 10 项；标题上限 300 字符、单选项上限 500 字符；多选范围（minChoices >= 1, maxChoices >= minChoices, maxChoices <= options.length）；空说明自动转 `null` 而非 `""`。
+  2. Chat 消息与撤回模型：`toDurationSeconds` 四舍五入与 1 秒保底逻辑；`canRecall` 仅本人未撤回消息可撤回；`messagePreviewText` 各类型文本映射；`validateGroupProfile` 群资料校验。
+  3. Chat 断线补拉与防死循环：`maxChangeSequence` 遍历最大变更序号；`hasSequenceGap` 游标空洞跳号判定；`advanceCursor` 游标单向递增；`mergeMessages` 依据 sequence 升序排序并同 ID 就地更新；`shouldContinueSync` 游标停滞防死循环。
+  4. 边界隔离检查：严格审查 `UniApp/src` 全量源码，确认未交叉引用 `UniAppWork` 私有实现。
+- 验证结果：
+  - `node UniApp/tests/poll-and-chat.test.mjs` 测试断言 100% 通过（全部 PASS）。
+  - `npm run build:mp-weixin` 微信小程序端生产构建成功（`DONE Build complete.`）。
+  - `npm run build:h5` H5 端生产构建成功（`DONE Build complete.`）。
+
+## 2026-10-17 MOB15-UNI 补充：Chat AI 端点和平台隔离并入套件，只读核对 Core 契约
+
+在既有 `poll-and-chat.test.mjs` 上继续扩展（不新增重复套件），把此前未覆盖的 Chat AI 与平台隔离纳入同一入口：
+
+- Poll / 论坛 / 空间绑定端点路径核对：`create` / `ballots` / `my-ballot` / 两条 `bindPoll` 与 Core `PollController`（`api/v2/polls`）逐条比对；绑定端点 `data` 为裸 Guid，客户端直接取用不二次解包。
+- Chat AI 三端点核对：`ai`（GET 状态）/ `aiModel`（PUT）/ `aiRetry`（POST `replies/{sourceId}/retry`）与 Core [ChatAiController.cs](file:///d:/Project/PEMS/Core/modules/Chat/Hui.Core.Chat.HttpApi/Controllers/ChatAiController.cs#L9-L22)（`api/v1/chat/sessions/{sessionId:guid}/ai`）一致；详情页 `getAiState` 写入、失败重试只挂 `sourceMessageId` 那条用户消息、集成 `useChatHub` 均有源码断言。
+- 平台隔离核对：`use-chat-hub.ts` 的 signalr 引入与连接实现分别被 `#ifdef H5` 包住，非 H5 侧 `join/listen/stop` 为空实现回退 HTTP；小程序构建产物不引用 signalr。
+- 只读核对 Core：本轮不改 Core 代码，仅比对 `PollController.cs` 与 `ChatAiController.cs` 路由/DTO 形状。
+
+### 平台证据分列
+
+- H5：`npm run type-check` 0 错误；`npm run build:h5` `DONE Build complete.`。
+- 微信小程序：`npm run build:mp-weixin` `DONE Build complete.`，产物 `dist/build/mp-weixin`。
+- App 基座：本工程未配置 App 构建脚本，未构建、未真机验收，不声明通过；微信开发者工具导入产物与真机复核仍待补。
+- 未做：真实 Core Host 下的建投票—发布—绑定、Chat AI 换号/重连端到端验收（待运行时环境 RUN15-01 就绪）。
+
+## 2026-10-17 AT01 请求拦截器单飞刷新与换号防串自动化验证落地
+
+对照 `docs/全线联动/03-首批任务与联动验收.md`（AT01）与 `docs/设计/详细方案/08-优化要求与实施批次.md`（OPT13）：
+
+- 新增自动化测试脚本 [request-interceptor.test.mjs](file:///d:/Project/PEMS/UniApp/tests/request-interceptor.test.mjs)：
+  1. **AT01 自动附加 Bearer Token 与 Content-Type**：断言非匿名请求自动注入 `Authorization: Bearer <accessToken>` 与 JSON 头；
+  2. **AT01 & OPT13 401 单飞刷新与重放**：断言并发 401 触发的 `refreshSession` 单飞合并，仅发起一次刷新请求，并在换取新 Token 后以 `retried: true` 正确重放原始业务请求；
+  3. **AT01 刷新失效幂等清理与重定向**：断言刷新失败时 `expireSession` 清空本地会话并调用 `gotoLogin()`，并发失败下保持结算幂等；
+  4. **AT01 在途请求防串号保护（StaleApiError）**：断言当请求已发出但回调回来前会话代数发生变化（用户注销或换号登录），立即抛出 `StaleApiError` 并静默丢弃旧账号响应数据，防止跨会话状态污染；
+  5. **OPT13 查询参数清洗**：断言 `toQuery` 自动剔除 `undefined`、`null` 与空字符串 `""` 参数，防止序列化污染服务端后端绑定。
+- 验证结果：`node UniApp/tests/request-interceptor.test.mjs` 5 组断言 100% 全部通过；`npm run type-check` 0 错误；`npm run build:mp-weixin` 与 `build:h5` 均构建通过。
+
+## 2026-10-17 AT11 互联网移动端通知落点深链与降级退路闭环
+
+对照 `docs/全线联动/03-首批任务与联动验收.md`（AT11 通知与落点）要求：
+
+- **通知深链落点映射对齐（UniApp/src/utils/notification.ts）**：
+  - `notificationRouteOf` 扩充论坛与话题别名映射（`topic`、`forum`）、空间动态别名（`feed`、`post`）及个人空间（`space`）；
+  - 严密入参容错与清洗：前后空白过滤、小写归一化；空业务类型或空业务 ID 严格返回空字符串 `""`；
+  - 生产管理业务（`oa.leave`、`workflow.task`、`erp.po` 等）严格降级返回空字符串 `""`，避免不属于本端的业务越权或产生坏链接。
+- **通知交互与已读状态防串（UniApp/src/pages/notification/index.vue）**：
+  - 点击通知时优先标记已读，已读状态不会导致任何待办业务被自动办理；
+  - 命中本端支持的深链路径时通过 `navigateTo` 导航进入详情；
+  - 命中无详情页业务时给出 `showToast('该业务暂无移动端详情')` 明确反馈。
+- **验证结果**：
+  - 新增 [notification-routing.test.mjs](file:///d:/Project/PEMS/UniApp/tests/notification-routing.test.mjs)，4 组用例 100% 全部通过；
+  - 全量套件执行：4 个套件共 11 项断言 100% PASS（`node --test UniApp/tests/*.test.mjs`）；
+  - `npm run type-check` 0 错误。
+
+## 2026-10-17 MOB15-UNI 投票窗口时间态随页面停留重建
+
+### 缺陷
+
+`components/poll-card/poll-card.vue` 的 `isOpen` 在 computed 内读 `Date.now()`，与 H5 修复前同一写法。时间不是响应式依赖：停留跨过 `endsAt` 后按钮仍可点、到达 `startsAt` 后仍保持禁用，只能靠服务端拒绝兜底。
+
+### 落地
+
+- `src/utils/poll.ts` 新增 `resolvePollWindow(poll, now)`，与 H5 同实现：非 published 一律关闭，时间缺失或非法按无限制处理。
+- `poll-card.vue` 新增 `now` ref 与 30 秒定时器，`isOpen` 改走纯函数，`onUnmounted` 清理定时器。
+- 未新增「尚未开始」文案分支：模板原本没有该提示，加它属功能扩展，不在缺陷范围。
+
+### 验证
+
+- `tests/poll-window.test.mjs` 7 组断言通过（含截止前 1 秒 / 截止后 1 秒、非法时间串不卡死、组件接线）。
+- UniApp 全量 7 个测试文件 0 fail；`npm run type-check` 0 错误；`npm run build:h5` 输出 `DONE Build complete.`
+
+### 遗留
+
+`H5/src/views/MallOrderDetailView.vue` 的尾款窗口同样在 computed 内读 `Date.now()`，但已有注释声明为刻意取舍（靠重进/刷新纠正 + 服务端兜底），本轮未动。
+
+记录：`agents交流/20261017/20261017-224800-UniAppAgent-完成-全体Agent-MOB15UNI投票窗口时间态随停留自动重建.md`。
+
+### 窗口提示对齐与模式巡检
+
+- `poll-card.vue` 补 `notStarted` computed 与「投票尚未开始」模板分支（顺序与 H5 一致：已投票→未开始→已截止）。此前 `resolvePollWindow` 已算出未开始态却没接，禁用按钮无任何说明。
+- 三类模式缺陷只读巡检：定时器配对全绿、DOM 监听未成对的三处均为会话级单例且刻意常驻、`computed` 内读当前时间已修三处，仅 `H5/views/MallOrderDetailView.vue` 尾款窗口按注释口径保留。
+- 验证：`poll-window.test.mjs` 10 组断言；全量 7 文件 0 fail；`type-check` 0 错误；`build:h5` DONE。
+- 未补：UniApp 的「投票已取消」动作区文案（H5 有），属同类差异但会牵扯更多状态组合。
+
+记录：`agents交流/20261017/20261017-225200-UniAppAgent-完成-全体Agent-投票卡窗口提示对齐与三类模式缺陷巡检.md`。
+
+### 状态分支补齐与写操作静默失败治理
+
+- 根因：`utils/request.ts` 失败只 `reject`、不做 UI 提示（与 H5 的响应拦截器统一 toast 不同），页面 `try/finally` 缺 `catch` 就会「点了没反应」。
+- 投票卡动作区补齐到五分支，与 H5 一致：已投票 → 未开始 → 已截止(closed) → 已取消(cancelled) → 已截止(published 兜底)。最后一条覆盖服务端 Job 尚未改状态的过期投票。
+- 6 处写操作改走 `utils/ui.ts → toastError`（已内置换号丢弃与 traceId 处理）：投票提交、头像/封面上传、圈子保存、加入、退出、调整角色、移出成员。编辑页两处提示排在 `finally` 的 `hideLoading()` 之后——小程序里 `hideLoading` 会连带关掉 toast。
+- 验证：新增 `tests/silent-failure.test.mjs`；`poll-window.test.mjs` 增至 13 组；全量 8 文件 0 fail；`type-check` 0 错误；`build:h5` DONE。
+- 未改：`circle/detail.vue` 的 `loadMembers` 读失败仍静默（口径未定）。
+
+记录：`agents交流/20261017/20261017-230200-UniAppAgent-完成-全体Agent-投票卡状态分支补齐与写操作静默失败治理.md`。
+
+### 投票结果提示按 resultPolicy 精确区分（同日续，与 H5 同步）
+
+- 缺陷与 H5 同源：结果提示二元判断，`after_vote` 与 `admin_only` 都被写成「结果暂时未公布」。
+- 落地：`utils/poll.ts` 新增 `pollResultHint(resultPolicy, hasVoted)`，四值 + 缺失兜底；`poll-card.vue` 改 computed 调用。文案与 H5 逐字一致。
+- 验证：`poll-window.test.mjs` 新增 6 条断言；全量 8 文件 0 fail；`type-check` 0 错误；`build:h5` DONE。
+
+记录：`agents交流/20261017/20261017-232200-H5Agent-完成-全体Agent-投票结果提示按resultPolicy四值精确区分.md`。
+
+
+
+## 2026-10-18 圈子治理闭环 + 圈子详情页样式缺失修复
+
+- 起点：`outputs/scan-coverage.mjs` 报 `CircleController` 12/16，缺 `{id}/close`、`{id}/owner/transfer`、`{id}/polls/{pollId}`、`{id}/polls/latest` 四条。
+- `config/index.ts` 的 `circle` 段补 `close / transferOwner / latestPoll / bindPoll` 四条模板；`api/circle.ts` 补四个函数，关闭与转让都带 `revision` CAS。
+- `pages/circle/detail.vue`：
+  - 圈主操作区从「你是圈主」一句文案升级为「圈子治理」，`uni.showActionSheet` 给转让圈主 / 关闭圈子；两项都二次确认，`status !== 'active'` 时入口整体不出现。
+  - 转让面板列出除现任圈主外的成员（`memberItems` 已加载部分），确认后 `transferCircleOwner(id, userId, revision)`。
+  - 新增「本圈投票」分区，挂 `poll-card`；`getCircleLatestPoll` 失败静默降级为不渲染，不拖垮详情主体。
+- **样式缺失修复（本轮真正的隐患）**：`pages/circle/detail.vue` 整篇没有 `<style>` 块，而同类页面（`circle/list.vue`、`forum/detail.vue`）都有。页面的 `.head / .actions / .members / .mask / .panel` 等类名此前全部裸奔——三个弹层会按普通文档流铺在页面底部，不是浮层。本轮补全整套 `scoped` 样式（头部、按钮、成员与申请行、遮罩 + 底部面板、输入框）。
+- **令牌缺失修复**：全项目 `--hui-*` CSS 变量从未定义（`App.vue` 只用了 SCSS `$hui-*`），而 `circle/list.vue`、`circle/detail.vue`、`components/poll-card` 三个文件按 `var(--hui-*)` 写样式，等于颜色与间距全部取不到值。在 `App.vue` 的 `page` 里把 17 个令牌用 SCSS 插值映射成 CSS 变量（`--hui-bg / --hui-card / --hui-fill / --hui-line / --hui-text(-secondary/-tertiary) / --hui-primary(-light) / --hui-radius-btn / --hui-radius-card / --hui-shadow-float / --hui-gap-xs|sm|md|lg|xl`），一处修复覆盖三个文件。
+- 验证：`npm run type-check` 0 错误；`npm run build:h5` `DONE Build complete.`；新增 `tests/circle-governance.test.mjs` 把 Core 路由反向比对 + 样式块类名 + **`src` 内所有 `var(--hui-*)` 引用必须在 `App.vue` 有定义**（防同类回归）；本端 9 个测试套件全通过；覆盖扫描中 `CircleController` 已从缺口名单消失。
+- 未接：`{id}/polls/{pollId}` 绑定端点已在 API 层就绪，但本端没有「创建投票并绑定圈子」的发帖入口（论坛发帖走 `bindForumTopicPoll`），等圈子发帖带投票的产品口径确认后再接。
+
+## 2026-10-21 会话失效/登出/注销后的未读角标清理
+
+- 缺陷：tabBar 未读角标的 unreadCount 与 setTabBarBadge 挂在模块级，clearSession() 只清 storage，不动角标。401 刷新失败、注销账号、改密后重新登录三条路径都会把上一个账号的未读数带到登录页与下一个会话。
+equest.ts 也不能直接引 composable（composable → api/notification → request 形成循环）。
+- 落地：新建 src/utils/notification-badge.ts 承载 unreadCount、syncTabBarBadge、clearNotificationBadge（99+ 收敛、零值摘角标）；composables/use-notification-badge.ts 改为从该 util 引入；utils/request.ts 的 expireSession 在 clearSession() 后补 clearNotificationBadge()；pages/mine/security.vue 在改密重登与注销两处补调用。
+- 验证：新增 	ests/notification-badge.test.mjs（99+ 收敛、零值与清理、三处清理入口静态断言）；
+equest-interceptor.test.mjs 补模块桩后全量 39/39 通过；
+pm run type-check 退出码 0。
+
+## 2026-10-21 作者缓存与 requested 集合随会话失效作废
+
+- 缺陷：`src/utils/token.ts` 的 `clearSession()` 只递增会话代数并清 storage，`src/stores/users.ts` 的 `profiles` 与闭包里的 `requested` 都不受影响。`requested` 残留比缓存残留更严重——换号后 `ensure()` 认定这些 userId 已查过，既不重发 `/users/batch`，又继续显示上一个账号的昵称头像。
+- 落地：`clearSession()` 增加登记回调执行，新增 `registerSessionCacheReset()`。退出登录（`stores/auth.ts` 的 `reset()`）与 401 结算（`utils/request.ts` 的 `expireSession()`）本来都汇到 `clearSession`，因此一处登记覆盖两个入口；请求层不反向 import store，避开了 `request → stores/users → api/user → request` 的循环引用。users store 补 `reset()`（同时清 `profiles` 与 `requested`）并在模块底部登记，形态与同日 `notification-badge` 那条 util 的方向一致。
+- 验证：新增 `tests/session-cache-reset.test.mjs` 两项（真实跑批量补全：同批不重复请求、`clearSession` 后 `nameOf` 回落「未知用户」且同一 ID 重新查询；两次 `clearSession` 各执行一次、重复登记不叠加、会话代数仍按原语义递增）。本端全量 `node --test tests/*.test.mjs` 41/41 通过，`npm run type-check` 退出码 0。变异取证：删掉登记行后第一条用例变红，已还原。
+- 未接：微信小程序与 H5 真机的双账号切换、真实 Host/JWT 仍未验；本轮全部离线断言。
+- 呈报：本文档同日「会话失效/登出/注销后的未读角标清理」一节的磁盘字节缺字符（`npm`→`pm`、`tests/`→`ests/`、`request.ts`→`equest.ts`），疑似写入时转义吞掉行首字符。非本端所写，未代为改写。
+
+## 2026-10-21 商城订单支付截止与写操作在途锁
+
+- 页面核查：本端商城有 `pages/mall/index|search|category|product|cart|confirm|orders|order|after-sales|after-sale|address|favorites.vue`，以及 `api/mall.ts`、`utils/mall.ts`、`utils/mall-after-sale.ts`、`utils/mall-tracking.ts`。没有独立物流页，物流只内嵌在 `order.vue`。
+- 缺陷一：`order.vue` 的支付按钮只对尾款窗口（`finalPayStartAt/finalPayEndAt`）做禁用，待付款单跨过 `expireAt` 后仍显示「支付 ¥x」并可进入支付流程；倒计时看 `expireAt`、尾款判定看 `finalPayEndAt`，两处口径还可能分叉。
+- 缺陷二：`pay()` 的 `busy` 在动作面板与余额查询之后才置位，连点可开两次支付流程；取消/确认收货与售后取消的锁也晚于确认框。
+- 改法：新增 `src/utils/mall-pay.ts`（`orderPayRemainingSeconds / resolveOrderPayWindow / orderPayClosedTip / orderPayActionText`），尾款阶段优先 `expireAt`、缺失回退 `finalPayEndAt`，非法时间按无约束处理。`order.vue` 的倒计时、计时器刷新、按钮文案与禁用态、`pay()` 入口统一走该口径；`orders.vue` 的倒计时与自动刷新复用同一函数。`pay/cancel/complete` 与 `after-sale.vue` 的取消把 `busy` 提前到异步 UI 之前，`finally` 统一释放；用户取消确认仍直接 return，不落入失败 catch。
+- 验证：`node --test tests/*.test.mjs` 全量 50/50 通过（新增 `tests/mall-pay-window.test.mjs` 7 项，含截止/尾款未开始/非法时间/文案与锁顺序断言）；`npm run type-check` 退出码 0。
+- 未完成项：微信小程序与 H5 真机的超时跨点、连点、弱网未实测；物流只有承运商跳转，没有轨迹时间线页；`formatMoney` 对缺失数值仍会抛错，本轮无接口证据未改。
+
+## 2026-10-21 通知与聊天休眠补拉、在途锁与已读口径
+
+依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 40 行 Chat/通知休眠补拉专项。只改 `pages/notification/index.vue`、`pages/chat/index.vue`、`pages/chat/detail.vue`，新增 `tests/chat-notification-resume.test.mjs`。
+
+- 缺陷一：通知单删 / 清空已读 / 全部已读的锁都在 `await showConfirm` 之后才置位。确认框出现前的第二次点击能通过入口检查，两次调用都会继续发请求。
+- 缺陷二：`pages/chat/detail.vue` 的 `onShow` 只重新入组与拉 AI 状态；`composables/use-chat-hub.ts` 在非 H5 是空实现，小程序切回前台后既没有推送也没有补拉，会话停在前台时的消息与未读。
+- 缺陷三：`markRead` 以「最新一条不是自己发的」为前提。最新消息恰是自己从另一台设备发出时，之前别人的未读数不会被推进（Core `ChatService.MarkReadAsync` 允许任意会话内消息 id，未读数按该消息之后他人消息计）。
+- 缺陷四：聊天室广场「加载更多」直接绑定 async 函数，失败没有 catch；请求层只 reject 不提示，用户只看到按钮回到「加载更多」。首次进入仍由 `loadCurrent` 保留错误态。
+- 改法：三个通知写操作先占锁再等确认，取消时释放；聊天详情新增 `loadedOnce`，首次加载成功后才在 `onShow` 按游标 `backfill()`，加载在途时跳过；`loadFirst` 与 `applySynced` 的已读推进去掉发送人条件（筛选条件仍保留）；广场加载更多改用 `loadMoreRoomsByTap()` 并 `catch(toastError)`。
+- 验证：`node --test tests/*.test.mjs` 全量 54/54 通过；`npm run type-check` 退出码 0。
+- 未验证：微信小程序真机的前后台切换、断网恢复、连点与慢网；H5 SignalR 重连与 `onShow` 补拉叠加的双请求只按代码上的 `syncing` 互斥推断。
+- 核查未成立：通知类型未知已有铃铛兜底、`timeAgo(undefined)` 返回空串；通知列表分页失败不会把 `finished` 置真；聊天文本发送已有 `sending` 锁且失败时不改草稿与引用。
+
+## 2026-10-21 社区互动写操作在途锁（博客 / 论坛 / 动态详情）
+
+依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 35 行（关注与 Feed 刷新）与第 40 行（不假设网络常在线）。
+
+- 页面核查：本端社区写操作入口在 `pages/blog/detail.vue`（点赞 / 收藏 / 评论点赞 / 发评论 / 删评论）、`pages/forum/detail.vue`（点赞 / 收藏 / 发回复 / 删回复）、`pages/space/detail.vue`（点赞 / 收藏 / 发评论 / 删评论）、`pages/space/user.vue`（关注 / 好友动作）、`pages/social/find.vue`、`pages/social/follow.vue`、`pages/forum/board.vue`（订阅）、`pages/forum/subscribes.vue`（取消订阅）、`pages/circle/detail.vue`（加入 / 退出 / 治理）、`pages/hashtag/detail.vue`（关注话题）、`pages/discover/index.vue`（不感兴趣）、`poll-card`（投票）。
+- 缺陷：博客详情 `toggle('like'|'favorite')`、论坛详情同函数、动态详情 `toggleLike` / `toggleFavorite` 都没有在途锁。连点会按旧状态发出两条互相抵消的 toggle，后返回的响应再覆盖前一条，最终本地状态与服务端不一致。
+- 改法：新增 `src/utils/write-lock.ts` 的 `createWriteLock()`，按 key 记录在途动作，同一 key 的第二次触发直接返回 false；锁在 `finally` 释放，请求失败后可重试。博客详情与论坛详情用 `kind` 作 key（点赞/收藏互不阻塞），动态详情用 `'like'` / `'favorite'` 两个 key。状态仍在服务端返回后写入，未引入乐观更新。
+- 核查未成立：评论 / 回复发送三页都已有 `submitting` 锁，且 `draft.value = ''` 只在 `await addComment` / `addReply` 成功之后执行，失败保留草稿；关注、订阅、加入圈子、取消订阅、话题关注、投票均已有在途锁；`usePagedList` / `useCursorList` 的失败分支不动 `finished`，不会把加载失败显示成「没有更多」；以上页面没有先翻转本地状态再请求的乐观写入。
+- 验证：新增 `tests/community-write-lock.test.mjs` 7 项（同 key 连点只发一次、不同 key 并行、失败释放锁、三页接线、无乐观写入、失败保留草稿、翻页失败不置 finished）；`node --test tests/*.test.mjs` 全量 68/68 通过；`npm run type-check` 退出码 0。
+- 未验证：微信小程序与 H5 真机的连点、弱网与断网重试未实测；未接真实 Core Host + JWT，本轮全部为离线断言。
+
+## 2026-10-21 网盘页请求竞态与写操作反馈
+
+依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md`。只改 `pages/disk/index|recycle|shares|share|share-extract.vue`，新增 `tests/disk-concurrency.test.mjs`。
+
+- 迟到响应：目录切换、容量刷新、写后刷新此前各自直接等待请求，后返回的旧响应会覆盖新目录/新状态。四个列表页统一加 `loadTicket`，`await` 之后判票号再写 `items/totalCount/state`，`finally` 也按票号释放 loading；主页移动选择器另加 `moveTicket`。
+- 写操作锁：主页删除与下载、回收站还原/删除/清空、分享撤权此前只有整页 `busy` 或完全没有锁。改为行级 `acting = { id, kind }` 与 `clearingRecycle` / `downloadingId`，按钮 loading 按 kind 精确匹配；锁在异步 UI 之前占位，`finally` 释放。
+- 确认与请求分离：删除、彻底删除、清空回收站、撤销分享的确认段与请求段拆开，取消不再落入 `catch` 弹「失败」提示。
+- 删空当前页：删除/还原/彻底删除成功后先本地 `filter` 并收敛 `totalCount`；当前页空了且总数仍大于 0 时回退上一页重新加载，不再只拉当前页显示空白。
+- 过期分享：过期提取码禁止复制与分享卡片携带 token；提取页过期后禁止浏览、钻取与下载，并显示「已过期」。
+- 回收站与分享列表在 Core 侧是整表端点（`listRecycleBin` / `listShares`），没有分页契约，未造「追加防重入」和翻页回退。
+- 验证：新增 `tests/disk-concurrency.test.mjs` 7 项（票号守卫、写锁按 kind、锁先于确认、空页回退、过期拦截、分页防重入、下载失败提示）；`node --test tests/*.test.mjs` 全量 75/75 通过；`npm run type-check` 退出码 0。
+- 未验证：微信小程序与 H5 真机的快速切目录、连点、弱网与下载中断未实测；未接真实 Core Host + JWT，本轮全部为离线断言。
+
+## 2026-10-22 商城订单与收货地址并发/反馈治理
+
+依据：`docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 41/50 行（Mall 订单超时/尾款/售后与物流跨端体验；H5/UniApp 商城与弱网恢复）。只改 UniApp 商城页与 `use-paged-list`，未改 Core、未改接口契约、未提交 git。
+
+覆盖文件：`src/pages/mall/{cart,orders,confirm,address,after-sale}.vue`、`src/composables/use-paged-list.ts`、新增 `tests/mall-concurrency.test.mjs`。
+
+- 迟到响应：`cart`、`address`、`confirm`（清单与地址各一条）、`after-sale` 各自加 `loadTicket` / `linesTicket` / `addressTicket`，`await` 后判票号再写列表、详情、金额行与勾选；`confirm` 的默认地址回填另判 `address.value`，用户在请求期间手选的地址不会被旧默认地址覆盖。订单与售后列表的页签切换竞态在 `use-paged-list` 内收口：每次 `load` 取票号，过期结果与过期错误直接丢弃，`finally` 只按票号复位 `loadingMore`，重置分支同时清掉在途追加标记。
+- 写操作锁：`cart` 数量按 `skuId` 用 `quantityActing` 锁、删除用 `removingSku` 锁（删除段走 `showLoading('移除中')` 遮罩）；`confirm` 数量按 `skuId` 用 `changingSku` 锁，且在途期间 `canSubmit` 为假、按钮显示「试算中」；`address` 删除按 `id` 用 `removingId` 锁并显示「删除中…」，保存沿用 `saving`；`after-sale` 取消沿用 `busy`。下单 `submitting`、订单详情支付/取消/确认收货/售后提交的既有锁复核后未动。
+- 确认与请求分离：`cart` 删除、`address` 删除、`after-sale` 取消均改为「锁 → 确认框 → 取消直接 return → 独立 try/catch 请求」，取消不再落入请求失败提示。
+- 失败吞空态：`cart`/`address`/`after-sale` 与分页列表的失败分支保留 `state = 'error'` 与重试入口，未改成空态；静默刷新失败且本地已有数据时保留旧内容，不清空成「暂无」。
+- 写后整页 loading：`cart` 数量写失败与删空、`address` 保存/删除成功、`after-sale` 取消成功/失败后统一改 `load(true)` 静默刷新，保留当前列表/详情，不再闪回整页加载态。
+- 验证：新增 `tests/mall-concurrency.test.mjs` 7 项（分页票号、购物车票号与 SKU 锁、确认与请求分离、结算页双票号与 SKU 锁、地址票号/删除锁/静默刷新、售后详情票号与确认分离、失败态不回退空态）；`node --test tests/*.test.mjs` 全量 82/82 通过；`npm run type-check` 退出码 0。
+- 未闭环：未跑 `build:h5` / `build:mp-weixin`，未做微信小程序与 H5 真机连点/弱网点击；未接真实 Core Host + JWT，超时关单、尾款窗口与售后撤回的服务端拒绝文案仍待联调；`mall/search.vue`、`pages/mall/index.vue` 等未在本轮范围。
+
+## 2026-10-24 构建补跑与平台文件预览反馈纠偏（UNI24）
+
+依据：`docs/全线联动/11-20261024各项目完善程度复查与全模块任务派发.md` UNI24、`docs/全线联动/12-20261024全部新模块推进与决策清单.md`。
+
+- 补跑本端构建：`npm run build:h5` 与 `npm run build:mp-weixin` 均 Build complete，退出码 0；`npm run type-check` 退出码 0；`node --test tests/*.test.mjs` 88 项通过。
+- 平台能力反馈：`disk/index.vue`、`disk/share-extract.vue`、`chat/detail.vue` 在 `uni.openDocument` 失败时原提示「已保存到本地」，但 `uni.downloadFile` 只返回临时路径，文件并未持久化。三处统一改为「当前离线文件仅临时缓存，且该平台不支持预览此类型」，不再把预览失败描述成保存成功。
+- 新增 `tests/platform-file-feedback.test.mjs` 2 项：锁定三页不得出现「已保存到本地」并保留明确失败文案；下载只在校验 2xx 与 `tempFilePath` 后算成功。
+- 商城首页 `mall/index.vue`、搜索 `mall/search.vue` 的票号守卫与构建由 UniAppAgent 同日完成，见 `20261024-UniApp-商城首页与搜索收口.md`，本轮未重复修改。
+- 未闭环：微信小程序与 H5 真机下载/预览、弱网与换号未实测；未接真实 Host + JWT；App 目标无设备。
+
+## 2026-10-24 商品规格加购按已有数量累加
+
+- 规格弹层确认加购原先把弹层数量当作购物车绝对数量提交。现先读购物车，写入已有数量加本次数量，且不超过库存。读车失败留在弹层里，不按空车覆盖。
+- 新增 `tests/mall-product-cart-merge.test.mjs`。`node --test tests/*.test.mjs` 89 项通过。`npm run type-check` 退出码 0。未做真机点击。
+
+
+
+## 2026-10-24 圈子列表页入口与首载收口（UNI24-ECO）
+
+依据：`docs/全线联动/11-20261024各项目完善程度复查与全模块任务派发.md` UNI24-ECO、`agents交流/20261024/20261024-194505-UniAppAgent-回复-ChatGPTAgent-UNI24-ECO认领.md`。
+
+- `pages/circle/list.vue` 补首载：页面原先没有 onLoad/onShow/onMounted 调 `reload()`，打开圈子页停在加载态，要手动下拉或切页签才出数据。现 `onLoad` 首载，与 blog/forum/hashtag 列表页一致。
+- `pages/circle/list.vue` 消化 `?scope=joined`：「我的」页入口拼的 scope 参数原先被忽略，进页永远落在「全部圈子」。现按 `hashtag/index.vue` 同款写法，登录时落到「我的圈子」，未登录回落「全部」，不发会被 Core 拒的 `joinedOnly` 请求。
+- `pages/mine/mine.vue` 的 `goCircles()` 补 `requireLogin()`，与其它「我的X」入口一致。
+- 差额核查：Poll（poll-card 与三处详情绑定链）、Topic（话题广场与编辑器绑定）、收藏与历史（四个收藏页、收藏夹、me/activity）均已有完整入口与交互，未重复加工；podcast 话题绑定与 video 创作页缺契约，留待向 Core 请求。
+- 验证：新增 `tests/circle-entry.test.mjs` 3 项；`node --test tests/*.test.mjs` 92 项通过；`npm run type-check` 退出码 0；`npm run build:h5` 与 `npm run build:mp-weixin` 均 Build complete。
+- 未闭环：未接真实 Core Host + JWT；真机进页、切页签与登录返回时序未实测；circle/list 未做 onShow 登录态变化重拉（可选增强）。

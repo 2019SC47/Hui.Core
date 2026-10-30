@@ -46,6 +46,7 @@ onMounted(load)
                 :label="`${model.code} · ${model.remoteModel}${model.available === false ? '（当前不可用）' : ''}`"
               />
             </el-select>
+            <span v-if="!models.length" class="hint">没有可选的本地模型，请先在 AI 平台配置并启用模型。</span>
           </el-form-item>
           <el-form-item label="角色人设与回答范围">
             <el-input v-model="config.persona" type="textarea" :rows="6" maxlength="1000" show-word-limit placeholder="例如：你是产品咨询助手，回答产品功能与使用方式，不确定时请用户联系人工客服。" />

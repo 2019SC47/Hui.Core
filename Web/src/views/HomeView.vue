@@ -10,12 +10,13 @@ import {
   Trophy,
   VideoCameraFilled,
 } from '@element-plus/icons-vue';
+import { ElMessage } from 'element-plus';
 
 import CategoryNav from '@/components/CategoryNav.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
 import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
-import { getRecommendHome, reportRecommendEvents } from '@/api/modules/recommend';
+import { getRecommendHome, hideRecommendItem, reportRecommendEvents } from '@/api/modules/recommend';
 import type { RecommendItemDto } from '@/types/activity';
 import { DEFAULT_AVATAR } from '@/constants/avatar';
 import { formatRelativeTime } from '@/utils/format';
@@ -40,6 +41,29 @@ function observeFeedEnd() {
 }
 
 const failedCovers = ref(new Set<string>());
+
+// 「不感兴趣」提交中的卡片 key，行级锁防止同一张卡重复提交
+const hidingKeys = ref(new Set<string>());
+
+function itemKey(item: RecommendItemDto) {
+  return `${item.contentType}-${item.contentId}`;
+}
+
+// 失败原因由统一拦截器提示；请求失败保留卡片，不伪报成功
+async function hideItem(item: RecommendItemDto) {
+  const key = itemKey(item);
+  if (hidingKeys.value.has(key)) return;
+  hidingKeys.value.add(key);
+  try {
+    await hideRecommendItem(item.contentType, item.contentId);
+    feedItems.value = feedItems.value.filter((row) => itemKey(row) !== key);
+    ElMessage.success('已减少此类内容推荐');
+  } catch {
+    /* 拦截器已统一提示 */
+  } finally {
+    hidingKeys.value.delete(key);
+  }
+}
 
 async function loadFeed(isRefresh = false) {
   if (loading.value || loadingMore.value) return;
@@ -229,7 +253,17 @@ onBeforeUnmount(() => feedObserver?.disconnect());
                 />
                 <span class="author-name">{{ item.authorName || 'PEMS 创作者' }}</span>
               </button>
-              <span class="meta-time">{{ formatRelativeTime(item.publishedAt) }}</span>
+              <span class="meta-right">
+                <span class="meta-time">{{ formatRelativeTime(item.publishedAt) }}</span>
+                <button
+                  type="button"
+                  class="meta-hide"
+                  :disabled="hidingKeys.has(itemKey(item))"
+                  @click="hideItem(item)"
+                >
+                  不感兴趣
+                </button>
+              </span>
             </div>
           </article>
         </div>
@@ -450,6 +484,40 @@ onBeforeUnmount(() => feedObserver?.disconnect());
   white-space: nowrap;
 }
 
+.meta-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+/* 桌面端悬停出现，避免干扰浏览；触屏端常显（见 pointer: coarse） */
+.meta-hide {
+  padding: 2px 6px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+}
+
+.feed-card:hover .meta-hide,
+.meta-hide:focus-visible {
+  opacity: 1;
+}
+
+.meta-hide:hover {
+  color: var(--el-color-danger);
+}
+
+.meta-hide:disabled {
+  cursor: default;
+  color: var(--text-secondary);
+}
+
 .feed-footer {
   display: flex;
   flex-direction: column;
@@ -492,6 +560,7 @@ onBeforeUnmount(() => feedObserver?.disconnect());
 
 .card-content:focus-visible,
 .meta-author:focus-visible,
+.meta-hide:focus-visible,
 .load-more-btn:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 4px;
@@ -517,6 +586,7 @@ onBeforeUnmount(() => feedObserver?.disconnect());
 
 @media (pointer: coarse) {
   .load-more-btn, .meta-author { min-height: 44px; }
+  .meta-hide { opacity: 1; padding: 6px 10px; }
 }
 .home-scenery { position: absolute; inset: 0 0 auto; height: 224px; background: linear-gradient(to bottom, transparent 45%, var(--bg-page, #f6f8fa)), url('/assets/backgrounds/bg-user-03.png') center 46% / cover; }
 .home-container :deep(.channel-nav) { padding: 16px; border: 1px solid var(--border-line); border-radius: 12px; background: var(--bg-card); box-shadow: 0 4px 20px #243c5a08; }

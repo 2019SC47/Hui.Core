@@ -54,6 +54,13 @@ export interface TopicContentCursorResultDto {
   hasMore: boolean;
 }
 
+/** 内容详情里回填的话题摘要，对齐 Core TopicBriefDto（只有 Id/Name/Code） */
+export interface TopicBriefDto {
+  id: string;
+  name: string;
+  code: string;
+}
+
 /** POST /v2/topics：Code 建了就改不了，只能新建 */
 export interface CreateTopicInput {
   code: string;

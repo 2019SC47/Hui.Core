@@ -13,6 +13,12 @@ using Npgsql;
 using SqlSugar;
 using Volo.Abp;
 
+if (args.Contains("--purchase-order-sql"))
+{
+    PurchaseOrderReadChecks.CheckSqlAndContract();
+    return 0;
+}
+
 var connectionString = Environment.GetEnvironmentVariable("ASTER_PARTNER_TEST_CONNECTION");
 if (string.IsNullOrWhiteSpace(connectionString))
 {
@@ -348,7 +354,9 @@ try
 
     // 询价5：仅邀请供应商乙的询价单（供应商甲不可见）
     var inquiry5Id = IdGenerator.New();
+    var inquiry5Item1Id = IdGenerator.New();
     await db.Insertable(new ErpInquiry { Id = inquiry5Id, OrgId = orgId, InquiryNo = "IQ202610150005", Title = "仅乙供应商询价单", Status = "PUBLISHED", PublishedAt = DateTime.UtcNow, QuoteDeadlineAt = DateTime.UtcNow.AddDays(5), CreatedBy = internalAdminId, CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+    await db.Insertable(new ErpInquiryItem { Id = inquiry5Item1Id, InquiryId = inquiry5Id, LineNo = 1, MaterialId = mat1Id, UomId = uomKgId, Quantity = 80m, RequiredDate = DateTime.UtcNow.AddDays(20) }).ExecuteCommandAsync();
     await db.Insertable(new ErpInquirySupplier { InquiryId = inquiry5Id, SupplierId = supplier2Id, InvitedAt = DateTime.UtcNow, ResponseStatus = "INVITED", CreatedBy = internalAdminId, CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
 
     // 验证 RFQ 列表查询与租户/供应商强隔离
@@ -477,7 +485,164 @@ try
     Check(rfqAfterV2.LatestQuotation?.VersionNo == 2 && rfqAfterV2.LatestQuotation.Status == "SUBMITTED",
         "GetRfqDetailAsync reflects latest version 2 quotation");
 
+    stage = "PARTNER15-AT: company B collaboration and tenant A/B mutual isolation";
+    var userOwnerBId = IdGenerator.New();
+    await db.Insertable(new SUser { Id = userOwnerBId, Account = "partner_owner_b", LoginName = "ext_owner_b", State = 1, PasswordHash = "FIXTURE", CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+    await db.Insertable(new SUserInfo { UserId = userOwnerBId, Name = "外部企业乙法人", CreatedAt = DateTime.UtcNow }).ExecuteCommandAsync();
+
+    var openResultB = await adminService.OpenSupplierCollaborationAsync(internalAdminId, new AdminOpenSupplierCollaborationInput
+    {
+        OrgId = orgId,
+        SupplierId = supplier2Id,
+        CompanyName = "供应商乙实业有限公司",
+        UnifiedCreditCode = "91110000SUP002",
+        InviteeEmail = "li@sup-b.com"
+    });
+    var companyBId = openResultB.CompanyId;
+    var rawTokenB = openResultB.InvitationToken;
+    var acceptedCompanyBId = await partnerService.AcceptInvitationAsync(userOwnerBId, rawTokenB);
+    Check(acceptedCompanyBId == companyBId, "Company B invitation accepted by Owner B");
+
+    // 双向企业上下文强隔离 (Tenant Isolation)
+    Check(await BusinessFailureAsync(() => partnerService.GetContextAsync(userOwnerBId, companyId)),
+        "Owner B reading Company A context is rejected");
+    Check(await BusinessFailureAsync(() => partnerService.GetMembersAsync(userOwnerBId, companyId)),
+        "Owner B reading Company A members is rejected");
+    Check(await BusinessFailureAsync(() => partnerService.GetContextAsync(userOwnerId, companyBId)),
+        "Owner A reading Company B context is rejected");
+    Check(await BusinessFailureAsync(() => partnerService.GetMembersAsync(userOwnerId, companyBId)),
+        "Owner A reading Company B members is rejected");
+    Check(await BusinessFailureAsync(() => partnerService.CreateInvitationAsync(userOwnerBId, companyId, new CreateMemberInvitationInput { RoleCodes = [PartnerRoles.Viewer] })),
+        "Owner B inviting members to Company A is rejected");
+    Check(await BusinessFailureAsync(() => partnerService.CreateInvitationAsync(userOwnerId, companyBId, new CreateMemberInvitationInput { RoleCodes = [PartnerRoles.Viewer] })),
+        "Owner A inviting members to Company B is rejected");
+
+    stage = "PARTNER15-AT: cross-tenant RFQ isolation and expired deadline submit guard";
+    var rfqListB = await partnerService.GetRfqsAsync(userOwnerBId, companyBId);
+    Check(rfqListB.Count == 1 && rfqListB[0].InquiryId == inquiry5Id, "Company B sees only RFQ 5");
+    Check(!rfqListB.Any(x => x.InquiryId == inquiry1Id || x.InquiryId == inquiry2Id || x.InquiryId == inquiry3Id),
+        "Company B cannot see any of Company A's RFQs");
+
+    // 企业乙试图查看或操作仅邀请企业甲的 RFQ 1
+    Check(await BusinessFailureAsync(() => partnerService.GetRfqDetailAsync(userOwnerBId, companyBId, inquiry1Id)),
+        "Company B reading inquiry 1 detail is rejected");
+    Check(await BusinessFailureAsync(() => partnerService.SaveQuotationDraftAsync(userOwnerBId, companyBId, inquiry1Id, new PartnerSaveQuotationInput
+    {
+        CurrencyId = currencyCnyId,
+        Items = [new() { InquiryItemId = inquiry1Item1Id, UnitPrice = 50m }]
+    })), "Company B drafting quote for inquiry 1 is rejected");
+    Check(await BusinessFailureAsync(() => partnerService.SubmitQuotationAsync(userOwnerBId, companyBId, inquiry1Id, new PartnerSubmitQuotationInput
+    {
+        CurrencyId = currencyCnyId,
+        Items = [new() { InquiryItemId = inquiry1Item1Id, UnitPrice = 50m }, new() { InquiryItemId = inquiry1Item2Id, UnitPrice = 10m }]
+    })), "Company B submitting quote for inquiry 1 is rejected");
+    Check(await BusinessFailureAsync(() => partnerService.DeclineRfqAsync(userOwnerBId, companyBId, inquiry1Id, new PartnerDeclineRfqInput { Reason = "越权拒绝" })),
+        "Company B declining inquiry 1 is rejected");
+
+    // 企业甲试图查看或操作仅邀请企业乙的 RFQ 5
+    Check(await BusinessFailureAsync(() => partnerService.GetRfqDetailAsync(userOwnerId, companyId, inquiry5Id)),
+        "Company A reading inquiry 5 detail is rejected");
+    Check(await BusinessFailureAsync(() => partnerService.SaveQuotationDraftAsync(userOwnerId, companyId, inquiry5Id, new PartnerSaveQuotationInput
+    {
+        CurrencyId = currencyCnyId,
+        Items = [new() { InquiryItemId = inquiry5Item1Id, UnitPrice = 50m }]
+    })), "Company A drafting quote for inquiry 5 is rejected");
+    Check(await BusinessFailureAsync(() => partnerService.SubmitQuotationAsync(userOwnerId, companyId, inquiry5Id, new PartnerSubmitQuotationInput
+    {
+        CurrencyId = currencyCnyId,
+        Items = [new() { InquiryItemId = inquiry5Item1Id, UnitPrice = 50m }]
+    })), "Company A submitting quote for inquiry 5 is rejected");
+    Check(await BusinessFailureAsync(() => partnerService.DeclineRfqAsync(userOwnerId, companyId, inquiry5Id, new PartnerDeclineRfqInput { Reason = "越权拒绝" })),
+        "Company A declining inquiry 5 is rejected");
+
+    // 报价截止时间超期提交拦截 (Submit on expired inquiry 2)
+    Check(await BusinessFailureAsync(() => partnerService.SubmitQuotationAsync(userMemberId, companyId, inquiry2Id, new PartnerSubmitQuotationInput
+    {
+        CurrencyId = currencyCnyId,
+        Items = [new() { InquiryItemId = inquiry2Item1Id, UnitPrice = 60m }]
+    })), "Submitting quotation after quote deadline has passed is rejected");
+
+    stage = "PARTNER15-AT: quotation stale revision concurrency on submit and quote execution";
+    // 企业乙查看 RFQ 5 详情
+    var rfq5Detail = await partnerService.GetRfqDetailAsync(userOwnerBId, companyBId, inquiry5Id);
+    Check(rfq5Detail.Items.Count == 1 && rfq5Detail.Items[0].MaterialCode == "M001", "Company B successfully reads RFQ 5 detail");
+
+    // 企业乙保存草稿 1 (Revision = 0)
+    var draftB1 = await partnerService.SaveQuotationDraftAsync(userOwnerBId, companyBId, inquiry5Id, new PartnerSaveQuotationInput
+    {
+        CurrencyId = currencyCnyId,
+        ValidUntil = DateTime.UtcNow.AddDays(30),
+        ExpectedRevision = 0,
+        Items = [new() { InquiryItemId = inquiry5Item1Id, UnitPrice = 38.00m, TaxRate = 0.13m }]
+    });
+    Check(draftB1.Revision == 0, "Company B saved quote draft for RFQ 5 at revision 0");
+
+    // 企业乙更新草稿 (Revision = 1)
+    var draftB2 = await partnerService.SaveQuotationDraftAsync(userOwnerBId, companyBId, inquiry5Id, new PartnerSaveQuotationInput
+    {
+        CurrencyId = currencyCnyId,
+        ValidUntil = DateTime.UtcNow.AddDays(30),
+        ExpectedRevision = draftB1.Revision,
+        Items = [new() { InquiryItemId = inquiry5Item1Id, UnitPrice = 37.50m, TaxRate = 0.13m }]
+    });
+    Check(draftB2.Revision == 1, "Company B updated quote draft at revision 1");
+
+    // 提交时传入过期的 ExpectedRevision = 999 发生并发冲突拦截
+    Check(await BusinessFailureAsync(() => partnerService.SubmitQuotationAsync(userOwnerBId, companyBId, inquiry5Id, new PartnerSubmitQuotationInput
+    {
+        CurrencyId = currencyCnyId,
+        ValidUntil = DateTime.UtcNow.AddDays(30),
+        ExpectedRevision = 999,
+        Items = [new() { InquiryItemId = inquiry5Item1Id, UnitPrice = 37.50m, TaxRate = 0.13m }]
+    })), "Submitting quotation with stale ExpectedRevision is rejected");
+
+    // 提交时传入正确的 ExpectedRevision = draftB2.Revision
+    var submitB = await partnerService.SubmitQuotationAsync(userOwnerBId, companyBId, inquiry5Id, new PartnerSubmitQuotationInput
+    {
+        CurrencyId = currencyCnyId,
+        ValidUntil = DateTime.UtcNow.AddDays(30),
+        ExpectedRevision = draftB2.Revision,
+        Items = [new() { InquiryItemId = inquiry5Item1Id, UnitPrice = 37.50m, TaxRate = 0.13m }]
+    });
+    Check(submitB.Status == "SUBMITTED" && submitB.VersionNo == 1, "Company B successfully submitted quotation for RFQ 5");
+
+    stage = "PARTNER15-AT: internal procurement audit and history review";
+    // 采购方回看 RFQ 1 的报价历史与最新提交明细
+    var procurementQuotes1 = await db.Queryable<ErpSupplierQuotation>()
+        .Where(x => x.OrgId == orgId && x.InquiryId == inquiry1Id)
+        .OrderBy(x => x.VersionNo)
+        .ToListAsync();
+    Check(procurementQuotes1.Count == 2, "Internal procurement sees 2 quotation versions for inquiry 1");
+    Check(procurementQuotes1[0].VersionNo == 1 && procurementQuotes1[0].Status == "SUPERSEDED", "Inquiry 1 Version 1 is SUPERSEDED");
+    Check(procurementQuotes1[1].VersionNo == 2 && procurementQuotes1[1].Status == "SUBMITTED", "Inquiry 1 Version 2 is SUBMITTED");
+    Check(procurementQuotes1[1].SupersedesId == procurementQuotes1[0].Id, "Inquiry 1 Version 2 SupersedesId points to Version 1");
+
+    var v2Items = await db.Queryable<ErpSupplierQuotationItem>()
+        .Where(x => x.QuotationId == procurementQuotes1[1].Id)
+        .OrderBy(x => x.UnitPrice)
+        .ToListAsync();
+    Check(v2Items.Count == 2, "Latest quotation contains all 2 items");
+    Check(v2Items[0].UnitPrice == 7.90m && v2Items[1].UnitPrice == 44.50m, "Latest quotation line prices accurately captured");
+
+    // 采购方回看 RFQ 5 的报价明细
+    var procurementQuotes5 = await db.Queryable<ErpSupplierQuotation>()
+        .Where(x => x.OrgId == orgId && x.InquiryId == inquiry5Id)
+        .ToListAsync();
+    Check(procurementQuotes5.Count == 1, "Internal procurement sees 1 quotation version for inquiry 5");
+    Check(procurementQuotes5[0].SupplierId == supplier2Id && procurementQuotes5[0].Status == "SUBMITTED",
+        "Inquiry 5 quote belongs to supplier 2 and is SUBMITTED");
+
+    // 内部核对未报价/已拒绝/草稿询价无虚假报价记录
+    var quoteCount3 = await db.Queryable<ErpSupplierQuotation>().CountAsync(x => x.InquiryId == inquiry3Id);
+    Check(quoteCount3 == 0, "Declined RFQ has 0 submitted quotations");
+    var quoteCount2 = await db.Queryable<ErpSupplierQuotation>().CountAsync(x => x.InquiryId == inquiry2Id);
+    Check(quoteCount2 == 0, "Expired RFQ has 0 submitted quotations");
+    var quoteCount4 = await db.Queryable<ErpSupplierQuotation>().CountAsync(x => x.InquiryId == inquiry4Id);
+    Check(quoteCount4 == 0, "Draft RFQ has 0 submitted quotations");
+
     stage = "admin queries and governance";
+    await PurchaseOrderReadChecks.RunAsync(db, partnerService, Check);
+
     var adminList = await adminService.GetListAsync(new PartnerCompanyAdminQueryInput
     {
         Keyword = "供应商甲"

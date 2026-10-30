@@ -96,6 +96,7 @@ public class OaMeetingDto
     public string Title { get; set; } = string.Empty;
     public int Revision { get; set; }
     public Guid OrganizerUserId { get; set; }
+    public string? OrganizerName { get; set; }
     public Guid? RoomId { get; set; }
     public string? RoomName { get; set; }
     public string? RoomLocation { get; set; }
@@ -115,6 +116,7 @@ public sealed class OaMeetingDetailDto : OaMeetingDto
 public sealed class OaMeetingMemberDto
 {
     public Guid UserId { get; set; }
+    public string? UserName { get; set; }
     public string MemberType { get; set; } = string.Empty;
     public short AttendanceStatus { get; set; }
 }

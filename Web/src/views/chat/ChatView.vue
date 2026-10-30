@@ -34,6 +34,16 @@ import {
   updateSettings,
 } from '@/api/modules/chat';
 import * as storageApi from '@/api/modules/storage';
+import {
+  advanceCursor,
+  hasSequenceGap,
+  maxChangeSequence,
+  mergeMessages,
+  shouldContinueSync,
+  SYNC_LIMIT,
+  SYNC_MAX_ROUNDS,
+  SYNC_TRUNCATED_TEXT,
+} from '@/utils/chatSync';
 import { useAuthStore } from '@/stores/auth';
 import type {
   ChatMemberDto,
@@ -55,6 +65,8 @@ const activeId = ref('');
 const messages = ref<ChatMessageDto[]>([]);
 const totalCount = ref(0);
 const loadingMessages = ref(false);
+/** 补拉游标（changeSequence），0 表示尚未建立基线 */
+const syncCursor = ref(0);
 const members = ref<ChatMemberDto[]>([]);
 const membersVisible = ref(false);
 const composerText = ref('');
@@ -123,6 +135,9 @@ async function handleRecall(message: ChatMessageDto) {
     const idx = messages.value.findIndex((m) => m.id === message.id);
     if (idx !== -1) {
       messages.value[idx] = updated;
+    }
+    if (typeof updated.changeSequence === 'number') {
+      syncCursor.value = Math.max(syncCursor.value, updated.changeSequence);
     }
     ElMessage.success('已撤回消息');
   } catch {
@@ -328,6 +343,7 @@ async function loadMessages(sessionId: string, page: number, initial: boolean) {
       if (el) el.scrollTop = el.scrollHeight - previousHeight;
     }
     totalCount.value = result.totalCount;
+    syncCursor.value = Math.max(syncCursor.value, maxChangeSequence(messages.value));
   } finally {
     loadingMessages.value = false;
   }
@@ -341,31 +357,45 @@ function loadOlder() {
 }
 
 async function syncActiveMessages() {
-  if (!activeId.value || !messages.value.length) return;
-  const maxSeq = messages.value.reduce((max, m) => Math.max(max, m.sequence ?? 0), 0);
-  if (maxSeq <= 0) return;
+  const sessionId = activeId.value;
+  if (!sessionId || !messages.value.length) return;
+  // 撤回只抬高 changeSequence、不改 sequence，游标必须按 changeSequence 取
+  let cursor = Math.max(syncCursor.value, maxChangeSequence(messages.value));
+  if (cursor <= 0) return;
+  let round = 0;
+  let truncated = false;
   try {
-    const res = await syncMessages(activeId.value, { afterSequence: maxSeq, limit: 50 });
-    if (res && res.items && res.items.length) {
-      let hasNew = false;
-      for (const item of res.items) {
-        const existingIdx = messages.value.findIndex((m) => m.id === item.id);
-        if (existingIdx !== -1) {
-          messages.value[existingIdx] = item;
-        } else {
-          messages.value.push(item);
-          totalCount.value += 1;
-          hasNew = true;
+    while (round < SYNC_MAX_ROUNDS) {
+      const res = await syncMessages(sessionId, {
+        afterSequence: cursor,
+        afterChangeSequence: cursor,
+        limit: SYNC_LIMIT,
+      });
+      if (activeId.value !== sessionId) return;
+      if (res?.items?.length) {
+        const nearBottom = isNearBottom();
+        const knownIds = new Set(messages.value.map((message) => message.id));
+        const addedCount = res.items.filter((message) => !knownIds.has(message.id)).length;
+        messages.value = mergeMessages(messages.value, res.items);
+        totalCount.value += addedCount;
+        void hydrateImages(res.items);
+        if (nearBottom) {
+          await nextTick();
+          scrollToBottom();
         }
       }
-      void hydrateImages(res.items);
-      if (hasNew && isNearBottom()) {
-        await nextTick();
-        scrollToBottom();
-      }
+      const nextCursor = advanceCursor(cursor, res);
+      const continueSync = shouldContinueSync(cursor, nextCursor, res);
+      cursor = nextCursor;
+      syncCursor.value = Math.max(syncCursor.value, nextCursor);
+      round += 1;
+      if (!continueSync) break;
+      // 打满上限仍有剩余：游标照常前进，避免下次重复拉同一批
+      truncated = res.hasMore;
     }
+    if (truncated) ElMessage.info(SYNC_TRUNCATED_TEXT);
   } catch {
-    // 增量同步异常不打断正常交互
+    // 增量同步异常不打断正常交互；游标保持补拉前的值
   }
 }
 
@@ -381,6 +411,7 @@ async function openSession(session: ChatSessionDto) {
   activeId.value = session.id;
   messages.value = [];
   totalCount.value = 0;
+  syncCursor.value = 0;
   membersVisible.value = false;
   try {
     await chatHub.joinSession(session.id);
@@ -470,6 +501,9 @@ function appendMessage(message: ChatMessageDto) {
   if (messages.value.some((item) => item.id === message.id)) return;
   messages.value.push(message);
   totalCount.value += 1;
+  if (typeof message.changeSequence === 'number') {
+    syncCursor.value = Math.max(syncCursor.value, message.changeSequence);
+  }
 }
 
 function onComposerKeydown(event: KeyboardEvent) {
@@ -491,6 +525,10 @@ async function handleIncoming(message: ChatMessageDto) {
     }
   }
   if (message.sessionId !== activeId.value) return;
+  // 推送跳号说明中间有变更没收到（含撤回），就地补拉
+  if (hasSequenceGap(syncCursor.value, message)) {
+    void syncActiveMessages();
+  }
   const nearBottom = isNearBottom();
   appendMessage(message);
   if (message.messageType === 'image') void hydrateImages([message]);
@@ -656,10 +694,12 @@ async function handleRemoveMember(member: ChatMemberDto) {
 }
 
 function handleVisibilityChange() {
-  if (document.visibilityState === 'visible' && activeId.value) {
+  // 后台休眠期间推送会断，没有打开会话时角标同样会过期，补拉不能只挂在 activeId 上
+  if (document.visibilityState !== 'visible') return;
+  if (activeId.value) {
     void syncActiveMessages();
-    void loadSessions();
   }
+  void loadSessions();
 }
 
 // ---- 生命周期 ----

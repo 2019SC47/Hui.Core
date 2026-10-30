@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
@@ -24,13 +24,16 @@ import {
   completeOrder,
   createAfterSale,
   getAfterSales,
+  getDeliveryCompanies,
   getOrder,
   getOrders,
   paySimulated,
   payWithBalance,
 } from '@/api/modules/mall';
 import { useAuthStore } from '@/stores/auth';
-import type { MallAfterSaleDto, MallOrderDetailDto, MallOrderDto } from '@/types/mall';
+import type { MallAfterSaleDto, MallDeliveryCompanyDto, MallOrderDetailDto, MallOrderDto } from '@/types/mall';
+import { buildTrackingUrl } from '@/utils/mallTracking';
+import { isPayClosed, orderPayDeadline, payActionText, payClosedTip } from '@/utils/mallPay';
 
 const router = useRouter();
 const auth = useAuthStore();
@@ -45,10 +48,41 @@ const loading = ref(false);
 const error = ref<string | null>(null);
 const actionLoadingId = ref<string | null>(null);
 
+/**
+ * 支付截止判定要随停留时间刷新，否则页面停在待付款列表上跨过截止点后按钮仍可点。
+ * 列表页不需要秒级倒计时，30 秒粒度足够，也避免整页每分钟重渲染。
+ */
+const now = ref(Date.now());
+let clockTimer: number | undefined;
+
 // 详情弹窗
 const detailVisible = ref(false);
 const detailLoading = ref(false);
 const currentDetail = ref<MallOrderDetailDto | null>(null);
+const deliveryCompanies = ref<MallDeliveryCompanyDto[]>([]);
+const deliveryCompaniesFailed = ref(false);
+
+const trackingUrl = computed(() => {
+  const delivery = currentDetail.value?.delivery;
+  if (!delivery?.deliveryCompanyId) {
+    return null;
+  }
+  const company = deliveryCompanies.value.find((item) => item.id === delivery.deliveryCompanyId);
+  return buildTrackingUrl(company?.trackingUrlTemplate, delivery.trackingNo);
+});
+
+/** 详情弹窗里的截止态要跟列表口径一致：截止前给时间点，跨过截止点给提示 */
+const detailPayClosed = computed(() =>
+  currentDetail.value ? isPayClosed(currentDetail.value, now.value) : false,
+);
+
+const detailPayDeadline = computed(() => {
+  const detail = currentDetail.value;
+  if (!detail || detailPayClosed.value) {
+    return null;
+  }
+  return orderPayDeadline(detail);
+});
 
 const statusTabs = [
   { label: '全部订单', value: undefined },
@@ -69,11 +103,15 @@ const ORDER_STATUS_MAP: Record<number, { label: string; type: string }> = {
   6: { label: '已退款', type: 'danger' },
 };
 
+/** 切状态页签或翻页比请求快时，先发出的列表可能后到，用票号丢弃旧页 */
+let loadTicket = 0;
+
 async function loadData() {
   if (!auth.isLogin) {
     loading.value = false;
     return;
   }
+  const ticket = ++loadTicket;
   loading.value = true;
   error.value = null;
   try {
@@ -82,12 +120,15 @@ async function loadData() {
       pageSize: pageSize.value,
       status: activeStatus.value,
     });
+    if (ticket !== loadTicket) return;
     orders.value = res.items || [];
     total.value = res.totalCount || 0;
   } catch (err: unknown) {
-    error.value = (err as Error)?.message || '加载订单列表失败';
+    if (ticket === loadTicket) {
+      error.value = (err as Error)?.message || '加载订单列表失败';
+    }
   } finally {
-    loading.value = false;
+    if (ticket === loadTicket) loading.value = false;
   }
 }
 
@@ -104,6 +145,14 @@ function handlePageChange(page: number) {
 }
 
 async function handlePayWithBalance(order: MallOrderDto) {
+  if (actionLoadingId.value) {
+    return;
+  }
+  if (isPayClosed(order, now.value)) {
+    ElMessage.warning(payClosedTip(order.orderStatus));
+    return;
+  }
+
   try {
     await ElMessageBox.confirm(
       `确定使用钱包余额支付 ¥${formatMoney(order.payableAmount)} 吗？`,
@@ -114,76 +163,130 @@ async function handlePayWithBalance(order: MallOrderDto) {
         type: 'info',
       },
     );
-    actionLoadingId.value = order.id;
+  } catch {
+    // 用户主动关掉确认框，不动订单
+    return;
+  }
+
+  actionLoadingId.value = order.id;
+  try {
     await payWithBalance(order.id);
     ElMessage.success('余额支付成功！');
     await loadData();
-  } catch {
-    // Cancelled or error
+  } catch (error) {
+    ElMessage.error((error as Error)?.message || '余额支付失败');
+    // 超时关单等拒绝会让本地状态过期，回读一次避免页面还显示可支付
+    await loadData();
   } finally {
     actionLoadingId.value = null;
   }
 }
 
 async function handlePaySimulated(order: MallOrderDto) {
+  if (actionLoadingId.value || isPayClosed(order, now.value)) {
+    return;
+  }
   actionLoadingId.value = order.id;
   try {
     await paySimulated(order.id);
     ElMessage.success('模拟支付成功！');
     await loadData();
-  } catch {
-    ElMessage.error('支付失败');
+  } catch (error) {
+    ElMessage.error((error as Error)?.message || '支付失败');
+    await loadData();
   } finally {
     actionLoadingId.value = null;
   }
 }
 
 async function handleCancel(order: MallOrderDto) {
+  if (actionLoadingId.value) {
+    return;
+  }
+
   try {
     await ElMessageBox.confirm('确定要取消该订单吗？取消后不可撤回。', '取消订单', {
       confirmButtonText: '确定取消',
       cancelButtonText: '再想想',
       type: 'warning',
     });
-    actionLoadingId.value = order.id;
+  } catch {
+    return;
+  }
+
+  actionLoadingId.value = order.id;
+  try {
     await cancelOrder(order.id);
     ElMessage.success('订单已取消');
     await loadData();
-  } catch {
-    // Cancelled
+  } catch (error) {
+    ElMessage.error((error as Error)?.message || '取消订单失败');
   } finally {
     actionLoadingId.value = null;
   }
 }
 
 async function handleComplete(order: MallOrderDto) {
+  if (actionLoadingId.value) {
+    return;
+  }
+
   try {
     await ElMessageBox.confirm('确认已收到商品且验收无误？', '确认收货', {
       confirmButtonText: '确认收货',
       cancelButtonText: '取消',
       type: 'success',
     });
-    actionLoadingId.value = order.id;
+  } catch {
+    return;
+  }
+
+  actionLoadingId.value = order.id;
+  try {
     await completeOrder(order.id);
     ElMessage.success('交易已完成！');
     await loadData();
-  } catch {
-    // Cancelled
+  } catch (error) {
+    ElMessage.error((error as Error)?.message || '确认收货失败');
   } finally {
     actionLoadingId.value = null;
   }
 }
 
+/** 关掉弹窗再点另一单时，慢的旧详情不能覆盖新打开的单 */
+let detailTicket = 0;
+
 async function handleViewDetail(orderId: string) {
+  const ticket = ++detailTicket;
   detailVisible.value = true;
   detailLoading.value = true;
+  deliveryCompaniesFailed.value = false;
   try {
-    currentDetail.value = await getOrder(orderId);
+    const detail = await getOrder(orderId);
+    if (ticket !== detailTicket) return;
+    currentDetail.value = detail;
+    const companyId = detail.delivery?.deliveryCompanyId;
+    if (!companyId) {
+      deliveryCompanies.value = [];
+    } else {
+      try {
+        const companies = await getDeliveryCompanies();
+        if (ticket !== detailTicket) return;
+        deliveryCompanies.value = companies;
+      } catch {
+        if (ticket !== detailTicket) return;
+        deliveryCompanies.value = [];
+        deliveryCompaniesFailed.value = true;
+      }
+    }
   } catch {
-    ElMessage.error('获取订单详情失败');
+    // 失败原因已由拦截器统一提示，这里只把空弹窗关掉
+    if (ticket !== detailTicket) return;
     detailVisible.value = false;
   } finally {
-    detailLoading.value = false;
+    if (ticket === detailTicket) {
+      detailLoading.value = false;
+    }
   }
 }
 
@@ -191,7 +294,7 @@ function formatMoney(amount: number): string {
   return Number(amount || 0).toFixed(2);
 }
 
-function formatTime(iso: string): string {
+function formatTime(iso: string | null | undefined): string {
   return iso ? iso.replace('T', ' ').slice(0, 16) : '';
 }
 
@@ -221,7 +324,9 @@ const AFTER_SALE_REASONS = [
 // 售后记录抽屉状态
 const afterSaleDrawerVisible = ref(false);
 const afterSaleLoading = ref(false);
+const afterSaleFailed = ref(false);
 const afterSales = ref<MallAfterSaleDto[]>([]);
+const afterSaleCancelingId = ref<string | null>(null);
 
 const AFTER_SALE_STATUS_MAP: Record<number, { label: string; type: string }> = {
   0: { label: '待审核', type: 'warning' },
@@ -245,7 +350,7 @@ function openAfterSaleDialog(order: MallOrderDto) {
 }
 
 async function handleSubmitAfterSale() {
-  if (!selectedOrderForAfterSale.value) return;
+  if (!selectedOrderForAfterSale.value || afterSaleSubmitting.value) return;
   const reasonText = afterSaleForm.reasonDetail.trim()
     ? `[${afterSaleForm.reasonCategory}] ${afterSaleForm.reasonDetail.trim()}`
     : afterSaleForm.reasonCategory;
@@ -265,15 +370,25 @@ async function handleSubmitAfterSale() {
   }
 }
 
+/** 关抽屉再重开会重拉，先发出的响应不能晚到覆盖新数据 */
+let afterSaleTicket = 0;
+
 async function loadAfterSales() {
+  const ticket = ++afterSaleTicket;
   afterSaleLoading.value = true;
+  afterSaleFailed.value = false;
   try {
     const res = await getAfterSales({ pageIndex: 1, pageSize: 50 });
+    if (ticket !== afterSaleTicket) return;
     afterSales.value = res.items || [];
   } catch {
-    afterSales.value = [];
+    // 拉取失败不能渲染成「暂无售后」，否则用户会以为申请没提交
+    if (ticket !== afterSaleTicket) return;
+    afterSaleFailed.value = true;
   } finally {
-    afterSaleLoading.value = false;
+    if (ticket === afterSaleTicket) {
+      afterSaleLoading.value = false;
+    }
   }
 }
 
@@ -283,23 +398,58 @@ function openAfterSaleDrawer() {
 }
 
 async function handleCancelAfterSale(item: MallAfterSaleDto) {
+  if (afterSaleCancelingId.value) {
+    return;
+  }
+
   try {
     await ElMessageBox.confirm('确定要撤销售后申请吗？', '撤销售后', {
       confirmButtonText: '确定撤销',
       cancelButtonText: '取消',
       type: 'warning',
     });
+  } catch {
+    return;
+  }
+
+  afterSaleCancelingId.value = item.id;
+  try {
     await cancelAfterSale(item.id);
     ElMessage.success('售后申请已撤销');
     await loadAfterSales();
     await loadData();
-  } catch {
-    // cancelled
+  } catch (error) {
+    ElMessage.error((error as Error)?.message || '撤销售后失败');
+  } finally {
+    afterSaleCancelingId.value = null;
+  }
+}
+
+/**
+ * 后台标签页的定时器会被节流，休眠或断网期间服务端超时 Job 可能已推进状态，
+ * 回前台时先推 now 再重拉列表，避免停留在已过期的可支付状态上。
+ */
+function handleResume() {
+  if (document.visibilityState !== 'visible') return;
+  now.value = Date.now();
+  if (auth.isLogin) {
+    void loadData();
   }
 }
 
 onMounted(() => {
   void loadData();
+  clockTimer = window.setInterval(() => {
+    now.value = Date.now();
+  }, 30_000);
+  document.addEventListener('visibilitychange', handleResume);
+  window.addEventListener('online', handleResume);
+});
+
+onBeforeUnmount(() => {
+  window.clearInterval(clockTimer);
+  document.removeEventListener('visibilitychange', handleResume);
+  window.removeEventListener('online', handleResume);
 });
 </script>
 
@@ -349,6 +499,9 @@ onMounted(() => {
           <div class="order-header">
             <div class="header-meta">
               <span class="order-time">{{ formatTime(order.createdAt) }}</span>
+              <span v-if="order.orderStatus === 3 && order.shippedAt" class="order-time">
+                发货时间：{{ formatTime(order.shippedAt) }}
+              </span>
               <span class="order-no">订单号：{{ order.orderNo }}</span>
             </div>
             <div class="header-status">
@@ -403,21 +556,24 @@ onMounted(() => {
 
               <!-- 快捷操作按钮 -->
               <div class="order-actions">
-                <!-- 待付款 -->
-                <template v-if="order.orderStatus === 0">
+                <!-- 待付款 / 待付尾款 -->
+                <template v-if="order.orderStatus === 0 || order.orderStatus === 1">
+                  <span v-if="isPayClosed(order, now)" class="pay-closed-tip">
+                    {{ payClosedTip(order.orderStatus) }}
+                  </span>
                   <button
                     type="button"
                     class="btn-pay-balance"
-                    :disabled="actionLoadingId === order.id"
+                    :disabled="actionLoadingId === order.id || isPayClosed(order, now)"
                     @click="handlePayWithBalance(order)"
                   >
                     <el-icon><Wallet /></el-icon>
-                    <span>余额支付</span>
+                    <span>{{ payActionText(order.orderStatus, isPayClosed(order, now)) }}</span>
                   </button>
                   <button
                     type="button"
                     class="btn-pay-sim"
-                    :disabled="actionLoadingId === order.id"
+                    :disabled="actionLoadingId === order.id || isPayClosed(order, now)"
                     @click="handlePaySimulated(order)"
                   >
                     <span>模拟支付</span>
@@ -492,9 +648,17 @@ onMounted(() => {
         <div v-else-if="currentDetail" class="order-detail-dialog">
           <!-- 订单状态概览 -->
           <div class="detail-status-banner">
-            <span class="big-status">
-              {{ ORDER_STATUS_MAP[currentDetail.orderStatus]?.label || '未知状态' }}
-            </span>
+            <div class="status-main">
+              <span class="big-status">
+                {{ ORDER_STATUS_MAP[currentDetail.orderStatus]?.label || '未知状态' }}
+              </span>
+              <span v-if="detailPayDeadline" class="pay-deadline">
+                支付截止：{{ formatTime(detailPayDeadline) }}
+              </span>
+              <span v-else-if="detailPayClosed" class="pay-closed-tip">
+                {{ payClosedTip(currentDetail.orderStatus) }}
+              </span>
+            </div>
             <span class="order-sn">订单编号：{{ currentDetail.orderNo }}</span>
           </div>
 
@@ -512,15 +676,23 @@ onMounted(() => {
           </div>
 
           <!-- 物流配送信息 -->
-          <div v-if="currentDetail.trackingNo || currentDetail.shippedAt" class="detail-section">
+          <div v-if="currentDetail.delivery || currentDetail.shippedAt" class="detail-section">
             <div class="section-title">
               <el-icon><Van /></el-icon>
               <span>物流配送</span>
             </div>
             <div class="section-content">
-              <p v-if="currentDetail.deliveryCompany">承运快递：{{ currentDetail.deliveryCompany }}</p>
-              <p v-if="currentDetail.trackingNo">运单编号：{{ currentDetail.trackingNo }}</p>
-              <p v-if="currentDetail.shippedAt">发货时间：{{ formatTime(currentDetail.shippedAt) }}</p>
+              <p v-if="currentDetail.delivery?.company">承运快递：{{ currentDetail.delivery.company }}</p>
+              <p v-if="currentDetail.delivery?.trackingNo">运单编号：{{ currentDetail.delivery.trackingNo }}</p>
+              <p v-if="currentDetail.delivery?.shippedAt || currentDetail.shippedAt">
+                发货时间：{{ formatTime(currentDetail.delivery?.shippedAt || currentDetail.shippedAt) }}
+              </p>
+              <p v-if="trackingUrl">
+                <a class="track-link" :href="trackingUrl" target="_blank" rel="noopener noreferrer">查看物流轨迹</a>
+              </p>
+              <p v-else-if="deliveryCompaniesFailed && currentDetail.delivery?.deliveryCompanyId">
+                物流跟踪地址没有加载成功，运单号仍可交给承运商查询。
+              </p>
             </div>
           </div>
 
@@ -616,6 +788,11 @@ onMounted(() => {
         size="560px"
       >
         <StateLoading v-if="afterSaleLoading" :rows="4" />
+        <StateError
+          v-else-if="afterSaleFailed"
+          description="售后记录加载失败，请重试"
+          @retry="loadAfterSales"
+        />
         <StateEmpty v-else-if="!afterSales.length" description="暂无售后或退款申请记录" />
         <div v-else class="aftersales-list">
           <article v-for="asItem in afterSales" :key="asItem.id" class="as-card">
@@ -958,6 +1135,17 @@ onMounted(() => {
   gap: 8px;
 }
 
+/* 截止提示与按钮同排，避免用户只看到按钮变灰却不知道原因 */
+.pay-closed-tip {
+  font-size: 12px;
+  color: #8c8c8c;
+}
+
+.order-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
 .btn-pay-balance {
   display: inline-flex;
   align-items: center;
@@ -1040,6 +1228,18 @@ onMounted(() => {
   color: var(--primary-color, #2f54eb);
 }
 
+.status-main {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pay-deadline {
+  font-size: 12px;
+  color: #fa8c16;
+}
+
 .order-sn {
   font-size: 12px;
   color: var(--text-secondary, #86909c);
@@ -1071,6 +1271,10 @@ onMounted(() => {
 
 .section-content p {
   margin: 0;
+}
+
+.track-link {
+  color: var(--el-color-primary, #1677ff);
 }
 
 .fee-table {

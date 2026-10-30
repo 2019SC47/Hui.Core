@@ -102,6 +102,13 @@
             <text class="amount__label">发货时间</text>
             <text class="amount__value">{{ formatTime(order.delivery.shippedAt) }}</text>
           </view>
+          <view v-if="trackingUrl" class="amount__row" hover-class="hui-press" @tap="openTracking">
+            <text class="amount__label">物流跟踪</text>
+            <text class="amount__link">查看物流轨迹</text>
+          </view>
+          <text v-else-if="companiesFailed && order.delivery.deliveryCompanyId" class="track-hint">
+            物流跟踪地址没有加载成功，运单号仍可交给承运商查询。
+          </text>
         </view>
 
         <view class="card info">
@@ -142,8 +149,8 @@
           <view
             v-if="canPay"
             class="bar__main"
-            :class="{ 'is-off': finalWindowBlocked }"
-            :hover-class="finalWindowBlocked ? '' : 'hui-press-dark'"
+            :class="{ 'is-off': payBlocked }"
+            :hover-class="payBlocked ? '' : 'hui-press-dark'"
             @tap="pay"
           >
             {{ payButtonText }}
@@ -206,17 +213,26 @@ import {
   cancelOrder,
   completeOrder,
   createAfterSale,
+  getDeliveryCompanies,
   getOrder,
   ORDER_STATUS,
   ORDER_STATUS_TEXT,
   paySimulated,
   payWithBalance,
+  type MallDeliveryCompany,
   type MallOrderDetail,
 } from '@/api/mall';
+import { buildTrackingUrl } from '@/utils/mall-tracking';
 import { getMemberAccount } from '@/api/member';
 import { ApiError } from '@/api/types';
 import { formatTime, toFileUrl } from '@/utils/format';
 import { discountText, finalPayWindowText, formatCountdown, formatMoney } from '@/utils/mall';
+import {
+  orderPayActionText,
+  orderPayClosedTip,
+  orderPayRemainingSeconds,
+  resolveOrderPayWindow,
+} from '@/utils/mall-pay';
 import {
   afterSaleTypeText,
   canApplyAfterSale,
@@ -231,6 +247,8 @@ import type { ListState } from '@/composables/use-paged-list';
 
 const orderId = ref('');
 const order = ref<MallOrderDetail | null>(null);
+const companies = ref<MallDeliveryCompany[]>([]);
+const companiesFailed = ref(false);
 const state = ref<ListState>('loading');
 const errorText = ref('加载失败');
 const busy = ref(false);
@@ -274,15 +292,22 @@ const refundableShow = computed(() => (order.value ? refundableAmount(order.valu
 
 const statusText = computed(() => (order.value ? ORDER_STATUS_TEXT[order.value.orderStatus] ?? '未知状态' : ''));
 
+/** 支付窗口按服务端下发的截止时间判定，随计时器重建；按钮只作提示性禁用，最终以服务端校验兜底。 */
+const payWindow = computed(() =>
+  order.value ? resolveOrderPayWindow(order.value, nowTick.value) : { closed: false, notStarted: false }
+);
+
+const payBlocked = computed(() => payWindow.value.closed || payWindow.value.notStarted);
+
 const statusHint = computed(() => {
   switch (order.value?.orderStatus) {
     case ORDER_STATUS.pendingPayment:
       return '请在倒计时结束前完成支付，超时订单将自动关闭并释放库存';
     case ORDER_STATUS.pendingFinal: {
-      if (finalWaitingStart.value) {
+      if (payWindow.value.notStarted) {
         return `尚未到尾款支付时间${finalWindowText.value ? `（${finalWindowText.value}）` : ''}。`;
       }
-      if (finalExpired.value) {
+      if (payWindow.value.closed) {
         return '尾款支付时间已结束，请刷新订单状态。';
       }
       if (finalWindowText.value) {
@@ -304,15 +329,13 @@ const statusHint = computed(() => {
   }
 });
 
-/** 待付款与待付尾款都按 expireAt 倒计时；尾款阶段的 expireAt 即 Core 写入的尾款截止时间。 */
+/** 待付款与待付尾款共用同一截止口径：尾款阶段优先 expireAt，缺失时才看订单级尾款窗口。 */
 const countdown = computed(() => {
   const data = order.value;
-  const payableStage = data?.orderStatus === ORDER_STATUS.pendingPayment || data?.orderStatus === ORDER_STATUS.pendingFinal;
-  if (!data || !payableStage || !data.expireAt) {
+  const left = data ? orderPayRemainingSeconds(data, nowTick.value) : null;
+  if (left == null) {
     return '';
   }
-
-  const left = (Date.parse(data.expireAt) - nowTick.value) / 1000;
 
   return left > 0 ? formatCountdown(left) : '00:00';
 });
@@ -320,31 +343,6 @@ const countdown = computed(() => {
 const countdownSuffix = computed(() =>
   order.value?.orderStatus === ORDER_STATUS.pendingFinal ? ' 后尾款截止' : ' 后订单自动关闭'
 );
-
-/** 尾款窗口按订单级快照判定；按钮只作提示性禁用，最终以服务端校验兜底。 */
-const finalWaitingStart = computed(() => {
-  const data = order.value;
-
-  return (
-    !!data &&
-    data.orderStatus === ORDER_STATUS.pendingFinal &&
-    !!data.finalPayStartAt &&
-    nowTick.value < Date.parse(data.finalPayStartAt)
-  );
-});
-
-const finalExpired = computed(() => {
-  const data = order.value;
-
-  return (
-    !!data &&
-    data.orderStatus === ORDER_STATUS.pendingFinal &&
-    !!data.finalPayEndAt &&
-    nowTick.value > Date.parse(data.finalPayEndAt)
-  );
-});
-
-const finalWindowBlocked = computed(() => finalWaitingStart.value || finalExpired.value);
 
 const finalWindowText = computed(() => {
   const data = order.value;
@@ -358,18 +356,9 @@ const payButtonText = computed(() => {
     return '';
   }
 
-  if (data.orderStatus === ORDER_STATUS.pendingFinal) {
-    if (finalWaitingStart.value) {
-      return '尾款未开放';
-    }
-    if (finalExpired.value) {
-      return '尾款已截止';
-    }
+  const label = orderPayActionText(data.orderStatus, payWindow.value);
 
-    return `付尾款 ${formatMoney(data.payableAmount)}`;
-  }
-
-  return `支付 ${formatMoney(data.payableAmount)}`;
+  return payBlocked.value ? label : `${label} ${formatMoney(data.payableAmount)}`;
 });
 
 const isPreorder = computed(() => {
@@ -437,10 +426,48 @@ const stagePayLabel = computed(() => {
   return '应付金额';
 });
 
+const trackingUrl = computed(() => {
+  const delivery = order.value?.delivery;
+  if (!delivery?.deliveryCompanyId) {
+    return null;
+  }
+  const company = companies.value.find((item) => item.id === delivery.deliveryCompanyId);
+  return buildTrackingUrl(company?.trackingUrlTemplate, delivery.trackingNo);
+});
+
+function openTracking(): void {
+  const url = trackingUrl.value;
+  if (!url) {
+    return;
+  }
+  // #ifdef H5
+  window.open(url, '_blank');
+  // #endif
+  // #ifndef H5
+  uni.setClipboardData({
+    data: url,
+    success: () => showToast('跟踪链接已复制，请在浏览器中打开'),
+  });
+  // #endif
+}
+
 async function loadOrder(): Promise<void> {
   state.value = 'loading';
+  companiesFailed.value = false;
   try {
-    order.value = await getOrder(orderId.value);
+    const detail = await getOrder(orderId.value);
+    order.value = detail;
+    const companyId = detail.delivery?.deliveryCompanyId;
+    if (!companyId) {
+      companies.value = [];
+    } else {
+      try {
+        companies.value = await getDeliveryCompanies();
+      } catch {
+        companies.value = [];
+        companiesFailed.value = true;
+      }
+    }
     state.value = 'ready';
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
@@ -460,18 +487,24 @@ async function pay(): Promise<void> {
     return;
   }
 
-  if (finalWindowBlocked.value) {
-    showToast(finalWaitingStart.value ? '尚未到尾款支付时间。' : '尾款支付时间已结束，请刷新订单状态。');
+  if (payWindow.value.closed) {
+    showToast(orderPayClosedTip(data.orderStatus));
     return;
   }
 
-  const method = await choosePayMethod();
-  if (!method) {
+  if (payWindow.value.notStarted) {
+    showToast('尚未到尾款支付时间。');
     return;
   }
 
+  // 锁在下拉选择与余额查询之前，避免连点开两次支付流程、发出两笔支付请求。
   busy.value = true;
   try {
+    const method = await choosePayMethod();
+    if (!method) {
+      return;
+    }
+
     if (method === 'balance') {
       const account = await getMemberAccount();
       const confirmed = await showConfirm(
@@ -520,17 +553,19 @@ function choosePayMethod(): Promise<PayMethod | null> {
 }
 
 async function cancel(): Promise<void> {
-  if (!order.value || busy.value) {
+  const data = order.value;
+  if (!data || busy.value) {
     return;
   }
 
-  if (!(await showConfirm('取消后锁定的库存会释放，已付金额按退款处理。', '取消订单'))) {
-    return;
-  }
-
+  // 锁在确认框之前，连点不会叠出第二个确认框，也不会重复提交取消请求。
   busy.value = true;
   try {
-    await cancelOrder(order.value.id);
+    if (!(await showConfirm('取消后锁定的库存会释放，已付金额按退款处理。', '取消订单'))) {
+      return;
+    }
+
+    await cancelOrder(data.id);
     showToast('订单已取消');
     await loadOrder();
   } catch (error) {
@@ -542,17 +577,18 @@ async function cancel(): Promise<void> {
 }
 
 async function complete(): Promise<void> {
-  if (!order.value || busy.value) {
-    return;
-  }
-
-  if (!(await showConfirm('确认已收到全部商品？'))) {
+  const data = order.value;
+  if (!data || busy.value) {
     return;
   }
 
   busy.value = true;
   try {
-    await completeOrder(order.value.id);
+    if (!(await showConfirm('确认已收到全部商品？'))) {
+      return;
+    }
+
+    await completeOrder(data.id);
     showToast('已确认收货');
     await loadOrder();
   } catch (error) {
@@ -623,12 +659,10 @@ function startTicker(): void {
   timer = setInterval(() => {
     nowTick.value = Date.now();
 
-    // 待付款与待付尾款都按 expireAt 判到期；到期只刷新取服务端最终状态，超时关闭由服务端 Job 执行，不本地置为已取消。
-    const payableStage =
-      order.value?.orderStatus === ORDER_STATUS.pendingPayment || order.value?.orderStatus === ORDER_STATUS.pendingFinal;
-    const expired = payableStage && !!order.value?.expireAt && Date.parse(order.value.expireAt) <= nowTick.value;
+    // 待付款与待付尾款共用同一截止口径；到期只刷新取服务端最终状态，超时关闭由服务端 Job 执行。
+    const left = order.value ? orderPayRemainingSeconds(order.value, nowTick.value) : null;
 
-    if (expired && !expiredRefreshed) {
+    if (left != null && left <= 0 && !expiredRefreshed) {
       expiredRefreshed = true;
       void loadOrder();
     }
@@ -939,12 +973,25 @@ onHide(stopTicker);
     color: $hui-color-primary-text;
   }
 
+  &__link {
+    font-size: $hui-font-size-sm;
+    color: $hui-color-primary-text;
+  }
+
   &__window {
     display: block;
     margin-top: $hui-spacing-xs;
     font-size: $hui-font-size-xs;
     color: $hui-color-warning;
   }
+}
+
+.track-hint {
+  display: block;
+  margin-top: $hui-spacing-xs;
+  font-size: $hui-font-size-xs;
+  line-height: $hui-line-height-base;
+  color: $hui-text-color-secondary;
 }
 
 .info {

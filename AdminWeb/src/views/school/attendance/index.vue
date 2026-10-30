@@ -3,7 +3,7 @@
     <header class="page-header">
       <div>
         <h2>考勤管理</h2>
-        <p>按课次逐个学生录入考勤（重复保存即覆盖）；批准的请假由 Core 自动同步为请假考勤</p>
+        <p>首次录入直接保存。已有记录要改状态或备注，用更正并写明原因。撤销后这条考勤从列表消失，变更记录仍保留。批准的请假会同步为请假考勤。</p>
       </div>
       <el-button type="primary" @click="openForm()">录入考勤</el-button>
     </header>
@@ -29,6 +29,7 @@
       </el-select>
       <el-button @click="search">查询</el-button>
       <el-button @click="resetQuery">重置</el-button>
+      <el-button v-if="query.sessionId" @click="openChanges()">本课次变更记录</el-button>
     </div>
 
     <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
@@ -39,10 +40,10 @@
         <template #default="{ row }">{{ `${row.sessionDate}（${row.startSection}-${row.endSection}节）` }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('教学班')" label="教学班" min-width="150">
-        <template #default="{ row }">{{ row.teachingClassName || row.teachingClassCode || row.teachingClassId }}</template>
+        <template #default="{ row }">{{ classText(row as SchoolAttendanceDto) }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('学生')" label="学生" min-width="140">
-        <template #default="{ row }">{{ row.studentName ? `${row.studentName}（${row.studentNo}）` : row.studentId }}</template>
+        <template #default="{ row }">{{ studentText(row as SchoolAttendanceDto) }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('状态')" label="状态" width="100">
         <template #default="{ row }">
@@ -55,19 +56,21 @@
         </template>
       </el-table-column>
       <el-table-column v-if="isColVisible('记录教师')" label="记录教师" width="120">
-        <template #default="{ row }">{{ row.recordedByTeacherName || row.recordedByTeacherId || '—' }}</template>
+        <template #default="{ row }">{{ row.recordedByTeacherName || '—' }}</template>
       </el-table-column>
       <el-table-column v-if="isColVisible('记录时间')" label="记录时间" width="170">
         <template #default="{ row }">{{ fmtDateTime(row.recordedAt) }}</template>
       </el-table-column>
-      <el-table-column label="操作" width="90" fixed="right">
+      <el-table-column label="操作" width="210" fixed="right">
         <template #default="{ row }">
-          <el-button link type="primary" @click="openForm(row as SchoolAttendanceDto)">修改</el-button>
+          <el-button link type="primary" @click="openCorrect(row as SchoolAttendanceDto)">更正</el-button>
+          <el-button link type="primary" @click="openRevoke(row as SchoolAttendanceDto)">撤销</el-button>
+          <el-button link type="primary" @click="openChanges(row as SchoolAttendanceDto)">变更记录</el-button>
         </template>
       </el-table-column>
       <template #empty>
         <ErrorState v-if="loadError" @retry="loadData" />
-        <EmptyState v-else description="暂无考勤记录" />
+        <EmptyState v-else description="还没有考勤记录。需要登记时，先录入一条。" />
       </template>
     </el-table>
 
@@ -79,12 +82,12 @@
           @refresh="loadData"
         />
 
-    <el-dialog v-model="formVisible" :title="editing ? '修改考勤' : '录入考勤'" width="620px" destroy-on-close>
+    <el-dialog v-model="formVisible" title="录入考勤" width="620px" destroy-on-close>
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="100px">
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="学校" prop="schoolId">
-              <el-select v-model="form.schoolId" filterable style="width: 100%" :disabled="editing" @change="onFormSchoolChange">
+              <el-select v-model="form.schoolId" filterable style="width: 100%" @change="onFormSchoolChange">
                 <el-option v-for="item in schools" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
@@ -92,7 +95,7 @@
           <el-col :span="12">
             <el-form-item label="学期" prop="termId">
               <el-select v-model="form.termId" filterable remote reserve-keyword :remote-method="searchFormTerms"
-                :loading="formTermSearching" style="width: 100%" :disabled="editing" @change="onFormTermChange">
+                :loading="formTermSearching" style="width: 100%" @change="onFormTermChange">
                 <el-option v-for="item in formTermOptions" :key="item.id" :label="item.name" :value="item.id" />
               </el-select>
             </el-form-item>
@@ -102,7 +105,7 @@
           <el-col :span="12">
             <el-form-item label="教学班" prop="classId">
               <el-select v-model="form.classId" filterable remote reserve-keyword :remote-method="searchFormClasses"
-                :loading="formClassSearching" style="width: 100%" :disabled="editing" @change="onFormClassChange">
+                :loading="formClassSearching" style="width: 100%" @change="onFormClassChange">
                 <el-option v-for="item in formClassOptions" :key="item.id" :label="`${item.name}（${item.code}）`" :value="item.id" />
               </el-select>
             </el-form-item>
@@ -110,7 +113,7 @@
           <el-col :span="12">
             <el-form-item label="课次" prop="sessionId">
               <el-select v-model="form.sessionId" filterable remote reserve-keyword :remote-method="searchFormSessions"
-                :loading="formSessionSearching" style="width: 100%" :disabled="editing">
+                :loading="formSessionSearching" style="width: 100%">
                 <el-option v-for="item in formSessionOptions" :key="item.id" :label="sessionOptionLabel(item)" :value="item.id" />
               </el-select>
             </el-form-item>
@@ -146,6 +149,96 @@
         <el-button type="primary" :loading="saving" @click="save">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="correctVisible" title="更正考勤" width="560px" destroy-on-close>
+      <p v-if="actionRow" class="dialog-note">
+        更正「{{ studentText(actionRow) }}」在「{{ sessionText(actionRow) }}」的考勤。变更前的状态和原因会留下记录。
+      </p>
+      <el-alert
+        v-if="teacherNeedsReselect"
+        class="audit-alert"
+        type="warning"
+        :closable="false"
+        show-icon
+        title="原记录教师没有返回姓名。请重新选择这所学校的操作教师，保存后才会记下更正人。"
+      />
+      <el-form ref="correctRef" :model="correctForm" :rules="correctRules" label-width="96px">
+        <el-form-item label="状态" prop="status">
+          <el-select v-model="correctForm.status" style="width: 100%">
+            <el-option v-for="(text, key) in ATTENDANCE_STATUS" :key="key" :label="text" :value="key" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="备注"><el-input v-model="correctForm.remark" maxlength="300" /></el-form-item>
+        <el-form-item label="操作教师" prop="changedByTeacherId">
+          <el-select v-model="correctForm.changedByTeacherId" filterable remote reserve-keyword
+            :remote-method="searchAuditTeachers" :loading="auditTeacherSearching" style="width: 100%">
+            <el-option v-for="item in auditTeacherOptions" :key="item.id" :label="teacherOptionLabel(item)" :value="item.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="原因" prop="reason">
+          <el-input v-model="correctForm.reason" type="textarea" maxlength="500" show-word-limit placeholder="说明为什么要改这条考勤" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="correctVisible = false">取消</el-button>
+        <el-button type="primary" :loading="auditing" @click="submitCorrect">保存更正</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="revokeVisible" title="撤销考勤" width="560px" destroy-on-close>
+      <p v-if="actionRow" class="dialog-note">
+        撤销「{{ studentText(actionRow) }}」在「{{ sessionText(actionRow) }}」的考勤？这条考勤会从列表消失，变更记录仍保留。
+      </p>
+      <el-form ref="revokeRef" :model="revokeForm" :rules="revokeRules" label-width="96px">
+        <el-form-item label="操作教师" prop="changedByTeacherId">
+          <el-select v-model="revokeForm.changedByTeacherId" filterable remote reserve-keyword
+            :remote-method="searchAuditTeachers" :loading="auditTeacherSearching" style="width: 100%">
+            <el-option v-for="item in auditTeacherOptions" :key="item.id" :label="teacherOptionLabel(item)" :value="item.id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="原因" prop="reason">
+          <el-input v-model="revokeForm.reason" type="textarea" maxlength="500" show-word-limit placeholder="说明为什么要撤销这条考勤" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="revokeVisible = false">取消</el-button>
+        <el-button type="danger" :loading="auditing" @click="submitRevoke">确认撤销</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="changesVisible" :title="changesTitle" width="760px" destroy-on-close>
+      <el-table v-loading="changesLoading" :data="changeItems" border>
+        <el-table-column label="时间" width="170">
+          <template #default="{ row }">{{ fmtDateTime(row.changedAt) }}</template>
+        </el-table-column>
+        <el-table-column label="学生" min-width="140">
+          <template #default="{ row }">{{ changeStudentText(row as SchoolAttendanceChangeLogDto) }}</template>
+        </el-table-column>
+        <el-table-column label="动作" width="80">
+          <template #default="{ row }">{{ actionText(row.action) }}</template>
+        </el-table-column>
+        <el-table-column label="状态" min-width="140">
+          <template #default="{ row }">{{ statusText(row.oldStatus) }} → {{ statusText(row.newStatus) }}</template>
+        </el-table-column>
+        <el-table-column label="原因" min-width="180">
+          <template #default="{ row }"><LongTextTooltip :text="row.reason" /></template>
+        </el-table-column>
+        <el-table-column label="操作教师" width="120">
+          <template #default="{ row }">{{ row.changedByTeacherName || '教师未返回姓名' }}</template>
+        </el-table-column>
+        <template #empty>
+          <ErrorState v-if="changesError" @retry="loadChanges" />
+          <EmptyState v-else :description="changesEmpty" />
+        </template>
+      </el-table>
+      <PaginationBar
+        :page-index="changeQuery.pageIndex"
+        :page-size="changeQuery.pageSize"
+        :total="changeTotal"
+        @change="onChangePage"
+        @refresh="loadChanges"
+      />
+    </el-dialog>
   </div>
 </template>
 
@@ -153,11 +246,13 @@
 import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import {
   getAttendanceApi, saveAttendanceApi, getSessionOptionsApi,
-  type SchoolAttendanceDto, type SchoolAttendanceQuery, type SchoolClassSessionOptionDto
+  getAttendanceChangesApi, correctAttendanceApi, revokeAttendanceApi,
+  type SchoolAttendanceDto, type SchoolAttendanceQuery, type SchoolClassSessionOptionDto,
+  type SchoolAttendanceChangeLogDto
 } from '@/api/school-teaching-operation'
 import {
   getTeachingClassOptionsApi, getTeachingClassStudentOptionsApi,
@@ -193,7 +288,6 @@ const querySessionSearching = ref(false)
 
 const formVisible = ref(false)
 const saving = ref(false)
-const editing = ref(false)
 const formRef = ref<FormInstance>()
 const formTermOptions = ref<SchoolOptionDto[]>([])
 const formClassOptions = ref<SchoolTeachingClassOptionDto[]>([])
@@ -230,6 +324,35 @@ function mergeById<T extends { id: string }>(current: T[], incoming: T[], select
 
 function sessionOptionLabel(item: SchoolClassSessionOptionDto): string {
   return `${item.sessionDate}（${item.startSection}-${item.endSection}节）${item.topic ? ` · ${item.topic}` : ''}`
+}
+
+function studentText(row: SchoolAttendanceDto): string {
+  if (row.studentName && row.studentNo) return `${row.studentName}（${row.studentNo}）`
+  return row.studentName || '学生未返回姓名'
+}
+
+function classText(row: SchoolAttendanceDto): string {
+  return row.teachingClassName || row.teachingClassCode || '教学班未返回名称'
+}
+
+function sessionText(row: SchoolAttendanceDto): string {
+  return `${row.sessionDate}（${row.startSection}-${row.endSection}节）`
+}
+
+function statusText(status: string): string {
+  if (status === 'REVOKED') return '已撤销'
+  return ATTENDANCE_STATUS[status] || status || '—'
+}
+
+function actionText(action: string): string {
+  if (action === 'CORRECT') return '更正'
+  if (action === 'REVOKE') return '撤销'
+  return action || '—'
+}
+
+function changeStudentText(row: SchoolAttendanceChangeLogDto): string {
+  if (row.studentName && row.studentNo) return `${row.studentName}（${row.studentNo}）`
+  return row.studentName || '学生未返回姓名'
 }
 
 async function searchQueryTerms(keyword = '') {
@@ -367,24 +490,22 @@ function resetQuery() {
   search()
 }
 
-function openForm(row?: SchoolAttendanceDto) {
-  editing.value = !!row
-  form.schoolId = row?.schoolId ?? filter.schoolId ?? ''
-  form.termId = row?.termId ?? ''
-  form.classId = row?.teachingClassId ?? ''
-  form.sessionId = row?.sessionId ?? ''
-  form.studentId = row?.studentId ?? ''
-  form.status = row?.status ?? 'NORMAL'
-  form.remark = row?.remark ?? ''
-  form.recordedByTeacherId = row?.recordedByTeacherId ?? null
-  formTermOptions.value = row ? [{ id: row.termId, code: '', name: row.termId }] : []
-  formClassOptions.value = row ? [{ id: row.teachingClassId, schoolId: row.schoolId, termId: row.termId, offeringId: '', offeringCode: '', offeringName: '', enrollmentEnabled: false, teacherId: '', teacherNo: '', teacherName: '', code: row.teachingClassCode, name: row.teachingClassName }] : []
-  formSessionOptions.value = row ? [{ id: row.sessionId, schoolId: row.schoolId, termId: row.termId, teachingClassId: row.teachingClassId, sessionDate: row.sessionDate, startSection: row.startSection, endSection: row.endSection }] : []
-  formStudentOptions.value = row ? [{ id: row.studentId, code: row.studentNo, name: row.studentName }] : []
-  formTeacherOptions.value = row?.recordedByTeacherId ? [{ id: row.recordedByTeacherId, code: '', name: row.recordedByTeacherName || row.recordedByTeacherId }] : []
+function openForm() {
+  form.schoolId = filter.schoolId ?? ''
+  form.termId = ''
+  form.classId = ''
+  form.sessionId = ''
+  form.studentId = ''
+  form.status = 'NORMAL'
+  form.remark = ''
+  form.recordedByTeacherId = null
+  formTermOptions.value = []
+  formClassOptions.value = []
+  formSessionOptions.value = []
+  formStudentOptions.value = []
+  formTeacherOptions.value = []
   formVisible.value = true
   if (form.schoolId) searchFormTerms()
-  if (form.classId) Promise.all([searchFormClasses(), searchFormSessions(), searchFormStudents()])
   if (form.schoolId) searchFormTeachers()
 }
 
@@ -418,6 +539,181 @@ function onFormClassChange() {
   formSessionOptions.value = []
   formStudentOptions.value = []
   Promise.all([searchFormSessions(), searchFormStudents()])
+}
+
+const actionRow = ref<SchoolAttendanceDto | null>(null)
+const teacherNeedsReselect = ref(false)
+const auditTeacherOptions = ref<SchoolOptionDto[]>([])
+const auditTeacherSearching = ref(false)
+const auditing = ref(false)
+const correctVisible = ref(false)
+const revokeVisible = ref(false)
+const correctRef = ref<FormInstance>()
+const revokeRef = ref<FormInstance>()
+const correctForm = reactive({ status: 'NORMAL', remark: '', changedByTeacherId: '', reason: '' })
+const revokeForm = reactive({ changedByTeacherId: '', reason: '' })
+
+function reasonRule() {
+  return {
+    validator: (_rule: unknown, value: string, callback: (error?: Error) => void) => {
+      const reason = value?.trim() ?? ''
+      if (!reason) callback(new Error('请填写原因'))
+      else if (reason.length > 500) callback(new Error('原因不能超过 500 字'))
+      else callback()
+    },
+    trigger: 'blur'
+  }
+}
+
+const correctRules: FormRules = {
+  status: [{ required: true, message: '请选择状态', trigger: 'change' }],
+  changedByTeacherId: [{ required: true, message: '请选择操作教师', trigger: 'change' }],
+  reason: [reasonRule()]
+}
+const revokeRules: FormRules = {
+  changedByTeacherId: [{ required: true, message: '请选择操作教师', trigger: 'change' }],
+  reason: [reasonRule()]
+}
+
+function teacherOptionLabel(item: SchoolOptionDto): string {
+  return item.code ? `${item.name}（${item.code}）` : item.name
+}
+
+async function searchAuditTeachers(keyword = '') {
+  const schoolId = actionRow.value?.schoolId
+  if (!schoolId) return
+  auditTeacherSearching.value = true
+  try {
+    const selectedId = correctVisible.value ? correctForm.changedByTeacherId : revokeForm.changedByTeacherId
+    const result = await getTeacherOptionsApi({ pageIndex: 1, pageSize: 30, schoolId, keyword: keyword.trim() || undefined })
+    auditTeacherOptions.value = mergeById(auditTeacherOptions.value, result.items, selectedId)
+  } finally {
+    auditTeacherSearching.value = false
+  }
+}
+
+function seedTeacher(row: SchoolAttendanceDto): string {
+  auditTeacherOptions.value = []
+  teacherNeedsReselect.value = false
+  if (row.recordedByTeacherId && row.recordedByTeacherName) {
+    auditTeacherOptions.value = [{ id: row.recordedByTeacherId, code: '', name: row.recordedByTeacherName }]
+    return row.recordedByTeacherId
+  }
+  if (row.recordedByTeacherId) teacherNeedsReselect.value = true
+  return ''
+}
+
+function openCorrect(row: SchoolAttendanceDto) {
+  actionRow.value = row
+  correctForm.status = ATTENDANCE_STATUS[row.status] ? row.status : 'NORMAL'
+  correctForm.remark = row.remark ?? ''
+  correctForm.changedByTeacherId = seedTeacher(row)
+  correctForm.reason = ''
+  correctVisible.value = true
+  void searchAuditTeachers()
+}
+
+function openRevoke(row: SchoolAttendanceDto) {
+  actionRow.value = row
+  revokeForm.changedByTeacherId = seedTeacher(row)
+  revokeForm.reason = ''
+  revokeVisible.value = true
+  void searchAuditTeachers()
+}
+
+async function submitCorrect() {
+  if (!correctRef.value || !actionRow.value || !(await correctRef.value.validate())) return
+  auditing.value = true
+  try {
+    await correctAttendanceApi({
+      sessionId: actionRow.value.sessionId,
+      studentId: actionRow.value.studentId,
+      status: correctForm.status,
+      remark: correctForm.remark.trim() || null,
+      changedByTeacherId: correctForm.changedByTeacherId,
+      reason: correctForm.reason.trim()
+    })
+    correctVisible.value = false
+    ElMessage.success('考勤已更正')
+    await loadData()
+  } finally {
+    auditing.value = false
+  }
+}
+
+async function submitRevoke() {
+  if (!revokeRef.value || !actionRow.value || !(await revokeRef.value.validate())) return
+  auditing.value = true
+  try {
+    await revokeAttendanceApi({
+      sessionId: actionRow.value.sessionId,
+      studentId: actionRow.value.studentId,
+      changedByTeacherId: revokeForm.changedByTeacherId,
+      reason: revokeForm.reason.trim()
+    })
+    revokeVisible.value = false
+    ElMessage.success('考勤已撤销')
+    await loadData()
+  } finally {
+    auditing.value = false
+  }
+}
+
+const changesVisible = ref(false)
+const changesLoading = ref(false)
+const changesError = ref(false)
+const changeItems = ref<SchoolAttendanceChangeLogDto[]>([])
+const changeTotal = ref(0)
+const changeQuery = reactive<{ pageIndex: number; pageSize: number; sessionId: string; studentId?: string }>({
+  pageIndex: 1, pageSize: 10, sessionId: '', studentId: undefined
+})
+const changesTitle = ref('变更记录')
+const changesEmpty = computed(() => changeQuery.studentId ? '这条考勤还没有变更记录。' : '这个课次还没有变更记录。')
+
+function openChanges(row?: SchoolAttendanceDto) {
+  if (row) {
+    changeQuery.sessionId = row.sessionId
+    changeQuery.studentId = row.studentId
+    changesTitle.value = `${studentText(row)}的变更记录`
+  } else if (query.sessionId) {
+    changeQuery.sessionId = query.sessionId
+    changeQuery.studentId = undefined
+    const session = querySessionOptions.value.find(item => item.id === query.sessionId)
+    changesTitle.value = session ? `${sessionOptionLabel(session)}的变更记录` : '本课次变更记录'
+  } else {
+    return
+  }
+  changeQuery.pageIndex = 1
+  changesVisible.value = true
+  void loadChanges()
+}
+
+async function loadChanges() {
+  if (!changeQuery.sessionId) return
+  changesLoading.value = true
+  changesError.value = false
+  try {
+    const result = await getAttendanceChangesApi({
+      pageIndex: changeQuery.pageIndex,
+      pageSize: changeQuery.pageSize,
+      sessionId: changeQuery.sessionId,
+      studentId: changeQuery.studentId
+    })
+    changeItems.value = result.items
+    changeTotal.value = result.totalCount
+  } catch {
+    changesError.value = true
+    changeItems.value = []
+    changeTotal.value = 0
+  } finally {
+    changesLoading.value = false
+  }
+}
+
+function onChangePage(page: { pageIndex: number; pageSize: number }) {
+  changeQuery.pageIndex = page.pageIndex
+  changeQuery.pageSize = page.pageSize
+  void loadChanges()
 }
 
 async function save() {
@@ -462,4 +758,6 @@ onMounted(async () => {
 <style scoped lang="scss">
 .toolbar { display: flex; gap: 6px; margin: 4px 0 16px; flex-wrap: wrap; }
 .pagination { display: flex; justify-content: flex-end; margin-top: 16px; }
+.dialog-note { margin: 0 0 16px; line-height: 1.5; color: var(--el-text-color-secondary); }
+.audit-alert { margin-bottom: 16px; }
 </style>

@@ -11,6 +11,7 @@ import {
   addLiteratureBookshelf, getLiteratureWork, removeLiteratureBookshelf,
   type LiteratureWorkDetail,
 } from '@/api/modules/literature';
+import LiteratureCommentSection from './components/LiteratureCommentSection.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -96,6 +97,11 @@ watch(() => route.params.id, load, { immediate: true });
           </div>
         </div>
       </section>
+      <LiteratureCommentSection
+        :work-id="work.id"
+        title="书友评论"
+        @comment-added="load"
+      />
     </template>
   </PageContainer>
 </template>

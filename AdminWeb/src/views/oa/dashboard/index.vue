@@ -4,6 +4,7 @@
     description="个人办公与行政运行：先处理审批中的行政单据"
     :todos="todos"
     :loading="loading"
+    :error="partialError"
     @refresh="loadAll"
   >
     <template #insights>
@@ -35,6 +36,8 @@ const counts = reactive<Record<string, HomeCountItem>>({
   expenseApproved: newHomeCount(),
   noticeDraft: newHomeCount()
 })
+
+const partialError = computed(() => Object.values(counts).some(item => item.denied))
 
 const REQUEST_TYPES = [
   { key: 'leave', label: '请假', api: getOaLeavesApi },

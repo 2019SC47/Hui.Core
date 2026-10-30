@@ -15,6 +15,11 @@
       </picker>
     </view>
 
+    <view v-if="warehousesLoadError" class="retry" hover-class="hui-press" @tap="loadWarehouses">
+      <view class="hui-icon is-xs hui-icon--refresh" />
+      <text class="retry__text">仓库列表加载失败，点击重试</text>
+    </view>
+
     <state-block
       :state="list.state.value"
       empty-text="暂无收货单"
@@ -60,6 +65,7 @@ import { usePagedList } from '@/composables/use-paged-list';
 import { navigateTo } from '@/utils/navigate';
 import { formatTime } from '@/utils/format';
 import { listGoodsReceipts, listWarehouses, type ErpGoodsReceipt, type ErpWarehouse } from '@/api/erp';
+import { toastError } from '@/utils/ui';
 
 /** 收货单列表：仓库与状态过滤；确认/过账等动作待 Core 动作端点落地后接入。 */
 
@@ -79,6 +85,7 @@ const warehouses = ref<ErpWarehouse[]>([]);
 const warehouseId = ref('');
 const status = ref('');
 const warehousesLoaded = ref(false);
+const warehousesLoadError = ref(false);
 
 const currentWarehouseLabel = computed(() => {
   if (!warehouseId.value) {
@@ -99,8 +106,15 @@ const list = usePagedList((pageIndex, pageSize) =>
 );
 
 async function loadWarehouses(): Promise<void> {
-  warehouses.value = await listWarehouses().catch(() => []);
-  warehousesLoaded.value = true;
+  try {
+    warehouses.value = await listWarehouses();
+    warehousesLoadError.value = false;
+  } catch (error) {
+    warehousesLoadError.value = true;
+    toastError(error, '仓库列表加载失败');
+  } finally {
+    warehousesLoaded.value = true;
+  }
 }
 
 function onWarehouseChange(event: { detail: { value: number | string } }): void {
@@ -119,7 +133,7 @@ function openDetail(row: ErpGoodsReceipt): void {
 }
 
 function reload(): Promise<void> {
-  return list.load(true);
+  return list.loadQuiet(true);
 }
 
 onShow(() => {
@@ -131,6 +145,7 @@ onShow(() => {
 
 onPullDownRefresh(async () => {
   try {
+    await loadWarehouses();
     await reload();
   } finally {
     uni.stopPullDownRefresh();
@@ -147,6 +162,20 @@ onReachBottom(() => {
   min-height: 100vh;
   padding-bottom: calc($hui-spacing-xl + env(safe-area-inset-bottom));
   background: $hui-bg-color-page;
+}
+
+.retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8rpx;
+  padding: $hui-spacing-sm $hui-gap-page-x;
+  background: $hui-color-warning-light;
+
+  &__text {
+    font-size: $hui-font-size-sm;
+    color: $hui-color-warning;
+  }
 }
 
 .bar {

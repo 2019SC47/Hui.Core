@@ -113,7 +113,7 @@ function replyName(comment: SpaceCommentDto): string {
 }
 
 async function submitComment() {
-  if (!requireLogin()) {
+  if (submitting.value || !requireLogin()) {
     return;
   }
   const content = draft.value.trim();
@@ -230,6 +230,16 @@ async function removeComment(comment: SpaceCommentDto) {
             <span v-if="visibilityLabel" class="chip detail-visibility">{{ visibilityLabel }}</span>
           </div>
           <p class="detail-content"><MentionText :content="post.content" :mentions="post.mentions" /></p>
+          <div v-if="post.topics.length" class="detail-topics">
+            <router-link
+              v-for="topic in post.topics"
+              :key="topic.id"
+              class="detail-topic"
+              :to="{ name: 'hashtag-detail', params: { id: topic.id } }"
+            >
+              #{{ topic.name }}
+            </router-link>
+          </div>
           <div v-if="post.images.length" class="detail-images">
             <van-image
               v-for="image in post.images"
@@ -373,6 +383,28 @@ async function removeComment(comment: SpaceCommentDto) {
   line-height: 28px;
   white-space: pre-wrap;
   word-break: break-word;
+}
+
+.detail-topics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--h5-gap-sm);
+  margin-top: var(--h5-gap-sm);
+}
+
+.detail-topic {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  padding: 0 var(--h5-gap-sm);
+  border-radius: var(--h5-radius-chip);
+  background: var(--h5-primary-soft);
+  color: var(--h5-primary);
+  font-size: 12px;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .detail-images {

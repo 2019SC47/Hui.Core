@@ -5,6 +5,7 @@ import {
   Compass,
   Document,
   EditPen,
+  Download,
   FolderOpened,
   Goods,
   Headset,
@@ -51,6 +52,7 @@ const quickActions = [
   { name: '游戏中心', icon: Trophy, to: '/game' },
   { name: '周边商城', icon: Goods, to: '/mall' },
   { name: '我的网盘', icon: FolderOpened, to: '/disk' },
+  { name: '下载中心', icon: Download, to: '/download' },
 ];
 
 function selectTab(tab: ChannelTab) {

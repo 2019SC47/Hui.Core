@@ -93,6 +93,9 @@ Check(versionDtoProps.Any(p => p.Name == "FileSize"), "AssetVersionDto contains 
 var adminAuditProps = typeof(AssetAuditLogDto).GetProperties(BindingFlags.Public | BindingFlags.Instance);
 Check(adminAuditProps.Any(p => p.Name == "Reason"), "AssetAuditLogDto contains Reason for governance trail");
 
+if (args.Contains("--database"))
+    await AssetDownloadDatabaseChecks.RunAsync(Check);
+
 Console.WriteLine();
 Console.ForegroundColor = ConsoleColor.Cyan;
 Console.WriteLine($"All {checks} checks passed successfully!");

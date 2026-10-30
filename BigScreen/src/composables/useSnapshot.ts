@@ -1,5 +1,12 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { subscribeDashboard, type DashboardScreen } from '@/realtime/dashboardHub'
+import {
+  SNAPSHOT_REALTIME_MERGE_MS,
+  SNAPSHOT_RETRY_DELAY_MS,
+  isOlderSnapshot,
+  nextRefreshDelayMs,
+  staleRemainingMs,
+} from '@/composables/snapshotPolicy'
 
 export function useSnapshot<T extends { meta: { refreshAfterSec: number; staleAfterSec: number; dataAsOf: string } }>(loader: () => Promise<T>, screen?: DashboardScreen) {
   const data = shallowRef<T | null>(null)
@@ -16,10 +23,8 @@ export function useSnapshot<T extends { meta: { refreshAfterSec: number; staleAf
 
   function updateStaleState(snapshot: T) {
     window.clearTimeout(staleTimer)
-    const dataTime = new Date(snapshot.meta.dataAsOf).getTime()
-    const staleAfterMs = Math.max(snapshot.meta.staleAfterSec, snapshot.meta.refreshAfterSec) * 1000
-    const remaining = staleAfterMs - (Date.now() - dataTime)
-    if (!Number.isFinite(dataTime) || remaining <= 0) {
+    const remaining = staleRemainingMs(snapshot.meta, Date.now())
+    if (remaining <= 0) {
       stale.value = true
       return
     }
@@ -37,17 +42,26 @@ export function useSnapshot<T extends { meta: { refreshAfterSec: number; staleAf
       try {
         const snapshot = await loader()
         if (disposed) return
+        const current = data.value
+        if (current && isOlderSnapshot(snapshot.meta, current.meta)) {
+          // 迟到的旧快照不能覆盖已展示的新数据；仍按服务端节奏排下一次轮询
+          error.value = ''
+          updateStaleState(current)
+          window.clearTimeout(timer)
+          timer = window.setTimeout(refresh, nextRefreshDelayMs(snapshot.meta))
+          return
+        }
         data.value = snapshot
         error.value = ''
         updateStaleState(snapshot)
         window.clearTimeout(timer)
-        timer = window.setTimeout(refresh, Math.max(snapshot.meta.refreshAfterSec, 10) * 1000)
+        timer = window.setTimeout(refresh, nextRefreshDelayMs(snapshot.meta))
       } catch (cause) {
         if (disposed) return
         error.value = cause instanceof Error ? cause.message : '数据刷新失败'
         stale.value = !!data.value
         window.clearTimeout(timer)
-        timer = window.setTimeout(refresh, 15000)
+        timer = window.setTimeout(refresh, SNAPSHOT_RETRY_DELAY_MS)
       } finally {
         if (!disposed) loading.value = false
       }
@@ -68,7 +82,7 @@ export function useSnapshot<T extends { meta: { refreshAfterSec: number; staleAf
     if (screen) {
       unsubscribeRealtime = subscribeDashboard(screen, () => {
         window.clearTimeout(realtimeTimer)
-        realtimeTimer = window.setTimeout(() => { void refresh() }, 120)
+        realtimeTimer = window.setTimeout(() => { void refresh() }, SNAPSHOT_REALTIME_MERGE_MS)
       })
     }
   })

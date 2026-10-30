@@ -20,6 +20,7 @@
         </el-select>
         <span class="assistant-note">仅解释本单，不执行采购或审批操作</span>
       </div>
+      <el-alert v-if="modelsError" title="本地模型列表加载失败，暂时无法提问，请稍后重试。" type="warning" :closable="false" show-icon />
       <div class="suggestions">
         <el-button v-for="suggestion in suggestions" :key="suggestion" size="small" :disabled="busy" @click="question = suggestion">{{ suggestion }}</el-button>
       </div>
@@ -72,6 +73,7 @@ const expanded = ref(false)
 const modelCode = ref<PurchaseAssistantModel>('general.fast')
 const localModels = ref<PurchaseAssistantModelState[]>([])
 const loadingModels = ref(false)
+const modelsError = ref(false)
 const question = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -94,12 +96,14 @@ function toggleExpanded() {
 
 async function loadModels() {
   loadingModels.value = true
+  modelsError.value = false
   try {
     localModels.value = (await getPurchaseAssistantModelsApi()).filter(model => model.enabled && !model.isExternal)
     if (!localModels.value.some(model => model.code === modelCode.value)) {
       modelCode.value = localModels.value[0]?.code || ''
     }
   } catch {
+    modelsError.value = true
     localModels.value = []
     modelCode.value = ''
   } finally {

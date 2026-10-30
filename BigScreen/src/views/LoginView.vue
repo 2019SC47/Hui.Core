@@ -10,10 +10,10 @@ const password = ref('')
 const ticket = ref('')
 const organizations = ref<LoginOrg[]>([])
 const loading = ref(false)
-const error = ref('')
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
+const error = ref(route.query.reason === 'expired' ? '登录已过期，请重新登录' : '')
 
 async function prepare() {
   loading.value = true

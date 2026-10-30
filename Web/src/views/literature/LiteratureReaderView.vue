@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { onBeforeRouteLeave, useRoute, useRouter } from 'vue-router';
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import PageContainer from '@/components/PageContainer.vue';
 import StateError from '@/components/StateError.vue';
@@ -10,6 +10,7 @@ import {
   getLiteratureChapter, getLiteratureProgress, saveLiteratureProgress,
   type LiteratureChapterDetail,
 } from '@/api/modules/literature';
+import LiteratureCommentSection from './components/LiteratureCommentSection.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -23,6 +24,9 @@ const position = ref(0);
 const paragraphs = computed(() => chapter.value?.content.split(/\r?\n/).filter((line) => line.trim() !== '') ?? []);
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 let loadingSequence = 0;
+let progressInFlight = false;
+let queuedProgress: { workId: string; chapterId: string; position: number } | null = null;
+let syncedProgressKey = '';
 
 function setFontSize(value: number) {
   fontSize.value = value;
@@ -31,11 +35,33 @@ function setFontSize(value: number) {
 
 async function persistProgress() {
   if (!auth.isLogin || !chapter.value) return;
+  // 立即捕获章节与段落位置，避免切章后把旧位置写到新章节。
+  await submitProgress({
+    workId: chapter.value.workId,
+    chapterId: chapter.value.id,
+    position: position.value,
+  });
+}
+
+async function submitProgress(target: { workId: string; chapterId: string; position: number }) {
+  const key = `${target.chapterId}:${target.position}`;
+  if (key === syncedProgressKey) return;
+  if (progressInFlight) {
+    queuedProgress = target;
+    return;
+  }
+  progressInFlight = true;
   try {
-    await saveLiteratureProgress(chapter.value.workId, chapter.value.id, position.value);
+    await saveLiteratureProgress(target.workId, target.chapterId, target.position);
+    syncedProgressKey = key;
     syncFailed.value = false;
   } catch {
     syncFailed.value = true;
+  } finally {
+    progressInFlight = false;
+    const next = queuedProgress;
+    queuedProgress = null;
+    if (next) void submitProgress(next);
   }
 }
 
@@ -50,7 +76,10 @@ function onScroll() {
   if (lastVisible === position.value) return;
   position.value = lastVisible;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => void persistProgress(), 900);
+  saveTimer = setTimeout(() => {
+    saveTimer = undefined;
+    void persistProgress();
+  }, 900);
 }
 
 async function load() {
@@ -60,6 +89,7 @@ async function load() {
   failed.value = false;
   syncFailed.value = false;
   chapter.value = null;
+  let progressReadable = false;
   try {
     const result = await getLiteratureChapter(String(route.params.id));
     if (sequence !== loadingSequence) return;
@@ -69,6 +99,7 @@ async function load() {
       try {
         const progress = await getLiteratureProgress(result.workId);
         if (sequence !== loadingSequence) return;
+        progressReadable = true;
         if (progress?.chapterId === result.id) position.value = progress.position;
       } catch {
         syncFailed.value = true;
@@ -77,7 +108,8 @@ async function load() {
     await nextTick();
     if (sequence !== loadingSequence) return;
     document.querySelector<HTMLElement>(`[data-position="${position.value}"]`)?.scrollIntoView();
-    if (auth.isLogin && position.value === 0) void persistProgress();
+    // 进度读取失败时不能把第 0 段当作已读位置写回，否则会覆盖服务端的真实位置。
+    if (progressReadable && position.value === 0) void persistProgress();
   } catch {
     if (sequence === loadingSequence) failed.value = true;
   } finally {
@@ -87,8 +119,6 @@ async function load() {
 
 async function navigate(nextId: string | null) {
   if (!nextId) return;
-  clearTimeout(saveTimer);
-  await persistProgress();
   await router.push(`/literature/read/${nextId}`);
 }
 
@@ -97,9 +127,16 @@ onBeforeRouteLeave(async () => {
   clearTimeout(saveTimer);
   await persistProgress();
 });
+onBeforeRouteUpdate(async (to, from) => {
+  if (to.params.id === from.params.id) return;
+  clearTimeout(saveTimer);
+  await persistProgress();
+});
 onBeforeUnmount(() => {
   clearTimeout(saveTimer);
   window.removeEventListener('scroll', onScroll);
+  // 非路由卸载（关闭标签页等）也要补报一次；相同位置由 syncedProgressKey 去重。
+  void persistProgress();
 });
 watch(() => route.params.id, load, { immediate: true });
 </script>
@@ -137,6 +174,11 @@ watch(() => route.params.id, load, { immediate: true });
         <el-button v-if="syncFailed" type="danger" text @click="persistProgress">进度同步失败，点击重试</el-button>
         <span v-else>阅读位置自动同步。</span>
       </p>
+      <LiteratureCommentSection
+        :work-id="chapter.workId"
+        :chapter-id="chapter.id"
+        title="本章讨论"
+      />
     </article>
   </PageContainer>
 </template>

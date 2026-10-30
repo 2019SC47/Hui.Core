@@ -3,37 +3,47 @@
     <!-- 顶部状态栏与操作条 -->
     <div class="action-topbar">
       <div class="left-nav">
-        <el-button :icon="ArrowLeft" @click="router.push('/supplier/rfq')">返回询价列表</el-button>
+        <el-button :icon="ArrowLeft" @click="router.push('/supplier/rfqs')">返回询价列表</el-button>
         <span class="page-title">询价单详情与协同报价</span>
-        <el-tag :type="getStatusTag(rfq.status)" size="default" class="status-tag">
-          {{ formatStatus(rfq.status) }}
+        <el-tag :type="getStatusTag()" size="default" class="status-tag">
+          {{ formatStatus() }}
         </el-tag>
       </div>
-      <div class="right-actions" v-if="canEditQuote">
-        <el-button type="danger" plain @click="openRejectDialog">
+      <div class="right-actions" v-if="canEditQuote && !loadError">
+        <el-button type="danger" plain :disabled="busy" @click="openRejectDialog">
           放弃 / 拒绝报价
         </el-button>
-        <el-button :loading="savingDraft" @click="handleSaveDraft">
+        <el-button :loading="savingDraft" :disabled="busy" @click="handleSaveDraft">
           暂存草稿
         </el-button>
-        <el-button type="primary" :loading="submitting" @click="handleSubmitQuote">
+        <el-button type="primary" :loading="submitting" :disabled="busy" @click="handleSubmitQuote">
           正式提交对外报价
         </el-button>
       </div>
     </div>
 
     <!-- 询价单基本信息卡片 -->
+    <el-card v-if="loadError" class="box-card" shadow="never">
+      <el-result icon="warning" title="询价单未能加载" :sub-title="loadError">
+        <template #extra>
+          <el-button type="primary" @click="loadDetail()">重新加载</el-button>
+          <el-button @click="router.push('/supplier/rfqs')">返回询价列表</el-button>
+        </template>
+      </el-result>
+    </el-card>
+
+    <template v-else>
     <el-card class="box-card info-card" shadow="never">
       <template #header>
         <div class="card-header">
           <div class="header-left">
             <el-icon class="header-icon"><Document /></el-icon>
-            <span class="title">询价基础信息 [ {{ rfq.rfqNo }} ]</span>
+            <span class="title">询价基础信息 [ {{ rfq.inquiryNo }} ]</span>
           </div>
           <div class="header-right">
             <span class="deadline-label">报价截止时间：</span>
             <span :class="['deadline-time', isUrgentOrExpired ? 'expired-text' : '']">
-              {{ formatDate(rfq.quoteDeadline) }}
+              {{ formatDate(rfq.quoteDeadlineAt) }}
             </span>
           </div>
         </div>
@@ -44,16 +54,16 @@
           <span class="font-medium">{{ rfq.title }}</span>
         </el-descriptions-item>
         <el-descriptions-item label="结算币种">
-          <el-tag size="small" effect="plain">{{ rfq.currency || 'CNY' }}</el-tag>
+          <el-tag size="small" effect="plain">{{ quoteForm.currencyId || 'CNY' }}</el-tag>
         </el-descriptions-item>
-        <el-descriptions-item label="付款条款">
-          {{ rfq.paymentTerms || '货到验收合格后按约定账期结算' }}
+        <el-descriptions-item label="指定采购受邀供应商" :span="2">
+          {{ rfq.supplierName || '-' }}
         </el-descriptions-item>
-        <el-descriptions-item label="指定交货地点" :span="2">
-          {{ rfq.deliveryAddress || '按采购合同约定仓库/项目现场交付' }}
+        <el-descriptions-item label="发布时间">
+          {{ formatDate(rfq.publishedAt) }}
         </el-descriptions-item>
-        <el-descriptions-item label="采购补充说明" :span="3">
-          <span class="remarks-text">{{ rfq.remarks || '无特殊采购附加条款' }}</span>
+        <el-descriptions-item v-if="rfq.responseReason" label="放弃报价原因" :span="3">
+          <span class="text-danger">{{ rfq.responseReason }}</span>
         </el-descriptions-item>
       </el-descriptions>
     </el-card>
@@ -67,7 +77,7 @@
             <span class="title">询价物料清单与含税报价表单</span>
           </div>
           <div class="header-right">
-            <span class="summary-tip">请如实填写未税单价、适用税率与交货天数，系统将自动核算税额与含税小计</span>
+            <span class="summary-tip">请如实填写未税单价、适用税率与承诺交付日期，系统将自动核算税额与含税小计</span>
           </div>
         </div>
       </template>
@@ -89,16 +99,22 @@
         <el-table-column label="物料名称与规格" min-width="180">
           <template #default="{ row }">
             <div class="mat-name">{{ row.materialName }}</div>
-            <div class="mat-spec">{{ row.specifications || '-' }}</div>
-            <div v-if="row.technicalRequirements" class="tech-req">
-              <el-icon><InfoFilled /></el-icon> {{ row.technicalRequirements }}
+            <div class="mat-spec">{{ row.specification || '-' }}</div>
+            <div v-if="row.remark" class="tech-req">
+              <el-icon><InfoFilled /></el-icon> {{ row.remark }}
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="询价数量" width="100" align="right">
+        <el-table-column label="询价数量" width="110" align="right">
           <template #default="{ row }">
-            <span class="mat-qty">{{ row.quantity }}</span> {{ row.unit }}
+            <span class="mat-qty">{{ row.quantity }}</span> {{ row.uomName }}
+          </template>
+        </el-table-column>
+
+        <el-table-column label="要求到货期" width="120" align="center">
+          <template #default="{ row }">
+            <span>{{ formatDateOnly(row.requiredDate) }}</span>
           </template>
         </el-table-column>
 
@@ -113,7 +129,6 @@
               size="small"
               controls-position="right"
               style="width: 100%;"
-              @change="recalculateTotals"
             />
             <span v-else class="font-medium">
               {{ Number(row.unitPrice || 0).toFixed(2) }}
@@ -128,7 +143,6 @@
               v-model="row.taxRate"
               size="small"
               style="width: 100%;"
-              @change="recalculateTotals"
             >
               <el-option label="13%" :value="13" />
               <el-option label="9%" :value="9" />
@@ -140,30 +154,30 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="交期 (天) (*)" width="110" align="center">
+        <el-table-column label="承诺交付日期" width="150" align="center">
           <template #default="{ row }">
-            <el-input-number
+            <el-date-picker
               v-if="canEditQuote"
-              v-model="row.leadTimeDays"
-              :min="1"
-              :max="365"
+              v-model="row.deliveryDate"
+              type="date"
               size="small"
-              controls-position="right"
+              placeholder="承诺日期"
+              value-format="YYYY-MM-DD"
               style="width: 100%;"
             />
-            <span v-else>{{ row.leadTimeDays || '-' }} 天</span>
+            <span v-else>{{ formatDateOnly(row.deliveryDate) }}</span>
           </template>
         </el-table-column>
 
-        <el-table-column label="品牌 / 替代型号" width="130">
+        <el-table-column label="报价备注" min-width="140">
           <template #default="{ row }">
             <el-input
               v-if="canEditQuote"
-              v-model="row.brand"
+              v-model="row.quoteRemark"
               size="small"
-              placeholder="品牌/产地"
+              placeholder="品牌/交期说明"
             />
-            <span v-else>{{ row.brand || '-' }}</span>
+            <span v-else>{{ row.quoteRemark || '-' }}</span>
           </template>
         </el-table-column>
 
@@ -184,39 +198,35 @@
         </el-table-column>
       </el-table>
 
-      <!-- 汇总与备注区域 -->
+      <!-- 汇总区域 -->
       <div class="quote-summary-box">
         <div class="summary-left">
-          <el-form label-position="top">
-            <el-form-item label="整单报价附言与商务承诺">
-              <el-input
-                v-if="canEditQuote"
-                v-model="quoteForm.remarks"
-                type="textarea"
-                :rows="2"
-                placeholder="在此说明包装运输方式、保修期限、发票开具时限或阶梯折扣等"
-                style="max-width: 500px;"
-              />
-              <span v-else class="text-muted">{{ quoteForm.remarks || '无' }}</span>
-            </el-form-item>
-          </el-form>
+          <div v-if="rfq.latestQuotation" class="version-badge-box">
+            <el-tag type="info" size="small">
+              当前报价版本：v{{ rfq.latestQuotation.versionNo }} (Revision: {{ rfq.latestQuotation.revision }})
+            </el-tag>
+            <span v-if="rfq.latestQuotation.submittedAt" class="submit-time">
+              提交于 {{ formatDate(rfq.latestQuotation.submittedAt) }}
+            </span>
+          </div>
         </div>
         <div class="summary-right">
           <div class="summary-item">
             <span class="label">未税报价合计：</span>
-            <span class="val">{{ rfq.currency || 'CNY' }} {{ totalUntaxedAmount.toFixed(2) }}</span>
+            <span class="val">{{ quoteForm.currencyId }} {{ totalUntaxedAmount.toFixed(2) }}</span>
           </div>
           <div class="summary-item">
             <span class="label">增值税额合计：</span>
-            <span class="val">{{ rfq.currency || 'CNY' }} {{ quoteForm.totalTaxAmount.toFixed(2) }}</span>
+            <span class="val">{{ quoteForm.currencyId }} {{ totalTaxAmount.toFixed(2) }}</span>
           </div>
           <div class="summary-item total-highlight">
             <span class="label">最终含税总报价：</span>
-            <span class="val amount-strong">{{ rfq.currency || 'CNY' }} {{ quoteForm.totalAmount.toFixed(2) }}</span>
+            <span class="val amount-strong">{{ quoteForm.currencyId }} {{ totalAmount.toFixed(2) }}</span>
           </div>
         </div>
       </div>
     </el-card>
+    </template>
 
     <!-- 拒绝报价原因弹窗 -->
     <el-dialog
@@ -243,70 +253,79 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="rejectDialogVisible = false">取消</el-button>
-        <el-button type="danger" :loading="rejecting" @click="handleConfirmReject">确认放弃</el-button>
+        <el-button :disabled="rejecting" @click="rejectDialogVisible = false">取消</el-button>
+        <el-button type="danger" :loading="rejecting" :disabled="rejecting" @click="handleConfirmReject">确认放弃</el-button>
       </template>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   ArrowLeft, Document, GoodsFilled, InfoFilled
 } from '@element-plus/icons-vue'
 import { useCompanyStore } from '@/stores/company'
+import { isStaleCompanyError } from '@/api/http'
 import {
-  getSupplierRfqDetailApi,
-  saveSupplierQuoteDraftApi,
-  submitSupplierQuoteApi,
-  rejectSupplierRfqApi,
-  type SupplierRfqDetailDto,
-  type SupplierQuoteDto,
-  type SupplierQuoteItemDto
+  getRfqDetailApi,
+  saveQuotationDraftApi,
+  submitQuotationApi,
+  declineRfqApi,
+  type PartnerRfqDetailDto,
+  type PartnerRfqItemDto
 } from '@/api/rfq'
 
 const route = useRoute()
 const router = useRouter()
 const companyStore = useCompanyStore()
 
-const rfqId = computed(() => route.params.id as string)
+const inquiryId = computed(() => route.params.inquiryId as string)
 const loading = ref(false)
+const loadError = ref('')
 const submitting = ref(false)
 const savingDraft = ref(false)
 const rejecting = ref(false)
 
-const rfq = ref<SupplierRfqDetailDto>({
-  rfqId: '',
-  rfqNo: '',
+// 草稿、提交、放弃共用同一询价单，任何一路在途时其余写操作都必须停下
+const busy = computed(() => submitting.value || savingDraft.value || rejecting.value)
+
+const rfq = ref<PartnerRfqDetailDto>({
+  inquiryId: '',
+  inquiryNo: '',
   title: '',
-  status: 'Pending',
-  currency: 'CNY',
+  status: 'Published',
+  supplierId: '',
+  supplierName: '',
+  responseStatus: 'Pending',
   items: []
 })
 
-interface FormQuoteItem extends SupplierQuoteItemDto {
+interface DetailFormItem {
+  inquiryItemId: string
+  lineNo: number
   materialCode: string
   materialName: string
-  specifications?: string
+  specification?: string
   quantity: number
-  unit: string
-  technicalRequirements?: string
+  uomName: string
+  requiredDate?: string
+  remark?: string
+  unitPrice: number
+  taxRate: number
+  deliveryDate?: string
+  quoteRemark?: string
 }
 
 const quoteForm = ref<{
-  currency: string
-  totalTaxAmount: number
-  totalAmount: number
-  remarks: string
-  items: FormQuoteItem[]
+  currencyId: string
+  expectedRevision: number
+  items: DetailFormItem[]
 }>({
-  currency: 'CNY',
-  totalTaxAmount: 0,
-  totalAmount: 0,
-  remarks: '',
+  currencyId: 'CNY',
+  expectedRevision: 0,
   items: []
 })
 
@@ -315,22 +334,24 @@ const rejectDialogVisible = ref(false)
 const rejectReason = ref('')
 
 const canEditQuote = computed(() => {
-  return rfq.value.status === 'Pending' || rfq.value.status === 'New' || rfq.value.status === 'Draft'
+  if (rfq.value.responseStatus === 'Declined') return false
+  if (rfq.value.latestQuotation?.status === 'Submitted') return false
+  return true
 })
 
 const isUrgentOrExpired = computed(() => {
-  if (!rfq.value.quoteDeadline) return false
-  return new Date(rfq.value.quoteDeadline).getTime() < Date.now()
+  if (!rfq.value.quoteDeadlineAt) return false
+  return new Date(rfq.value.quoteDeadlineAt).getTime() < Date.now()
 })
 
-const computeItemTax = (item: FormQuoteItem) => {
+const computeItemTax = (item: DetailFormItem) => {
   const qty = Number(item.quantity) || 0
   const price = Number(item.unitPrice) || 0
   const rate = Number(item.taxRate) || 0
   return (qty * price * rate) / 100
 }
 
-const computeItemTotal = (item: FormQuoteItem) => {
+const computeItemTotal = (item: DetailFormItem) => {
   const qty = Number(item.quantity) || 0
   const price = Number(item.unitPrice) || 0
   const tax = computeItemTax(item)
@@ -343,103 +364,112 @@ const totalUntaxedAmount = computed(() => {
   }, 0)
 })
 
-const recalculateTotals = () => {
-  let totalTax = 0
-  let totalAmt = 0
-  quoteForm.value.items.forEach(item => {
-    const tax = computeItemTax(item)
-    const lineTotal = (Number(item.quantity) || 0) * (Number(item.unitPrice) || 0) + tax
-    totalTax += tax
-    totalAmt += lineTotal
-  })
-  quoteForm.value.totalTaxAmount = Number(totalTax.toFixed(2))
-  quoteForm.value.totalAmount = Number(totalAmt.toFixed(2))
-}
+const totalTaxAmount = computed(() => {
+  return quoteForm.value.items.reduce((sum, item) => sum + computeItemTax(item), 0)
+})
 
-const loadDetail = async () => {
-  if (!rfqId.value || !companyStore.currentCompanyId) return
-  loading.value = true
+const totalAmount = computed(() => {
+  return totalUntaxedAmount.value + totalTaxAmount.value
+})
+
+let detailSeq = 0
+
+const loadDetail = async (options?: { silent?: boolean }) => {
+  const silent = options?.silent ?? false
+  const companyId = companyStore.currentCompanyId
+  if (!inquiryId.value || !companyId) {
+    loadError.value = '缺少询价单编号或企业上下文，无法加载。'
+    return
+  }
+  const seq = ++detailSeq
+  // 写操作成功后的刷新保持页面内容，不整页转圈
+  if (!silent) {
+    loading.value = true
+    loadError.value = ''
+  }
   try {
-    const res = await getSupplierRfqDetailApi(rfqId.value)
+    const res = await getRfqDetailApi(inquiryId.value)
+    if (seq !== detailSeq || companyStore.currentCompanyId !== companyId || !res) return
     if (res) {
       rfq.value = res
-      quoteForm.value.currency = res.currency || 'CNY'
+      quoteForm.value.currencyId = res.latestQuotation?.currencyId || 'CNY'
+      quoteForm.value.expectedRevision = res.latestQuotation?.revision ?? 0
 
-      // 构建报价表单项
-      const existingQuote = res.myQuote
-      quoteForm.value.remarks = existingQuote?.remarks || ''
+      const quotationItems = res.latestQuotation?.items || []
 
-      quoteForm.value.items = res.items.map(matItem => {
-        const quotedItem = existingQuote?.items?.find(x => x.rfqItemId === matItem.itemId)
+      quoteForm.value.items = res.items.map((matItem: PartnerRfqItemDto) => {
+        const quoted = quotationItems.find((q) => q.inquiryItemId === matItem.inquiryItemId)
         return {
-          rfqItemId: matItem.itemId,
+          inquiryItemId: matItem.inquiryItemId,
+          lineNo: matItem.lineNo,
           materialCode: matItem.materialCode,
           materialName: matItem.materialName,
-          specifications: matItem.specifications,
+          specification: matItem.specification,
           quantity: matItem.quantity,
-          unit: matItem.unit,
-          technicalRequirements: matItem.technicalRequirements,
-          unitPrice: quotedItem?.unitPrice ?? 0,
-          taxRate: quotedItem?.taxRate ?? 13,
-          leadTimeDays: quotedItem?.leadTimeDays ?? 7,
-          brand: quotedItem?.brand || '',
-          remarks: quotedItem?.remarks || ''
+          uomName: matItem.uomName,
+          requiredDate: matItem.requiredDate,
+          remark: matItem.remark,
+          unitPrice: quoted?.unitPrice ?? 0,
+          taxRate: quoted?.taxRate ?? 13,
+          deliveryDate: quoted?.deliveryDate,
+          quoteRemark: quoted?.remark || ''
         }
       })
-
-      recalculateTotals()
     }
-  } catch (err: any) {
-    ElMessage.error(err.response?.data?.message || err.message || '加载询价详情失败')
+  } catch (err: unknown) {
+    // 静默刷新保留原内容；错误提示已由请求层统一处理
+    if (!silent && !isStaleCompanyError(err) && seq === detailSeq) {
+      loadError.value = '询价单可能已被撤回、不存在，或您没有该企业的访问权限。'
+    }
   } finally {
-    loading.value = false
+    // 静默刷新也可能接替掉在途的整页加载，必须由最新请求收掉 loading
+    if (seq === detailSeq) loading.value = false
   }
 }
 
 const handleSaveDraft = async () => {
+  if (busy.value) return
+  const companyId = companyStore.currentCompanyId
   savingDraft.value = true
   try {
-    recalculateTotals()
-    const payload: SupplierQuoteDto = {
-      currency: quoteForm.value.currency,
-      totalTaxAmount: quoteForm.value.totalTaxAmount,
-      totalAmount: quoteForm.value.totalAmount,
-      remarks: quoteForm.value.remarks,
-      status: 'Draft',
-      items: quoteForm.value.items.map(x => ({
-        rfqItemId: x.rfqItemId,
+    const payload = {
+      currencyId: quoteForm.value.currencyId,
+      expectedRevision: quoteForm.value.expectedRevision,
+      items: quoteForm.value.items.map((x) => ({
+        inquiryItemId: x.inquiryItemId,
         unitPrice: x.unitPrice,
         taxRate: x.taxRate,
-        leadTimeDays: x.leadTimeDays,
-        brand: x.brand,
-        remarks: x.remarks
+        deliveryDate: x.deliveryDate,
+        remark: x.quoteRemark
       }))
     }
-    await saveSupplierQuoteDraftApi(rfqId.value, payload)
+    await saveQuotationDraftApi(inquiryId.value, payload)
+    if (companyStore.currentCompanyId !== companyId) return
     ElMessage.success('报价草稿暂存成功')
-  } catch (err: any) {
-    ElMessage.error(err.response?.data?.message || err.message || '草稿暂存失败')
+    await loadDetail({ silent: true })
+  } catch {
+    // 请求层已统一提示失败
   } finally {
     savingDraft.value = false
   }
 }
 
 const handleSubmitQuote = async () => {
-  // 校验必须填写真实单价与交期
+  if (busy.value) return
+  // 校验必须填写真实单价
   for (const item of quoteForm.value.items) {
     if (!item.unitPrice || item.unitPrice <= 0) {
       ElMessage.warning(`请为物料【${item.materialName}】填写有效的未税单价（必须大于 0）`)
       return
     }
-    if (!item.leadTimeDays || item.leadTimeDays < 1) {
-      ElMessage.warning(`请为物料【${item.materialName}】填写承诺交货周期天数（至少 1 天）`)
-      return
-    }
   }
 
+  const companyId = companyStore.currentCompanyId
+  // 确认框阶段就置忙，防止连点弹出多个确认框
+  submitting.value = true
   try {
     await ElMessageBox.confirm(
-      `本次含税总报价为 ${rfq.value.currency || 'CNY'} ${quoteForm.value.totalAmount.toFixed(2)}。提交后将向内部采购单位正式确认报价，是否确认提交？`,
+      `本次含税总报价为 ${quoteForm.value.currencyId} ${totalAmount.value.toFixed(2)}。提交后将向内部采购单位正式确认报价，是否确认提交？`,
       '正式报价确认',
       {
         confirmButtonText: '确认提交',
@@ -448,87 +478,90 @@ const handleSubmitQuote = async () => {
       }
     )
 
-    submitting.value = true
-    recalculateTotals()
-    const payload: SupplierQuoteDto = {
-      currency: quoteForm.value.currency,
-      totalTaxAmount: quoteForm.value.totalTaxAmount,
-      totalAmount: quoteForm.value.totalAmount,
-      remarks: quoteForm.value.remarks,
-      status: 'Submitted',
-      items: quoteForm.value.items.map(x => ({
-        rfqItemId: x.rfqItemId,
+    if (companyStore.currentCompanyId !== companyId) return
+    const payload = {
+      currencyId: quoteForm.value.currencyId,
+      expectedRevision: quoteForm.value.expectedRevision,
+      items: quoteForm.value.items.map((x) => ({
+        inquiryItemId: x.inquiryItemId,
         unitPrice: x.unitPrice,
         taxRate: x.taxRate,
-        leadTimeDays: x.leadTimeDays,
-        brand: x.brand,
-        remarks: x.remarks
+        deliveryDate: x.deliveryDate,
+        remark: x.quoteRemark
       }))
     }
-    await submitSupplierQuoteApi(rfqId.value, payload)
+    await submitQuotationApi(inquiryId.value, payload)
+    if (companyStore.currentCompanyId !== companyId) return
     ElMessage.success('报价已成功提交给内部采购团队！')
-    await loadDetail()
-  } catch (action) {
-    if (action !== 'cancel') {
-      ElMessage.error('提交报价发生异常')
-    }
+    await loadDetail({ silent: true })
+  } catch (action: unknown) {
+    // 取消确认不是请求失败；其余失败由请求层统一提示
+    if (action === 'cancel' || action === 'close') return
   } finally {
     submitting.value = false
   }
 }
 
 const openRejectDialog = () => {
+  if (busy.value) return
   rejectReason.value = ''
   rejectDialogVisible.value = true
 }
 
 const handleConfirmReject = async () => {
+  if (busy.value) return
   if (!rejectReason.value.trim()) {
     ElMessage.warning('请填写放弃或拒绝本次报价的原因')
     return
   }
+  const companyId = companyStore.currentCompanyId
   rejecting.value = true
   try {
-    await rejectSupplierRfqApi(rfqId.value, rejectReason.value.trim())
+    await declineRfqApi(inquiryId.value, { reason: rejectReason.value.trim() })
+    if (companyStore.currentCompanyId !== companyId) return
     ElMessage.success('已反馈放弃报价信息')
     rejectDialogVisible.value = false
-    await loadDetail()
-  } catch (err: any) {
-    ElMessage.error(err.response?.data?.message || err.message || '操作失败')
+    await loadDetail({ silent: true })
+  } catch {
+    // 请求层已统一提示失败
   } finally {
     rejecting.value = false
   }
 }
 
-const formatStatus = (status: string) => {
-  switch (status) {
-    case 'Pending':
-    case 'New': return '待响应报价'
-    case 'Quoted':
-    case 'Submitted': return '已提交报价'
-    case 'Rejected': return '已放弃报价'
-    case 'Expired': return '已过截止期'
-    case 'Closed': return '询价已截止'
-    case 'Awarded': return '已采纳中标'
-    default: return status
-  }
+const formatStatus = () => {
+  if (rfq.value.responseStatus === 'Declined') return '已放弃报价'
+  if (rfq.value.latestQuotation?.status === 'Submitted') return '已提交报价'
+  if (rfq.value.latestQuotation?.status === 'Draft') return '报价草稿'
+  if (rfq.value.responseStatus === 'Pending') return '待响应报价'
+  return rfq.value.status || '待处理'
 }
 
-const getStatusTag = (status: string) => {
-  switch (status) {
-    case 'Pending':
-    case 'New': return 'warning'
-    case 'Quoted':
-    case 'Submitted': return 'success'
-    case 'Rejected': return 'danger'
-    default: return 'info'
-  }
+const getStatusTag = () => {
+  if (rfq.value.responseStatus === 'Declined') return 'danger'
+  if (rfq.value.latestQuotation?.status === 'Submitted') return 'success'
+  if (rfq.value.latestQuotation?.status === 'Draft') return 'warning'
+  if (rfq.value.responseStatus === 'Pending') return 'warning'
+  return 'info'
 }
 
 const formatDate = (dateStr?: string) => {
   if (!dateStr) return '-'
   return dateStr.replace('T', ' ').substring(0, 16)
 }
+
+const formatDateOnly = (dateStr?: string) => {
+  if (!dateStr) return '-'
+  return dateStr.substring(0, 10)
+}
+
+watch(inquiryId, () => {
+  loadDetail()
+})
+
+watch(() => companyStore.currentCompanyId, () => {
+  loadDetail()
+})
 
 onMounted(() => {
   loadDetail()
@@ -628,8 +661,8 @@ onMounted(() => {
   font-weight: 500;
 }
 
-.remarks-text {
-  color: #475569;
+.text-danger {
+  color: #dc2626;
 }
 
 .mat-code {
@@ -676,7 +709,7 @@ onMounted(() => {
   margin-top: 20px;
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   padding: 16px;
   background-color: #f8fafc;
   border-radius: 6px;
@@ -685,6 +718,17 @@ onMounted(() => {
 
 .summary-left {
   flex: 1;
+}
+
+.version-badge-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.submit-time {
+  font-size: 12px;
+  color: #64748b;
 }
 
 .summary-right {
@@ -723,9 +767,5 @@ onMounted(() => {
 .amount-strong {
   font-size: 18px;
   color: #059669 !important;
-}
-
-.text-muted {
-  color: #94a3b8;
 }
 </style>

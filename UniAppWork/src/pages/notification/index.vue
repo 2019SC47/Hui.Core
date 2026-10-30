@@ -117,7 +117,7 @@ const activeTab = computed(() => TAB_META[active.value]);
 const current = computed(() => LISTS[active.value]);
 
 function reload(): Promise<void> {
-  return current.value.load(true);
+  return current.value.loadQuiet(true);
 }
 
 function switchTab(key: TabKey): void {

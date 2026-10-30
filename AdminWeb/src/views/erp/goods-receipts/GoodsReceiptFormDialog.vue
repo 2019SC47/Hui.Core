@@ -174,6 +174,7 @@ async function loadOrderItems() {
       rejectedQty: 0
     }))
   } catch {
+    ElMessage.error('加载采购订单明细失败，请稍后重试')
     form.items = []
   } finally {
     orderLoading.value = false

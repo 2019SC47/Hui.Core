@@ -36,6 +36,18 @@ public sealed class OaAssetAdminService(
                 Revision = asset.Revision,
                 CreatedAt = asset.CreatedAt
             }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        if (rows.Count > 0)
+        {
+            var assetIds = rows.Select(x => x.Id).ToList();
+            var borrowedIds = (await db.Queryable<OaAssetLoan>()
+                .Where(x => x.OrgId == orgId && assetIds.Contains(x.AssetId) &&
+                    x.ExecutionStatus == OaAssetLoanExecutionStatuses.Borrowed)
+                .Select(x => x.AssetId)
+                .Distinct()
+                .ToListAsync()).ToHashSet();
+            foreach (var row in rows)
+                row.IsOnLoan = borrowedIds.Contains(row.Id);
+        }
         return new(rows, total.Value, input.PageIndex, input.PageSize);
     }
 

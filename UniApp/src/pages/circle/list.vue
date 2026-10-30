@@ -76,7 +76,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app';
+import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app';
 import { listCircles, type Circle } from '@/api/circle';
 import { useCursorList } from '@/composables/use-cursor-list';
 import { useAuthStore } from '@/stores/auth';
@@ -166,6 +166,15 @@ function toEditor(): void {
     navigateTo('/pages/circle/editor');
   }
 }
+
+/** 入口拼 scope=joined（「我的」页），joinedOnly 未登录会被 Core 拒，未登录回落「全部」。 */
+onLoad((query) => {
+  if (query?.scope === 'joined' && auth.isLogin) {
+    scope.value = 'joined';
+  }
+
+  void reload();
+});
 
 onReachBottom(() => {
   void loadMore();

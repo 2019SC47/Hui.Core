@@ -56,12 +56,17 @@ export function shareExpiryLabel(share: DiskShareDto, now: number): string {
   return `${formatDateTime(share.expiresAt)} 到期`;
 }
 
-export function isExpired(share: DiskShareDto, now: number): boolean {
-  if (!share.expiresAt) {
+/** 缺失或非法时间按未过期处理，避免把后端数据问题误报成过期 */
+export function isShareExpired(expiresAt: string | null, now: number): boolean {
+  if (!expiresAt) {
     return false;
   }
-  const expire = new Date(share.expiresAt).getTime();
+  const expire = new Date(expiresAt).getTime();
   return !Number.isNaN(expire) && expire <= now;
+}
+
+export function isExpired(share: DiskShareDto, now: number): boolean {
+  return isShareExpired(share.expiresAt, now);
 }
 
 /** 公开分享的有效期文案：读取端只有 expiresAt，没有完整 DiskShareDto */

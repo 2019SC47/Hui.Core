@@ -30,6 +30,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   (e: 'play'): void;
   (e: 'pause'): void;
+  (e: 'error', positionSeconds: number): void;
   (e: 'timeupdate', currentTime: number, duration: number): void;
   (e: 'danmaku-sent', danmaku: VideoDanmakuDto): void;
 }>();
@@ -143,6 +144,9 @@ function initPlayer() {
 
   artInstance.on('play', () => emit('play'));
   artInstance.on('pause', () => emit('pause'));
+  artInstance.on('video:error', () => {
+    emit('error', artInstance?.currentTime || 0);
+  });
   artInstance.on('video:loadedmetadata', () => {
     if (artInstance && props.initialTime > 0 && props.initialTime < artInstance.duration) {
       artInstance.currentTime = props.initialTime;

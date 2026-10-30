@@ -68,6 +68,8 @@
       <text class="block__tip">{{ visibilityTip }}</text>
     </view>
 
+    <hashtag-picker v-model="topics" />
+
     <poll-composer v-if="!form.id" v-model="pollDraft" />
 
     <view class="publish__bar">
@@ -95,6 +97,8 @@ import {
 } from '@/api/space';
 import { uploadImage } from '@/api/storage';
 import { bindSpacePostPoll, createAndBindPoll } from '@/api/poll';
+import type { TopicBrief } from '@/api/topic';
+import HashtagPicker from '@/components/hashtag-picker/hashtag-picker.vue';
 import { useMention } from '@/composables/use-mention';
 import {
   MENTION_LIMIT_MESSAGE,
@@ -132,6 +136,8 @@ const submitting = ref(false);
 const uploading = ref(false);
 /** null 表示本次发动态不带投票 */
 const pollDraft = ref<PollDraft | null>(null);
+/** 绑定的话题；只提交 Id，名称编码由 Core 按绑定关系回填。 */
+const topics = ref<TopicBrief[]>([]);
 /** 只做视觉焦点态：textarea 伪类拿不到，用 focus/blur 记当前字段。 */
 const focused = ref('');
 
@@ -162,6 +168,7 @@ async function loadPost(id: string): Promise<void> {
     form.content = post.content;
     form.visibility = post.visibility;
     form.images = [...post.images];
+    topics.value = post.topics;
     // 保存是整体替换提及，种不回去就等于把这条动态原有的 @ 全清掉。
     knownMentions.value = knownFromMentions(post.mentions);
   } catch (error) {
@@ -256,6 +263,7 @@ async function submit(): Promise<void> {
       content,
       visibility: form.visibility,
       images: form.images,
+      topicIds: topics.value.map((topic) => topic.id),
       mentions,
     });
 

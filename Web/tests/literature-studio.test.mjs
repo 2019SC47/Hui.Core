@@ -41,7 +41,7 @@ function studio(overrides = {}) {
       ElMessageBox: { confirm: async () => {} } },
     '@/stores/auth': { useAuthStore: () => ({ userId: 'author' }) },
     '@/api/modules/literature': api,
-  }, 'export { work, chapterId, chapterRevision, chapterLoading, draft, dirty, saving, isDraftEditable, canPublish, selectChapter, saveDraft, confirmLeave, loadWork };');
+  }, 'export { work, chapterId, chapterRevision, chapterLoading, draft, dirty, saving, isDraftEditable, canPublish, selectChapter, saveDraft, confirmLeave, loadWork, beginRenameVolume, saveVolumeName, renamingVolumeId, renamingTitle, moveVolume };');
   state.work.value = { id: 'work', status: 1, volumes: [{ id: 'volume', chapters: [
     { id: 'draft', status: 0 }, { id: 'published', status: 1 }, { id: 'hidden', status: 2 },
   ] }] };
@@ -122,6 +122,131 @@ test('loading blocks a second selection; leaving invalidates late draft results'
   pending.resolve({ title: 'old chapter', draftContent: 'late text', sortOrder: 1, revision: 9 });
   await loading;
   assert.notEqual(state.draft.content, 'late text');
+});
+
+test('volume rename keeps sort order and trims the title', async () => {
+  const updates = [];
+  const state = studio({
+    updateLiteratureVolume: async (...args) => { updates.push(args); },
+    getLiteratureWork: async () => ({
+      authorId: 'author', id: 'work', title: '书', summary: '', categoryName: 'default',
+      volumes: [{ id: 'volume', title: '卷二', sortOrder: 3, chapters: [] }],
+    }),
+  });
+  const volume = state.work.value.volumes[0];
+  volume.title = '卷一';
+  volume.sortOrder = 3;
+  state.beginRenameVolume(volume);
+  state.renamingTitle.value = '  卷二  ';
+  await state.saveVolumeName();
+  assert.deepEqual(updates, [['volume', '卷二', 3]]);
+  assert.equal(state.renamingVolumeId.value, '');
+  assert.equal(state.messages.at(-1), '分卷名称已保存');
+  assert.equal(state.saving.value, false);
+});
+
+test('blank volume name and unsaved chapter block the rename request', async () => {
+  const updates = [];
+  const state = studio({ updateLiteratureVolume: async (...args) => { updates.push(args); } });
+  const volume = state.work.value.volumes[0];
+  volume.title = '卷一';
+  volume.sortOrder = 3;
+  state.beginRenameVolume(volume);
+  state.renamingTitle.value = '   ';
+  await state.saveVolumeName();
+  assert.equal(state.messages.at(-1), '请填写分卷名称');
+  await state.selectChapter('draft');
+  state.draft.content = 'edited';
+  state.beginRenameVolume(volume);
+  assert.equal(state.messages.at(-1), '请先保存当前章节草稿');
+  assert.equal(state.renamingVolumeId.value, volume.id);
+  assert.equal(updates.length, 0);
+});
+
+test('volume move renumbers the new order from 1 and skips unchanged rows', async () => {
+  const updates = [];
+  const state = studio({
+    updateLiteratureVolume: async (...args) => { updates.push(args); },
+    getLiteratureWork: async () => ({
+      authorId: 'author', id: 'work', title: '书', summary: '', categoryName: 'default',
+      volumes: [
+        { id: 'a', title: '卷一', sortOrder: 1, chapters: [] },
+        { id: 'c', title: '卷三', sortOrder: 2, chapters: [] },
+        { id: 'b', title: '卷二', sortOrder: 3, chapters: [] },
+      ],
+    }),
+  });
+  state.work.value = {
+    id: 'work', status: 1,
+    volumes: [
+      { id: 'a', title: '卷一', sortOrder: 1, chapters: [] },
+      { id: 'b', title: '卷二', sortOrder: 5, chapters: [] },
+      { id: 'c', title: '卷三', sortOrder: 9, chapters: [] },
+    ],
+  };
+  await state.moveVolume(state.work.value.volumes[2], -1);
+  assert.deepEqual(updates, [['c', '卷三', 2], ['b', '卷二', 3]]);
+  assert.ok(updates.every((call) => call[2] > 0));
+  assert.deepEqual(state.work.value.volumes.map((item) => item.id), ['a', 'c', 'b']);
+  assert.equal(state.messages.at(-1), '分卷顺序已保存');
+  assert.equal(state.saving.value, false);
+});
+
+test('equal volume sort orders become a unique sequence when moved', async () => {
+  const updates = [];
+  const state = studio({
+    updateLiteratureVolume: async (...args) => { updates.push(args); },
+    getLiteratureWork: async () => ({
+      authorId: 'author', id: 'work', title: '书', summary: '', categoryName: 'default',
+      volumes: [
+        { id: 'b', title: '卷二', sortOrder: 1, chapters: [] },
+        { id: 'a', title: '卷一', sortOrder: 2, chapters: [] },
+      ],
+    }),
+  });
+  state.work.value = {
+    id: 'work', status: 1,
+    volumes: [
+      { id: 'a', title: '卷一', sortOrder: 4, chapters: [] },
+      { id: 'b', title: '卷二', sortOrder: 4, chapters: [] },
+    ],
+  };
+  await state.moveVolume(state.work.value.volumes[1], -1);
+  assert.deepEqual(updates, [['b', '卷二', 1], ['a', '卷一', 2]]);
+  assert.equal(state.messages.at(-1), '分卷顺序已保存');
+});
+
+test('edge move, blank rename, and unsaved chapter do not reorder volumes', async () => {
+  const updates = [];
+  const state = studio({ updateLiteratureVolume: async (...args) => { updates.push(args); } });
+  const volume = state.work.value.volumes[0];
+  volume.title = '卷一';
+  volume.sortOrder = 1;
+  await state.moveVolume(volume, -1);
+  await state.moveVolume(volume, 1);
+  state.beginRenameVolume(volume);
+  await state.moveVolume(volume, 1);
+  assert.equal(state.messages.at(-1), '请先保存或取消分卷改名');
+  await state.selectChapter('draft');
+  state.draft.content = 'edited';
+  await state.moveVolume(volume, 1);
+  assert.equal(state.messages.at(-1), '请先保存当前章节草稿');
+  assert.equal(updates.length, 0);
+  const view = readFileSync(new URL('../src/views/literature/LiteratureStudioView.vue', import.meta.url), 'utf8');
+  assert.match(view, />上移</);
+  assert.match(view, />下移</);
+  assert.doesNotMatch(view, /\{\{\s*volume\.id\s*\}\}/);
+});
+
+test('volume update uses the author volume route', async () => {
+  const calls = [];
+  const source = readFileSync(new URL('../src/api/modules/literature.ts', import.meta.url), 'utf8');
+  const api = compile(source, { '@/api/http': { default: { put: async (url, body) => { calls.push([url, body]); } } } });
+  await api.updateLiteratureVolume('volume', '卷二', 3);
+  assert.deepEqual(calls, [['/v1/literature/volumes/volume', { title: '卷二', sortOrder: 3 }]]);
+  const view = readFileSync(new URL('../src/views/literature/LiteratureStudioView.vue', import.meta.url), 'utf8');
+  assert.match(view, /保存名称/);
+  assert.doesNotMatch(view, /\{\{\s*volume\.id\s*\}\}/);
 });
 
 test('hidden chapter or work can save drafts but cannot publish', async () => {

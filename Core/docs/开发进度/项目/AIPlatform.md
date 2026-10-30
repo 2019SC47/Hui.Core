@@ -1,6 +1,6 @@
 # AI Platform 开发进度
 
-> 更新：2026-10-07。
+> 更新：2026-10-15。分层交付和真实联调状态以[任务台账](../../../../docs/全线联动/07-20261015各项目进度与任务派发.md)及[AI 专项任务](../公共/20261012-AI平台与业务接入任务清单.md)为准；下文 10-07 验证是历史记录。
 >
 > 正式设计：`docs/设计/详细方案/23-AIPlatform详细方案.md`
 > 当前治理实施：`docs/设计/详细方案/39-AI平台治理与审计实施方案.md`
@@ -20,8 +20,8 @@
 - [x] ERP 采购助手首个受控业务接入：服务端事实源 + 本地 Grounded Chat。
 - [x] Chat AI 角色：指定账号人设、私聊模型切换、持久任务、租约/重试/取消、AdminWeb/Web 入口。
 - [x] ERP / Chat AI 已改为使用动态逻辑 Route，不再硬编码 fast/smart 两个模型。
-- [ ] 独立 Conversation 持久化。
-- [ ] 通用 Tool Runtime。
+- [x] 独立 Conversation/Message/Grant 持久化及 Web SSE 工作台已有源码与隔离/脚本交付；目标库迁移和真实角色链待刷新。
+- [x] 只读 Tool Runtime 与采购样板已有隔离交付；不是任意业务工具/写动作开放。见 10-13 AI06 A23-04 记录。
 - [ ] Knowledge / pgvector RAG。
 - [ ] 统一配额、计费与成本治理。
 - [ ] Action Proposal / Agent Runtime。
@@ -48,8 +48,8 @@
 
 ## 后续顺序
 
-1. 完善 A1：Conversation、配额/成本、治理体验。
-2. A2：通用 Tool Runtime；ERP 采购助手从专用只读适配逐步迁到通用 Tool 协议。
+1. 完善 A1：真实 JWT/Grant/SSE/撤权与治理体验验收；配额/成本实际限制仍未落地。
+2. A2：复验已有只读 Tool Runtime 与采购样板的真实授权/来源/审计，不重复创建通用协议。
 3. A3：PostgreSQL + pgvector Knowledge/RAG。
 4. A4：ExtJS / AdminWeb / UniAppWork / PartnerPortal Copilot。
 5. A5：Action Proposal。

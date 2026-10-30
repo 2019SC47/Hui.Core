@@ -80,7 +80,7 @@
             <text class="row__preview">{{ room.description || '公开聊天室' }}</text>
           </view>
         </view>
-        <view v-if="rooms.length && !roomsFinished" class="load-more" hover-class="hui-press" @tap="loadMoreRooms">
+        <view v-if="rooms.length && !roomsFinished" class="load-more" hover-class="hui-press" @tap="loadMoreRoomsByTap">
           <text class="load-more__text">{{ roomsLoading ? '加载中…' : '加载更多' }}</text>
         </view>
       </view>
@@ -151,6 +151,11 @@ async function loadMoreRooms(): Promise<void> {
   } finally {
     roomsLoading.value = false;
   }
+}
+
+/** 手动加载更多失败要给出提示；首次进入仍由 loadCurrent 把失败落到错误态。 */
+function loadMoreRoomsByTap(): void {
+  void loadMoreRooms().catch(toastError);
 }
 
 async function loadCurrent(): Promise<void> {

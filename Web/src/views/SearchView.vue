@@ -42,6 +42,7 @@ const typeTabs = [
   { id: 'all', name: '全部' },
   { id: 'video', name: '视频', icon: VideoCameraFilled },
   { id: 'blog', name: '专栏博客', icon: Document },
+  { id: 'literature', name: '小说', icon: Reading },
   { id: 'forum', name: '社区论坛', icon: Reading },
   { id: 'space', name: '动态', icon: Sunny },
   { id: 'podcast', name: '播客声音', icon: Headset },
@@ -135,6 +136,8 @@ function getItemBadge(type: string) {
       return { label: '视频', icon: VideoCameraFilled, class: 'badge-video' };
     case 'blog':
       return { label: '专栏', icon: Document, class: 'badge-blog' };
+    case 'literature':
+      return { label: '小说', icon: Reading, class: 'badge-default' };
     case 'forum':
     case 'topic':
       return { label: '论坛', icon: Reading, class: 'badge-topic' };
@@ -160,6 +163,8 @@ function handleItemClick(item: SearchItemDto) {
     router.push(`/video/${item.id}`);
   } else if (type === 'blog') {
     router.push(`/blog/${item.id}`);
+  } else if (type === 'literature') {
+    router.push(`/literature/works/${item.id}`);
   } else if (type === 'forum' || type === 'topic') {
     router.push(`/forum/topic/${item.id}`);
   } else if (type === 'podcast') {
@@ -243,7 +248,7 @@ watch(
       <StateEmpty
         v-else-if="!keyword.trim()"
         title="探索全站精彩内容"
-        description="输入感兴趣的关键词，搜索视频、专栏博客、社区论坛、动态、播客声音、周边商城或小游戏"
+        description="输入感兴趣的关键词，搜索视频、专栏博客、小说、社区论坛、动态、播客声音、周边商城或小游戏"
       />
       <StateEmpty
         v-else-if="!searchResults.length"

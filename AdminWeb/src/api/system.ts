@@ -119,6 +119,37 @@ export async function exportUsersApi(data: UserExportRequest, signal?: AbortSign
   return request.post<Blob>('/admin/system/users/export', data, { responseType: 'blob', timeout: 60000, signal })
 }
 
+export interface UserExportSchemaColumn {
+  id: string
+  name: string
+  dataType: string
+  allowedFormats?: string[]
+}
+
+export function getUserExportSchemaApi(): Promise<UserExportSchemaColumn[]> {
+  return get<UserExportSchemaColumn[]>('/admin/system/users/export-schema')
+}
+
+export interface BatchUserInput {
+  ids: string[]
+}
+
+export interface BatchUserResult {
+  requestedCount: number
+  successCount: number
+  unchangedCount: number
+  missingCount: number
+  missingIds: string[]
+}
+
+export function batchEnableUsersApi(input: BatchUserInput): Promise<BatchUserResult> {
+  return post<BatchUserResult>('/admin/system/users/batch-enable', input)
+}
+
+export function batchDeleteUsersApi(input: BatchUserInput): Promise<BatchUserResult> {
+  return post<BatchUserResult>('/admin/system/users/batch-delete', input)
+}
+
 // -------------------------------------------------------------
 // 2. 组织管理 (/api/v1/admin/system/orgs)
 // -------------------------------------------------------------
@@ -134,6 +165,20 @@ export interface OrgItem {
   children?: OrgItem[]
 }
 
+export interface InternalLoginOrgItem {
+  id: string
+  code: string
+  name: string
+  isPrimary: boolean
+}
+
+export interface SwitchOrgResult {
+  accessToken: string
+  refreshToken: string
+  tokenType: string
+  expiresIn: number
+}
+
 export interface OrgSaveInput {
   id?: string | null
   parentId?: string | null
@@ -147,6 +192,14 @@ export interface OrgSaveInput {
 
 export async function getOrgsApi(): Promise<OrgItem[]> {
   return get<OrgItem[]>('/admin/system/orgs')
+}
+
+export async function getMyOrgsApi(): Promise<InternalLoginOrgItem[]> {
+  return get<InternalLoginOrgItem[]>('/admin/system/orgs/mine')
+}
+
+export async function switchOrgApi(orgId: string): Promise<SwitchOrgResult> {
+  return post<SwitchOrgResult>('/admin/system/orgs/switch', { orgId })
 }
 
 export async function saveOrgApi(data: OrgSaveInput): Promise<string> {

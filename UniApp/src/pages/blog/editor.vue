@@ -99,6 +99,8 @@
       </view>
     </view>
 
+    <hashtag-picker v-model="topics" inset />
+
     <view class="editor__bar">
       <view
         class="editor__ghost"
@@ -124,6 +126,8 @@
 import { reactive, ref } from 'vue';
 import { onLoad } from '@dcloudio/uni-app';
 import { BLOG_STATUS, getPost, listTags, savePost, type BlogTag } from '@/api/blog';
+import type { TopicBrief } from '@/api/topic';
+import HashtagPicker from '@/components/hashtag-picker/hashtag-picker.vue';
 import { uploadImage } from '@/api/storage';
 import { toastError, showToast, showConfirm } from '@/utils/ui';
 import { navigateBack } from '@/utils/navigate';
@@ -136,6 +140,8 @@ const submitting = ref(false);
 const uploading = ref(false);
 const tags = ref<BlogTag[]>([]);
 const selectedTagIds = ref<string[]>([]);
+/** 绑定的话题；只提交 Id，名称编码由 Core 按绑定关系回填。 */
+const topics = ref<TopicBrief[]>([]);
 const titleError = ref('');
 const contentError = ref('');
 /** 只做视觉焦点态：小程序里 input 伪类拿不到，用 focus/blur 记当前字段。 */
@@ -212,6 +218,7 @@ async function save(status: number): Promise<void> {
       cover: form.cover.trim() || undefined,
       status,
       tagIds: selectedTagIds.value,
+      topicIds: topics.value.map((topic) => topic.id),
     });
 
     postId.value = id;
@@ -250,6 +257,7 @@ onLoad(async (query) => {
     form.content = detail.content;
     form.cover = detail.cover ?? '';
     selectedTagIds.value = detail.tags.map((tag) => tag.id);
+    topics.value = detail.topics;
   } catch (error) {
     toastError(error, '博客加载失败');
   }

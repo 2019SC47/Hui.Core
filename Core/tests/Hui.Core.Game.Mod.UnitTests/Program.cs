@@ -84,6 +84,9 @@ Check(auditPropNames.Contains("Reason"), "ModAdminAuditDto enforces Reason");
 Check(auditPropNames.Contains("Action"), "ModAdminAuditDto enforces Action");
 Check(auditPropNames.Contains("OperatorName"), "ModAdminAuditDto exposes OperatorName");
 
+if (args.Contains("--database"))
+    await ModGovernanceDatabaseChecks.RunAsync(Check);
+
 Console.WriteLine();
 Console.ForegroundColor = ConsoleColor.Cyan;
 Console.WriteLine($"All {checks} checks passed successfully!");

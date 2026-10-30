@@ -336,6 +336,124 @@ public sealed class SchoolTeachingOperationAdminService(ISqlSugarClient db, IUni
         }
     }
 
+    public async Task CorrectAttendanceAsync(CorrectSchoolAttendanceInput input)
+    {
+        var record = await LoadAttendanceRecordAsync(input.SessionId, input.StudentId);
+        await EnsureAttendanceOperatorAsync(input.ChangedByTeacherId, record.SchoolId);
+
+        var status = Normalize(input.Status);
+        var allowed = new[] { "NORMAL", "LATE", "EARLY", "ABSENT", "LEAVE" };
+        if (!allowed.Contains(status)) throw new UserFriendlyException("考勤状态无效。");
+        var remark = Optional(input.Remark);
+        var reason = Require(input.Reason, "考勤更正原因不能为空。");
+        var now = DateTime.UtcNow;
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await InsertAttendanceChangeAsync(record, "CORRECT", status, remark, reason, input.ChangedByTeacherId, now);
+            await db.Updateable<SchoolAttendanceRecord>()
+                .SetColumns(x => x.Status == status)
+                .SetColumns(x => x.Remark == remark)
+                .SetColumns(x => x.RecordedByTeacherId == input.ChangedByTeacherId)
+                .SetColumns(x => x.RecordedAt == now)
+                .SetColumns(x => x.UpdatedAt == now)
+                .Where(x => x.Id == record.Id).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task RevokeAttendanceAsync(RevokeSchoolAttendanceInput input)
+    {
+        var record = await LoadAttendanceRecordAsync(input.SessionId, input.StudentId);
+        await EnsureAttendanceOperatorAsync(input.ChangedByTeacherId, record.SchoolId);
+        var reason = Require(input.Reason, "考勤撤销原因不能为空。");
+        var now = DateTime.UtcNow;
+
+        await unitOfWork.BeginAsync();
+        try
+        {
+            await InsertAttendanceChangeAsync(record, "REVOKE", "REVOKED", null, reason, input.ChangedByTeacherId, now);
+            await db.Deleteable<SchoolAttendanceRecord>().Where(x => x.Id == record.Id).ExecuteCommandAsync();
+            await unitOfWork.CommitAsync();
+        }
+        catch
+        {
+            await unitOfWork.RollbackAsync();
+            throw;
+        }
+    }
+
+    public async Task<PageResult<SchoolAttendanceChangeLogDto>> GetAttendanceChangesAsync(SchoolAttendanceChangeQuery input)
+    {
+        var page = await PageAsync(
+            db.Queryable<SchoolAttendanceChangeLog>()
+                .Where(x => x.SessionId == input.SessionId)
+                .WhereIF(input.StudentId.HasValue, x => x.StudentId == input.StudentId.Value)
+                .OrderBy(x => x.ChangedAt, OrderByType.Desc)
+                .Select(x => new SchoolAttendanceChangeLogDto
+                {
+                    Id = x.Id, SessionId = x.SessionId, StudentId = x.StudentId,
+                    Action = x.Action, OldStatus = x.OldStatus, NewStatus = x.NewStatus,
+                    OldRemark = x.OldRemark, NewRemark = x.NewRemark, Reason = x.Reason,
+                    ChangedByTeacherId = x.ChangedByTeacherId, ChangedAt = x.ChangedAt
+                }), input);
+        if (page.Items.Count == 0) return page;
+
+        var studentIds = page.Items.Select(x => x.StudentId).Distinct().ToArray();
+        var students = await db.Queryable<SchoolStudent>().Where(x => studentIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.StudentNo, x.Name }).ToListAsync();
+        var studentMap = students.ToDictionary(x => x.Id);
+        var teacherIds = page.Items.Select(x => x.ChangedByTeacherId).Distinct().ToArray();
+        var teachers = await db.Queryable<SchoolTeacher>().Where(x => teacherIds.Contains(x.Id))
+            .Select(x => new { x.Id, x.Name }).ToListAsync();
+        var teacherMap = teachers.ToDictionary(x => x.Id);
+        foreach (var item in page.Items)
+        {
+            if (studentMap.TryGetValue(item.StudentId, out var student))
+            {
+                item.StudentNo = student.StudentNo;
+                item.StudentName = student.Name;
+            }
+            if (teacherMap.TryGetValue(item.ChangedByTeacherId, out var teacher))
+                item.ChangedByTeacherName = teacher.Name;
+        }
+        return page;
+    }
+
+    private async Task<SchoolAttendanceRecord> LoadAttendanceRecordAsync(Guid sessionId, Guid studentId) =>
+        await db.Queryable<SchoolAttendanceRecord>().Where(x => x.SessionId == sessionId && x.StudentId == studentId).FirstAsync()
+        ?? throw new UserFriendlyException("考勤记录不存在。");
+
+    private async Task EnsureAttendanceOperatorAsync(Guid teacherId, Guid schoolId)
+    {
+        if (!await db.Queryable<SchoolTeacher>().AnyAsync(x => x.Id == teacherId && x.SchoolId == schoolId))
+            throw new UserFriendlyException("操作教师不存在或不属于当前学校。");
+    }
+
+    private async Task InsertAttendanceChangeAsync(SchoolAttendanceRecord record, string action, string newStatus, string? newRemark, string reason, Guid changedByTeacherId, DateTime changedAt)
+    {
+        await db.Insertable(new SchoolAttendanceChangeLog
+        {
+            Id = IdGenerator.New(),
+            SessionId = record.SessionId,
+            StudentId = record.StudentId,
+            Action = action,
+            OldStatus = record.Status,
+            NewStatus = newStatus,
+            OldRemark = record.Remark,
+            NewRemark = newRemark,
+            Reason = reason,
+            ChangedByTeacherId = changedByTeacherId,
+            ChangedAt = changedAt
+        }).ExecuteCommandAsync();
+    }
+
     public async Task<PageResult<SchoolLeaveDto>> GetLeavesAsync(SchoolLeaveQuery input)
     {
         var result = await PageAsync(

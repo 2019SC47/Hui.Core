@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../modules/QMS/Hui.Core.QMS.Admin.Application/Hui.Core.QMS.Admin.Application.csproj" />
+    <ProjectReference Include="../../modules/QMS/Hui.Core.QMS.Admin.HttpApi/Hui.Core.QMS.Admin.HttpApi.csproj" />
+  </ItemGroup>
+</Project>

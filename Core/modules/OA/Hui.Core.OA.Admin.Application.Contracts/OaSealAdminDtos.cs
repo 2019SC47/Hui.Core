@@ -49,6 +49,7 @@ public sealed class ExecuteOaSealRequestInput
 
 public sealed class OaSealRequestAdminDto : OaSealRequestDto
 {
+    public string? UsedByName { get; set; }
     public Guid ApplicantUserId { get; set; }
     public Guid EmployeeId { get; set; }
     public string ApplicantName { get; set; } = string.Empty;

@@ -15,9 +15,9 @@ export interface LoginResult {
 }
 
 export function loginApi(input: LoginInput): Promise<LoginResult> {
-  return http.post('/api/v1/auth/login', input)
+  return http.post('/api/v1/auth/login', input, { skipCompanyScope: true })
 }
 
 export function acceptInvitationApi(token: string): Promise<{ companyId: string }> {
-  return http.post(`/api/v1/partner/invitations/${encodeURIComponent(token)}/accept`)
+  return http.post(`/api/v1/partner/invitations/${encodeURIComponent(token)}/accept`, null, { skipCompanyScope: true })
 }

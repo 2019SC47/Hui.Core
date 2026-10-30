@@ -17,6 +17,18 @@ export function bumpSessionGeneration(): void {
   sessionGeneration += 1;
 }
 
+/**
+ * 会话失效有两个入口：退出登录和 401 结算，两者都汇到 clearSession。
+ * 持有账号数据的 store 在模块加载时登记清空方法，请求层不必反向依赖 store，也就不会绕成循环引用。
+ */
+type SessionCacheReset = () => void;
+
+const sessionCacheResets = new Set<SessionCacheReset>();
+
+export function registerSessionCacheReset(reset: SessionCacheReset): void {
+  sessionCacheResets.add(reset);
+}
+
 function readNumber(key: string): number {
   const value = Number(readStorage<string>(key, ''));
 
@@ -92,6 +104,7 @@ export function hasSession(): boolean {
 export function clearSession(): void {
   bumpSessionGeneration();
   Object.values(STORAGE_KEYS).forEach(removeStorage);
+  sessionCacheResets.forEach((reset) => reset());
 }
 
 /** 用于界面展示，避免把完整 Token 暴露出来。 */

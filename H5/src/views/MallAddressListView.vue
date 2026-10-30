@@ -15,6 +15,9 @@ const error = ref(false);
 const addresses = ref<MallAddressDto[]>([]);
 const editorOpen = ref(false);
 const editing = ref<MallAddressDto | null>(null);
+/** 设默认与删除都是整单写操作，连点会重复提交，用行级在途标记挡住 */
+const savingId = ref<string | null>(null);
+const removingId = ref<string | null>(null);
 
 async function load() {
   loading.value = true;
@@ -48,29 +51,41 @@ function fullAddress(address: MallAddressDto): string {
 
 /** 无独立设默认接口：整行带 isDefault=true 重新提交，行政区划 id 必须一并回传，否则服务端按文本重建会丢关联 */
 async function setDefault(address: MallAddressDto) {
-  if (address.isDefault) {
+  if (address.isDefault || savingId.value) {
     return;
   }
-  await mallApi.saveAddress({
-    id: address.id,
-    receiverName: address.receiverName,
-    phone: address.phone,
-    countryId: address.countryId,
-    provinceRegionId: address.provinceRegionId,
-    cityRegionId: address.cityRegionId,
-    districtRegionId: address.districtRegionId,
-    province: address.province,
-    city: address.city,
-    district: address.district,
-    detail: address.detail,
-    postalCode: address.postalCode,
-    isDefault: true,
-  });
-  showToast('已设为默认');
-  await load();
+
+  savingId.value = address.id;
+  try {
+    await mallApi.saveAddress({
+      id: address.id,
+      receiverName: address.receiverName,
+      phone: address.phone,
+      countryId: address.countryId,
+      provinceRegionId: address.provinceRegionId,
+      cityRegionId: address.cityRegionId,
+      districtRegionId: address.districtRegionId,
+      province: address.province,
+      city: address.city,
+      district: address.district,
+      detail: address.detail,
+      postalCode: address.postalCode,
+      isDefault: true,
+    });
+    showToast('已设为默认');
+    await load();
+  } catch {
+    // 请求层已弹过失败提示；这里只负责复位，避免留下未处理的 rejection
+  } finally {
+    savingId.value = null;
+  }
 }
 
 async function removeAddress(address: MallAddressDto) {
+  if (removingId.value) {
+    return;
+  }
+
   try {
     await showConfirmDialog({
       title: '删除地址',
@@ -80,8 +95,16 @@ async function removeAddress(address: MallAddressDto) {
   } catch {
     return;
   }
-  await mallApi.deleteAddress(address.id);
-  addresses.value = addresses.value.filter((item) => item.id !== address.id);
+
+  removingId.value = address.id;
+  try {
+    await mallApi.deleteAddress(address.id);
+    addresses.value = addresses.value.filter((item) => item.id !== address.id);
+  } catch {
+    // 删除失败保留记录，提示已由请求层给出
+  } finally {
+    removingId.value = null;
+  }
 }
 </script>
 
@@ -109,14 +132,22 @@ async function removeAddress(address: MallAddressDto) {
               v-if="!address.isDefault"
               type="button"
               class="ad-op"
+              :disabled="savingId === address.id"
               @click="setDefault(address)"
             >
-              设为默认
+              {{ savingId === address.id ? '设置中…' : '设为默认' }}
             </button>
             <span v-else class="ad-op ad-op--cur">当前默认</span>
             <span class="ad-op-flex" />
             <button type="button" class="ad-op" @click="openEdit(address)">编辑</button>
-            <button type="button" class="ad-op ad-op--danger" @click="removeAddress(address)">删除</button>
+            <button
+              type="button"
+              class="ad-op ad-op--danger"
+              :disabled="removingId === address.id"
+              @click="removeAddress(address)"
+            >
+              {{ removingId === address.id ? '删除中…' : '删除' }}
+            </button>
           </div>
         </div>
       </div>
@@ -193,6 +224,12 @@ async function removeAddress(address: MallAddressDto) {
 
 .ad-op:active {
   color: var(--h5-primary);
+}
+
+/* 在途时按钮变灰，配合文案说明，避免连点重复提交 */
+.ad-op:disabled {
+  color: var(--h5-text-tertiary);
+  cursor: not-allowed;
 }
 
 .ad-op--cur {

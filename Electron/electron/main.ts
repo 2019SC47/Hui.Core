@@ -8,6 +8,7 @@ import {
 } from './deepLink';
 import { registerDownloadHandlers } from './download';
 import { registerIpcHandlers } from './ipc';
+import { registerPowerHandlers } from './power';
 import { getConfig } from './store';
 import { destroyTray, initTray, setTrayBadge } from './tray';
 import { registerGlobalShortcuts, unregisterGlobalShortcuts } from './shortcut';
@@ -39,6 +40,7 @@ function bootstrap(): void {
   registerRendererProtocol();
   registerIpcHandlers();
   registerDownloadHandlers();
+  registerPowerHandlers();
   registerGlobalShortcuts();
   registerUpdater();
 
@@ -61,11 +63,19 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on('second-instance', (_event, argv) => {
-    const link = argv.find(isDeepLink);
-    if (link) {
-      deliverDeepLink(link);
+    const open = () => {
+      const link = argv.find(isDeepLink);
+      if (link) {
+        deliverDeepLink(link);
+      }
+      showMainWindow();
+    };
+    // 首次启动尚未 ready 时第二个实例可能先到，此时创建窗口会直接抛错
+    if (app.isReady()) {
+      open();
+    } else {
+      void app.whenReady().then(open);
     }
-    showMainWindow();
   });
 
   // macOS 深链通过 open-url 回调进入

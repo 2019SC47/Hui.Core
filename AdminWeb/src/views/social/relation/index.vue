@@ -98,6 +98,7 @@
                   type="danger"
                   link
                   size="small"
+                  :loading="actingId === friendKey(row as AdminFriendItem)"
                   @click="handleRemoveFriend(row as any)"
                 >
                   解除好友关系
@@ -106,7 +107,8 @@
             </el-table-column>
 
             <template #empty>
-              <EmptyState description="暂无符合条件的好友关系记录" />
+              <ErrorState v-if="friendError" @retry="loadFriends" />
+              <EmptyState v-else description="暂无符合条件的好友关系记录" />
             </template>
           </el-table>
 
@@ -204,7 +206,8 @@
             </el-table-column>
 
             <template #empty>
-              <EmptyState description="暂无好友申请流转记录" />
+              <ErrorState v-if="requestError" @retry="loadRequests" />
+              <EmptyState v-else description="暂无好友申请流转记录" />
             </template>
           </el-table>
 
@@ -225,6 +228,8 @@
 <script setup lang="ts">
 import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -244,6 +249,7 @@ const activeTab = ref<'friends' | 'requests'>('friends')
 
 // Tab 1: Friends
 const friendLoading = ref<boolean>(false)
+const friendError = ref<boolean>(false)
 const friendList = ref<AdminFriendItem[]>([])
 const friendTotal = ref<number>(0)
 const friendQuery = reactive<AdminFriendQueryRequest>({
@@ -251,9 +257,15 @@ const friendQuery = reactive<AdminFriendQueryRequest>({
   pageSize: 20,
   keyword: ''
 })
+const actingId = ref<string | null>(null)
+
+function friendKey(row: AdminFriendItem): string {
+  return `${row.userId}:${row.friendId}`
+}
 
 // Tab 2: Requests
 const requestLoading = ref<boolean>(false)
+const requestError = ref<boolean>(false)
 const requestList = ref<AdminFriendRequestItem[]>([])
 const requestTotal = ref<number>(0)
 const requestQuery = reactive<AdminFriendRequestQuery>({
@@ -264,10 +276,15 @@ const requestQuery = reactive<AdminFriendRequestQuery>({
 
 async function loadFriends() {
   friendLoading.value = true
+  friendError.value = false
   try {
     const res = await getAdminFriendsApi(friendQuery)
     friendList.value = res.items
     friendTotal.value = res.totalCount
+  } catch {
+    friendError.value = true
+    friendList.value = []
+    friendTotal.value = 0
   } finally {
     friendLoading.value = false
   }
@@ -292,6 +309,7 @@ function resetFriendQuery() {
 }
 
 function handleRemoveFriend(row: AdminFriendItem) {
+  if (actingId.value) return
   ElMessageBox.confirm(
     `确定要解除 "${row.userName}" 与 "${row.friendName}" 之间的好友关系吗？此操作将同步级联清理双方记录。`,
     '解除确认',
@@ -301,18 +319,28 @@ function handleRemoveFriend(row: AdminFriendItem) {
       type: 'warning'
     }
   ).then(async () => {
-    await deleteAdminFriendApi(row.userId, row.friendId)
-    ElMessage.success('好友关系已解除')
-    await loadFriends()
+    actingId.value = friendKey(row)
+    try {
+      await deleteAdminFriendApi(row.userId, row.friendId)
+      ElMessage.success('好友关系已解除')
+      await loadFriends()
+    } finally {
+      actingId.value = null
+    }
   })
 }
 
 async function loadRequests() {
   requestLoading.value = true
+  requestError.value = false
   try {
     const res = await getAdminFriendRequestsApi(requestQuery)
     requestList.value = res.items
     requestTotal.value = res.totalCount
+  } catch {
+    requestError.value = true
+    requestList.value = []
+    requestTotal.value = 0
   } finally {
     requestLoading.value = false
   }

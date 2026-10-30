@@ -58,6 +58,13 @@ public partial class ContactsView : UserControl
         Loaded += async (_, _) => await ReloadAsync();
     }
 
+    public async Task ShowFriendRequestsAsync()
+    {
+        await ReloadAsync();
+        RequestsExpander.Visibility = Visibility.Visible;
+        RequestsExpander.IsExpanded = true;
+    }
+
     private async Task ReloadAsync()
     {
         try

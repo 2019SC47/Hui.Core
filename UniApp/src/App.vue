@@ -24,6 +24,25 @@ page {
   line-height: $hui-line-height-base;
   font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   -webkit-tap-highlight-color: transparent;
+
+  /* 少数页面按 CSS 变量口径写样式，这里把令牌映射成变量，避免这些页面取不到值退化成无样式 */
+  --hui-bg: #{$hui-bg-color-page};
+  --hui-card: #{$hui-bg-color};
+  --hui-fill: #{$hui-fill};
+  --hui-line: #{$hui-border-color};
+  --hui-text: #{$hui-text-color};
+  --hui-text-secondary: #{$hui-text-color-secondary};
+  --hui-text-tertiary: #{$hui-text-color-placeholder};
+  --hui-primary: #{$hui-color-primary};
+  --hui-primary-light: #{$hui-color-primary-light};
+  --hui-radius-btn: #{$hui-radius-btn};
+  --hui-radius-card: #{$hui-radius-lg};
+  --hui-shadow-float: #{$hui-shadow-pop};
+  --hui-gap-xs: #{$hui-spacing-xs};
+  --hui-gap-sm: #{$hui-spacing-sm};
+  --hui-gap-md: #{$hui-spacing-base};
+  --hui-gap-lg: #{$hui-spacing-lg};
+  --hui-gap-xl: #{$hui-spacing-xl};
 }
 
 /* hover-class 目标类：小程序没有 CSS :active，统一用这个类表达按下态 */

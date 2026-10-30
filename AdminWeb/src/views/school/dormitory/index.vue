@@ -25,7 +25,7 @@
           <el-table-column v-if="isColVisible('code')" prop="code" label="编码" width="130" />
           <el-table-column v-if="isColVisible('name')" prop="name" label="名称" min-width="150" />
           <el-table-column v-if="isColVisible('校区')" label="校区" min-width="140">
-            <template #default="{ row }">{{ row.campusName || row.campusId }}</template>
+            <template #default="{ row }">{{ row.campusName || '—' }}</template>
           </el-table-column>
           <el-table-column v-if="isColVisible('性别限制')" label="性别限制" width="110">
             <template #default="{ row }">{{ GENDER_LIMIT[row.genderLimit] || row.genderLimit }}</template>
@@ -41,7 +41,10 @@
               <el-button link type="danger" @click="removeBuilding(row as SchoolDormitoryBuildingDto)">删除</el-button>
             </template>
           </el-table-column>
-          <template #empty><EmptyState description="暂无宿舍楼" /></template>
+          <template #empty>
+            <ErrorState v-if="bError" @retry="loadBuildings" />
+            <EmptyState v-else description="暂无宿舍楼" />
+          </template>
         </el-table>
         <PaginationBar
           :page-index="bQuery.pageIndex ?? 1"
@@ -66,7 +69,7 @@
           <el-table-column prop="roomNo" label="房号" width="110" />
           <el-table-column prop="name" label="名称" min-width="140" />
           <el-table-column label="宿舍楼" min-width="140">
-            <template #default="{ row }">{{ row.buildingName || row.buildingId }}</template>
+            <template #default="{ row }">{{ row.buildingName || '—' }}</template>
           </el-table-column>
           <el-table-column prop="floor" label="楼层" width="80" align="center" />
           <el-table-column label="性别限制" width="110">
@@ -83,7 +86,10 @@
               <el-button link type="danger" @click="removeRoom(row as SchoolDormitoryRoomDto)">删除</el-button>
             </template>
           </el-table-column>
-          <template #empty><EmptyState description="暂无房间" /></template>
+          <template #empty>
+            <ErrorState v-if="rError" @retry="loadRooms" />
+            <EmptyState v-else description="暂无房间" />
+          </template>
         </el-table>
         <PaginationBar
               :page-index="rQuery.pageIndex ?? 1"
@@ -107,7 +113,7 @@
         <el-table v-loading="bedLoading" :data="beds" border>
           <el-table-column prop="bedNo" label="床位号" width="120" />
           <el-table-column label="房间" min-width="160">
-            <template #default="{ row }">{{ row.roomNo || row.roomId }}</template>
+            <template #default="{ row }">{{ row.roomNo || '—' }}</template>
           </el-table-column>
           <el-table-column label="占用" width="90" align="center">
             <template #default="{ row }">
@@ -125,7 +131,10 @@
               <el-button link type="danger" @click="removeBed(row as SchoolDormitoryBedDto)">删除</el-button>
             </template>
           </el-table-column>
-          <template #empty><EmptyState description="暂无床位" /></template>
+          <template #empty>
+            <ErrorState v-if="bedError" @retry="loadBeds" />
+            <EmptyState v-else description="暂无床位" />
+          </template>
         </el-table>
         <PaginationBar
               :page-index="bedQuery.pageIndex ?? 1"
@@ -184,7 +193,10 @@
               <span v-else>—</span>
             </template>
           </el-table-column>
-          <template #empty><EmptyState description="暂无入住记录" /></template>
+          <template #empty>
+            <ErrorState v-if="aError" @retry="loadAssignments" />
+            <EmptyState v-else description="暂无入住记录" />
+          </template>
         </el-table>
         <PaginationBar
               :page-index="aQuery.pageIndex ?? 1"
@@ -370,6 +382,7 @@ import {
 } from '@/api/school-base'
 import { statusTextIn, statusTagIn } from '@/views/erp/purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 
 const GENDER_LIMIT: Record<string, string> = { MALE: '限男生', FEMALE: '限女生', MIXED: '不限' }
 const ASSIGN_STATUS: Record<string, string> = { ACTIVE: '在住', TRANSFERRED: '已调宿', CHECKED_OUT: '已退宿' }
@@ -383,6 +396,7 @@ const bQuery = reactive<SchoolDormitoryBuildingQuery>({ pageIndex: 1, pageSize: 
 const buildings = ref<SchoolDormitoryBuildingDto[]>([])
 const bTotal = ref(0)
 const bLoading = ref(false)
+const bError = ref(false)
 const buildingVisible = ref(false)
 const buildingFormRef = ref<FormInstance>()
 const buildingForm = reactive<{ id?: string | null; schoolId: string; campusId: string; code: string; name: string; genderLimit: string; enabled: boolean }>({
@@ -400,6 +414,7 @@ const rQuery = reactive<SchoolDormitoryRoomQuery>({ pageIndex: 1, pageSize: 20, 
 const rooms = ref<SchoolDormitoryRoomDto[]>([])
 const rTotal = ref(0)
 const rLoading = ref(false)
+const rError = ref(false)
 const roomVisible = ref(false)
 const roomFormRef = ref<FormInstance>()
 const roomForm = reactive<{ id?: string | null; schoolId: string; buildingId: string; roomNo: string; name: string; floor: number; genderLimit: string; enabled: boolean }>({
@@ -417,6 +432,7 @@ const bedQuery = reactive<SchoolDormitoryBedQuery>({ pageIndex: 1, pageSize: 20,
 const beds = ref<SchoolDormitoryBedDto[]>([])
 const bedTotal = ref(0)
 const bedLoading = ref(false)
+const bedError = ref(false)
 const bedVisible = ref(false)
 const bedFormRef = ref<FormInstance>()
 const bedForm = reactive<{ id?: string | null; schoolId: string; roomId: string; bedNo: string; enabled: boolean }>({
@@ -433,6 +449,7 @@ const aQuery = reactive<SchoolDormitoryAssignmentQuery>({ pageIndex: 1, pageSize
 const assignments = ref<SchoolDormitoryAssignmentDto[]>([])
 const aTotal = ref(0)
 const aLoading = ref(false)
+const aError = ref(false)
 const assignVisible = ref(false)
 const assignFormRef = ref<FormInstance>()
 const assignForm = reactive<{ schoolId: string; studentId: string; bedId: string; checkInDate: string; remark: string }>({
@@ -595,19 +612,29 @@ function handlePageChange(page: { pageIndex: number; pageSize: number }) {
 
 async function loadBuildings() {
   bLoading.value = true
+  bError.value = false
   try {
     const result = await getDormBuildingsApi({ ...bQuery, schoolId: bQuery.schoolId || undefined, campusId: bQuery.campusId || undefined })
     buildings.value = result.items
     bTotal.value = result.totalCount
+  } catch {
+    bError.value = true
+    buildings.value = []
+    bTotal.value = 0
   } finally { bLoading.value = false }
 }
 
 async function loadRooms() {
   rLoading.value = true
+  rError.value = false
   try {
     const result = await getDormRoomsApi({ ...rQuery, schoolId: rQuery.schoolId || undefined, buildingId: rQuery.buildingId || undefined })
     rooms.value = result.items
     rTotal.value = result.totalCount
+  } catch {
+    rError.value = true
+    rooms.value = []
+    rTotal.value = 0
   } finally { rLoading.value = false }
 }
 
@@ -619,10 +646,15 @@ function handleBedsPageChange(page: { pageIndex: number; pageSize: number }) {
 
 async function loadBeds() {
   bedLoading.value = true
+  bedError.value = false
   try {
     const result = await getDormBedsApi({ ...bedQuery, schoolId: bedQuery.schoolId || undefined, roomId: bedQuery.roomId || undefined })
     beds.value = result.items
     bedTotal.value = result.totalCount
+  } catch {
+    bedError.value = true
+    beds.value = []
+    bedTotal.value = 0
   } finally { bedLoading.value = false }
 }
 
@@ -634,6 +666,7 @@ function handleAssignmentsPageChange(page: { pageIndex: number; pageSize: number
 
 async function loadAssignments() {
   aLoading.value = true
+  aError.value = false
   try {
     const result = await getDormAssignmentsApi({
       ...aQuery, schoolId: aQuery.schoolId || undefined, buildingId: aQuery.buildingId || undefined,
@@ -641,6 +674,10 @@ async function loadAssignments() {
     })
     assignments.value = result.items
     aTotal.value = result.totalCount
+  } catch {
+    aError.value = true
+    assignments.value = []
+    aTotal.value = 0
   } finally { aLoading.value = false }
 }
 

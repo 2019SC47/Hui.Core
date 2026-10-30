@@ -22,7 +22,8 @@ Ext.define('Hui.view.oa.Rooms', {
     // OA 会议室维护（admin/oa/meeting-rooms，business_system=oa）。list 全量非分页（Core 返回 List），save + delete。
     // name/location [Required]→缺失400、capacity [Range(1,10000)]→越界400；删除有未结束会议→403。无独立启停端点，enabled 随 save。
     initComponent: function () {
-        var me = this;
+        var me = this,
+            deletingId = null;
 
         //#region 加载失败提示
         var loadErrorCmp = Ext.create('Ext.Component', {
@@ -72,6 +73,9 @@ Ext.define('Hui.view.oa.Rooms', {
                 }
             }
         });
+
+        // 全量列表靠手动 load，连续刷新时晚到的旧响应不能覆盖新结果
+        Hui.util.GridCrud.guardLoad(m_store);
 
         var m_grid = Ext.create('Ext.grid.Panel', {
             cls: 'hui-erp-grid',
@@ -206,6 +210,10 @@ Ext.define('Hui.view.oa.Rooms', {
                     if (choice !== 'yes') {
                         return;
                     }
+                    if (deletingId === record.get('id')) {
+                        return;
+                    }
+                    deletingId = record.get('id');
                     Hui.util.Api.request({url: 'admin/oa/meeting-rooms/' + record.get('id'), method: 'DELETE'})
                         .then(function () {
                             Ext.toast('已删除');
@@ -213,6 +221,9 @@ Ext.define('Hui.view.oa.Rooms', {
                         })
                         .catch(function (error) {
                             Ext.toast(error.title || '删除失败 (' + error.status + ')');
+                        })
+                        .finally(function () {
+                            deletingId = null;
                         });
                 });
         }

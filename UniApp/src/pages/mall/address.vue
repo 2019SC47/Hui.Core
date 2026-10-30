@@ -29,7 +29,7 @@
             </view>
             <view class="row__op row__op--danger" hover-class="hui-press" @tap.stop="remove(addr)">
               <view class="hui-icon is-sm row__op-icon hui-icon--trash" />
-              <text class="row__op-text">删除</text>
+              <text class="row__op-text">{{ removingId === addr.id ? '删除中…' : '删除' }}</text>
             </view>
           </view>
         </view>
@@ -314,6 +314,9 @@ const selectMode = ref(false);
 const formVisible = ref(false);
 const saving = ref(false);
 const editingId = ref('');
+/** 删除按地址 id 占锁；列表刷新用票号丢弃迟到的旧响应。 */
+const removingId = ref('');
+let listTicket = 0;
 
 /** region 走字典级联提交 id + 名称；manual 只提交自由文本，字典没数据时用户仍能存地址。 */
 const mode = ref<'region' | 'manual'>('region');
@@ -389,14 +392,30 @@ function layerHasNoOptions(layer: CascadeLayer): boolean {
   return !layer.loading && !layer.error && layer.loaded && !layer.options.length;
 }
 
-async function loadList(): Promise<void> {
-  state.value = 'loading';
+/** silent 用于保存/删除后的刷新：保留当前列表，不把整页切回加载态。 */
+async function loadList(silent = false): Promise<void> {
+  const ticket = ++listTicket;
+  if (!silent) {
+    state.value = 'loading';
+  }
+
   try {
-    addresses.value = await listAddresses();
-    state.value = addresses.value.length ? 'ready' : 'empty';
+    const rows = await listAddresses();
+    if (ticket !== listTicket) {
+      return;
+    }
+
+    addresses.value = rows;
+    state.value = rows.length ? 'ready' : 'empty';
   } catch (error) {
-    errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
-    state.value = 'error';
+    if (ticket !== listTicket) {
+      return;
+    }
+
+    if (!silent || !addresses.value.length) {
+      errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
+      state.value = 'error';
+    }
   }
 }
 
@@ -613,7 +632,7 @@ async function save(): Promise<void> {
     });
     formVisible.value = false;
     showToast('地址已保存');
-    await loadList();
+    void loadList(true);
   } catch (error) {
     toastError(error, '保存失败');
   } finally {
@@ -622,16 +641,31 @@ async function save(): Promise<void> {
 }
 
 async function remove(addr: MallAddress): Promise<void> {
-  if (!(await showConfirm(`删除「${addr.receiverName} ${addr.phone}」的收货地址？`))) {
+  if (removingId.value) {
     return;
   }
 
+  // 锁在确认框之前：连点不会叠出两个确认框，取消后也能正常释放。
+  removingId.value = addr.id;
   try {
-    await deleteAddress(addr.id);
-    showToast('已删除');
-    await loadList();
-  } catch (error) {
-    toastError(error, '删除失败');
+    const confirmed = await showConfirm(`删除「${addr.receiverName} ${addr.phone}」的收货地址？`);
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      await deleteAddress(addr.id);
+      addresses.value = addresses.value.filter((row) => row.id !== addr.id);
+      state.value = addresses.value.length ? 'ready' : 'empty';
+      showToast('已删除');
+      void loadList(true);
+    } catch (error) {
+      toastError(error, '删除失败');
+    }
+  } finally {
+    if (removingId.value === addr.id) {
+      removingId.value = '';
+    }
   }
 }
 

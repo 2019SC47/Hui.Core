@@ -1,9 +1,11 @@
 using System.Text.Json;
 using Hui.Core.Infrastructure.Data.UnitOfWork;
 using Hui.Core.Literature;
+using Hui.Core.Literature.Admin;
 using Hui.Core.Literature.Entities;
 using Hui.Core.Search;
 using Hui.Core.Search.Entities;
+using Hui.Core.System.Entities;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using SqlSugar;
@@ -41,7 +43,15 @@ internal static class ChapterVisibilityChecks
                 IsAutoCloseConnection = true,
                 InitKeyType = InitKeyType.Attribute
             });
-            db.CodeFirst.InitTables<LiteratureWork, LiteratureVolume, LiteratureChapter, LiteratureBookshelf, SearchDocument>();
+            db.CodeFirst.InitTables(
+                typeof(LiteratureWork),
+                typeof(LiteratureVolume),
+                typeof(LiteratureChapter),
+                typeof(LiteratureBookshelf),
+                typeof(LiteratureReadingProgress),
+                typeof(LiteratureWorkAudit),
+                typeof(SNotification),
+                typeof(SearchDocument));
             await using var unit = new UnitOfWork(db, NullLogger<UnitOfWork>.Instance);
             var service = new LiteratureService(db, unit, new UnusedSearchWriter());
             var now = DateTime.UtcNow;
@@ -109,7 +119,18 @@ internal static class ChapterVisibilityChecks
             var viewsAfter = await db.Queryable<LiteratureWork>().Where(x => x.Id == workId).Select(x => x.ViewCount).FirstAsync();
             check(viewsBefore == viewsAfter, "author draft read does not increment view count");
 
+            await db.Updateable<LiteratureWork>().SetColumns(x => x.Status == LiteratureStatuses.Published)
+                .Where(x => x.Id == workId).ExecuteCommandAsync();
+
             var draftChapterId = Guid.NewGuid();
+            await db.Insertable(new LiteratureBookshelf
+            {
+                Id = Guid.NewGuid(),
+                UserId = readerId,
+                WorkId = workId,
+                CreatedAt = now
+            }).ExecuteCommandAsync();
+
             await db.Insertable(new LiteratureChapter
             {
                 Id = draftChapterId, WorkId = workId, VolumeId = volumeId, Title = "Pending chapter",
@@ -127,24 +148,132 @@ internal static class ChapterVisibilityChecks
             }
             var draftAfter = await db.Queryable<LiteratureChapter>().InSingleAsync(draftChapterId);
             var workStatusAfterPublish = await db.Queryable<LiteratureWork>().Where(x => x.Id == workId).Select(x => x.Status).FirstAsync();
+            var notificationsAfterRollback = await db.Queryable<SNotification>().Where(x => x.UserId == readerId).CountAsync();
             check(searchFailed
                 && draftAfter.Status == LiteratureStatuses.Draft
                 && draftAfter.Revision == 1
                 && draftAfter.PublishedContent == string.Empty
-                && workStatusAfterPublish == workStatusBeforePublish,
-                "search failure rolls back chapter publish");
+                && workStatusAfterPublish == workStatusBeforePublish
+                && notificationsAfterRollback == 0,
+                "search failure rolls back chapter publish and bookshelf reader notifications");
 
             var publishing = new LiteratureService(db, unit, new SearchIndexWriter(db));
             await publishing.PublishChapterAsync(draftChapterId, authorId, new PublishChapterInput { ExpectedRevision = 1 });
             var published = await db.Queryable<LiteratureChapter>().InSingleAsync(draftChapterId);
             var indexed = await db.Queryable<SearchDocument>().FirstAsync(x => x.ContentId == workId);
+            var notificationsAfterSuccess = await db.Queryable<SNotification>().Where(x => x.UserId == readerId).CountAsync();
             check(published.Status == LiteratureStatuses.Published
                 && published.PublishedContent == "pending body"
                 && published.Revision == 2
                 && indexed != null
                 && indexed.ContentType == SearchContentTypes.Literature
-                && indexed.Title == "Fixture work",
-                "chapter publish writes a literature search document");
+                && indexed.Title == "Fixture work"
+                && notificationsAfterSuccess == 1,
+                "chapter publish writes a literature search document and notifies bookshelf reader");
+
+            // 下架作品禁止作者发布章节
+            await db.Updateable<LiteratureWork>().SetColumns(x => x.Status == LiteratureStatuses.Hidden)
+                .Where(x => x.Id == workId).ExecuteCommandAsync();
+            var hiddenWorkChapterId = Guid.NewGuid();
+            await db.Insertable(new LiteratureChapter
+            {
+                Id = hiddenWorkChapterId, WorkId = workId, VolumeId = volumeId, Title = "Hidden work chapter",
+                DraftContent = "hidden body", Status = LiteratureStatuses.Draft, Revision = 1, CreatedAt = now
+            }).ExecuteCommandAsync();
+            var hiddenPublishBlocked = false;
+            try
+            {
+                await publishing.PublishChapterAsync(hiddenWorkChapterId, authorId, new PublishChapterInput { ExpectedRevision = 1 });
+            }
+            catch (UserFriendlyException)
+            {
+                hiddenPublishBlocked = true;
+            }
+            var workStatusStillHidden = await db.Queryable<LiteratureWork>().Where(x => x.Id == workId).Select(x => x.Status).FirstAsync();
+            check(hiddenPublishBlocked && workStatusStillHidden == LiteratureStatuses.Hidden, "author cannot publish chapter when work is hidden by governance");
+
+            await db.Updateable<LiteratureWork>().SetColumns(x => x.Status == LiteratureStatuses.Published)
+                .Where(x => x.Id == workId).ExecuteCommandAsync();
+            var hiddenChapterId = Guid.NewGuid();
+            await db.Insertable(new LiteratureChapter
+            {
+                Id = hiddenChapterId, WorkId = workId, VolumeId = volumeId, Title = "Hidden chapter",
+                DraftContent = "replacement draft", PublishedContent = "old public",
+                Status = LiteratureStatuses.Hidden, Revision = 3, CreatedAt = now
+            }).ExecuteCommandAsync();
+            var chapterRepublishBlocked = false;
+            try
+            {
+                await publishing.PublishChapterAsync(hiddenChapterId, authorId, new PublishChapterInput { ExpectedRevision = 3 });
+            }
+            catch (UserFriendlyException)
+            {
+                chapterRepublishBlocked = true;
+            }
+            var hiddenChapter = await db.Queryable<LiteratureChapter>().InSingleAsync(hiddenChapterId);
+            check(chapterRepublishBlocked
+                && hiddenChapter.Status == LiteratureStatuses.Hidden
+                && hiddenChapter.Revision == 3
+                && hiddenChapter.PublishedContent == "old public",
+                "author cannot republish a chapter hidden by governance");
+
+            var governance = new LiteratureAdminService(db, unit, new SearchIndexWriter(db));
+            await governance.ChangeChapterStatusAsync(hiddenChapterId, Guid.NewGuid(), new ChangeChapterStatusInput
+            {
+                Status = LiteratureStatuses.Published,
+                Reason = "治理恢复"
+            });
+            var restoredChapter = await db.Queryable<LiteratureChapter>().InSingleAsync(hiddenChapterId);
+            check(restoredChapter.Status == LiteratureStatuses.Published
+                && restoredChapter.Revision == 3
+                && restoredChapter.PublishedContent == "old public",
+                "admin restore returns a hidden chapter without the author publish endpoint");
+
+            // 阅读进度跨作品归属校验
+            var otherWorkId = Guid.NewGuid();
+            var otherVolumeId = Guid.NewGuid();
+            var otherChapterId = Guid.NewGuid();
+            await db.Insertable(new LiteratureWork
+            {
+                Id = otherWorkId, AuthorId = authorId, Title = "Other work",
+                Status = LiteratureStatuses.Published, Revision = 1, CreatedAt = now
+            }).ExecuteCommandAsync();
+            await db.Insertable(new LiteratureVolume
+            {
+                Id = otherVolumeId, WorkId = otherWorkId, Title = "Other volume", CreatedAt = now
+            }).ExecuteCommandAsync();
+            await db.Insertable(new LiteratureChapter
+            {
+                Id = otherChapterId, WorkId = otherWorkId, VolumeId = otherVolumeId, Title = "Other chapter",
+                DraftContent = "other draft", PublishedContent = "other public",
+                Status = LiteratureStatuses.Published, Revision = 1, CreatedAt = now
+            }).ExecuteCommandAsync();
+
+            var crossWorkBlocked = false;
+            try
+            {
+                await service.SaveProgressAsync(readerId, new SaveProgressInput
+                {
+                    WorkId = workId,
+                    ChapterId = otherChapterId,
+                    Position = 50
+                });
+            }
+            catch (UserFriendlyException)
+            {
+                crossWorkBlocked = true;
+            }
+            check(crossWorkBlocked, "reading progress rejects chapter from a different work");
+
+            await service.SaveProgressAsync(readerId, new SaveProgressInput
+            {
+                WorkId = otherWorkId,
+                ChapterId = otherChapterId,
+                Position = 88
+            });
+            var savedProgress = await service.GetProgressAsync(otherWorkId, readerId);
+            check(savedProgress != null && savedProgress.ChapterId == otherChapterId && savedProgress.Position == 88,
+                "reading progress correctly saved and retrieved for matching work and chapter");
         }
         finally
         {

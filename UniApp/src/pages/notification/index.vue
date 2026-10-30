@@ -295,6 +295,8 @@ function open(item: Notification): void {
   const target = routeOf(item);
   if (target) {
     navigateTo(target);
+  } else if (item.bizType) {
+    showToast('该业务暂无移动端详情');
   }
 }
 
@@ -304,12 +306,14 @@ async function removeOne(item: Notification): Promise<void> {
     return;
   }
 
+  // 锁必须在确认框之前：确认框出现前连点第二次会绕过上面的检查，两次调用都继续走删除
+  deletingId.value = item.id;
   const confirmed = await showConfirm('仅删除这一条通知，删除后不可恢复，其他通知不受影响。', '删除通知');
   if (!confirmed) {
+    deletingId.value = '';
     return;
   }
 
-  deletingId.value = item.id;
   try {
     await deleteNotification(item.id);
     totalCount.value = Math.max(0, totalCount.value - 1);
@@ -332,15 +336,17 @@ async function purgeRead(): Promise<void> {
     return;
   }
 
+  // 同单删：先占锁再等确认，避免确认框出现前的重复点击发出两次清空请求
+  purging.value = true;
   const confirmed = await showConfirm(
     '会删除当前账号下所有已读通知，删除后不可恢复，未读通知不受影响。',
     '清空已读'
   );
   if (!confirmed) {
+    purging.value = false;
     return;
   }
 
-  purging.value = true;
   try {
     await clearRead();
     const removed = items.value.filter((row) => row.isRead).length;
@@ -364,15 +370,17 @@ async function readAll(): Promise<void> {
     return;
   }
 
+  // 全部已读是一次性批量写，先占锁再等确认
+  clearing.value = true;
   const accepted = await showConfirm(
     '会清掉你所有的未读通知，不只是当前筛选出来的这些。',
     '全部标记为已读'
   );
   if (!accepted) {
+    clearing.value = false;
     return;
   }
 
-  clearing.value = true;
   try {
     await markAllRead();
     summary.value = { total: 0, byType: {} };

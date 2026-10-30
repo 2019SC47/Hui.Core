@@ -117,6 +117,32 @@ Ext.define('Hui.util.GridCrud', {
             });
     },
 
+    /**
+     * 分页列表连点查询或翻页时，先发的请求可能后回；Ext 的 onProxyLoad 不看顺序，
+     * 旧响应会把新条件的数据覆盖回 store。给每次 beginload 编号，只让最后一次的响应落地。
+     * 由 PagingBar 在绑定 store 时统一安装，业务页不用逐个改。
+     */
+    guardLoad: function (store) {
+        var proxy = store.getProxy(),
+            processResponse,
+            token = 0;
+
+        if (!proxy || proxy.huiLoadGuarded) {
+            return;
+        }
+        proxy.huiLoadGuarded = true;
+        processResponse = proxy.processResponse;
+        store.on('beginload', function (sender, operation) {
+            operation.huiLoadToken = ++token;
+        });
+        proxy.processResponse = function (success, operation) {
+            if (operation.huiLoadToken && operation.huiLoadToken !== token) {
+                return;
+            }
+            return processResponse.apply(this, arguments);
+        };
+    },
+
     // 一次一条地串起来发，任何一条失败就停在这里，由调用方 toast 后端原文
     serial: function (items, worker) {
         var chain = Ext.Promise.resolve();

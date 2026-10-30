@@ -417,6 +417,12 @@ public class LiteratureService(
         if (work.AuthorId != authorId)
             throw new UserFriendlyException("无权操作他人的作品。");
 
+        if (work.Status == LiteratureStatuses.Hidden)
+            throw new UserFriendlyException("该作品已下架，暂无法发布章节。");
+
+        if (chapter.Status == LiteratureStatuses.Hidden)
+            throw new UserFriendlyException("该章节已下架，暂无法再次发布。");
+
         if (chapter.Revision != input.ExpectedRevision)
             throw new UserFriendlyException("章节版本已变化，请刷新后重试。");
 
@@ -649,6 +655,12 @@ public class LiteratureService(
 
     public async Task SaveProgressAsync(Guid userId, SaveProgressInput input)
     {
+        var chapter = await db.Queryable<LiteratureChapter>().InSingleAsync(input.ChapterId)
+            ?? throw new UserFriendlyException("章节不存在。");
+
+        if (chapter.WorkId != input.WorkId)
+            throw new UserFriendlyException("指定章节不属于该作品。");
+
         var now = DateTime.UtcNow;
         var existing = await db.Queryable<LiteratureReadingProgress>()
             .FirstAsync(x => x.UserId == userId && x.WorkId == input.WorkId);

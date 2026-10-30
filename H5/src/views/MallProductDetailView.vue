@@ -72,6 +72,8 @@ async function toggleFavorite() {
     const result = await mallApi.toggleFavorite(product.value.id);
     product.value.favorited = result.active;
     showToast(result.active ? '已收藏' : '已取消收藏');
+  } catch {
+    // 收藏态以服务端返回为准，失败维持原状态；文案已由拦截器提示
   } finally {
     favoriting.value = false;
   }
@@ -96,21 +98,33 @@ function buildCheckoutItem(qty: number): CheckoutItem | null {
   };
 }
 
-async function addToCart() {
+/** 加购成功返回 true，供弹层决定是否收起 */
+async function addToCart(): Promise<boolean> {
   const sku = selectedSku.value;
   if (!sku || soldOut.value || adding.value || !requireLogin()) {
-    return;
+    return false;
   }
   adding.value = true;
   try {
-    // POST cart 是 (user,sku) upsert、quantity 为绝对值：以现有购物车累加
-    const cart = await mallApi.getCart().catch(() => []);
+    // POST cart 是 (user,sku) upsert、quantity 为绝对值：必须先读到现有数量才能累加
+    const cart = await mallApi.getCart();
     const current = cart.find((row) => row.skuId === sku.id)?.quantity ?? 0;
     const next = Math.min(current + quantity.value, sku.availableStock);
     await mallApi.addToCart({ skuId: sku.id, quantity: next });
     showToast('已加入购物车');
+    return true;
+  } catch {
+    // 读车失败不能按空车累加，否则绝对值 upsert 会把购物车已有数量覆盖掉；文案已由拦截器提示
+    return false;
   } finally {
     adding.value = false;
+  }
+}
+
+/** 弹层内的加购：成功才收起，失败留在规格上下文里重试 */
+async function addToCartFromSheet() {
+  if (await addToCart()) {
+    skuOpen.value = false;
   }
 }
 
@@ -208,13 +222,19 @@ function goCart() {
 
     <!-- 底部操作条 -->
     <div v-if="product" class="pd-bar">
-      <button type="button" class="pd-bar-icon" :class="{ 'pd-bar-icon--on': product.favorited }" @click="toggleFavorite">
+      <button
+        type="button"
+        class="pd-bar-icon"
+        :class="{ 'pd-bar-icon--on': product.favorited }"
+        :disabled="favoriting"
+        @click="toggleFavorite"
+      >
         <van-icon :name="product.favorited ? 'star' : 'star-o'" size="20" />
         <span>{{ product.favorited ? '已收藏' : '收藏' }}</span>
       </button>
       <button type="button" class="pd-bar-icon" :disabled="adding" @click="addToCart">
         <van-icon name="add-o" size="20" />
-        <span>加入购物车</span>
+        <span>{{ adding ? '加入中…' : '加入购物车' }}</span>
       </button>
       <van-button
         class="pd-bar-buy"
@@ -248,7 +268,9 @@ function goCart() {
           </button>
         </div>
         <div class="pd-sheet-actions">
-          <van-button block round :disabled="soldOut || adding" @click="addToCart(); skuOpen = false">加入购物车</van-button>
+          <van-button block round :disabled="soldOut || adding" @click="addToCartFromSheet">
+            {{ adding ? '加入中…' : '加入购物车' }}
+          </van-button>
           <van-button block round type="primary" :disabled="soldOut" @click="skuOpen = false; buyNow()">
             {{ isPresale ? '付定金' : '立即购买' }}
           </van-button>
@@ -456,6 +478,10 @@ function goCart() {
 
 .pd-bar-icon--on {
   color: var(--h5-primary);
+}
+
+.pd-bar-icon:disabled {
+  opacity: 0.5;
 }
 
 .pd-bar-buy {

@@ -46,8 +46,16 @@ export async function deleteAdminSpacePostApi(id: string): Promise<void> {
   return del<void>(`/admin/space/posts/${id}`)
 }
 
+export interface SpaceCommentQueryRequest extends PagedRequest {
+  postId?: string
+}
+
 export async function getAdminSpaceCommentsApi(postId?: string): Promise<SpaceCommentItem[]> {
-  return get<SpaceCommentItem[]>(`/admin/space/comments${postId ? `?postId=${postId}` : ''}`)
+  return get<SpaceCommentItem[]>('/admin/space/comments', postId ? { postId } : undefined)
+}
+
+export async function getAdminSpaceCommentsPageApi(params?: SpaceCommentQueryRequest): Promise<PagedResult<SpaceCommentItem>> {
+  return get<PagedResult<SpaceCommentItem>>('/admin/space/comments/page', params as Record<string, unknown>)
 }
 
 export async function deleteAdminSpaceCommentApi(id: string): Promise<void> {

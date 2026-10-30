@@ -52,6 +52,7 @@ import {
   voiceFileName,
   voiceSeconds,
 } from '@/utils/chat';
+import { mediaRetryDelay } from '@/utils/chatMedia';
 
 /** 老项目 chatList 的时间分隔阈值：首条或相邻消息间隔超过 5 分钟才插入时间条 */
 const TIME_SPLIT = 5 * 60 * 1000;
@@ -75,6 +76,8 @@ const messageBox = ref<HTMLElement | null>(null);
 const imageInput = ref<HTMLInputElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const imageUrls = ref<Record<string, string>>({});
+/** 弱网下取字节失败的图片消息：留着给重连、回到前台或点击气泡重试，而不是永远停在「图片加载中」 */
+const imageFailed = ref<Record<string, true>>({});
 const members = ref<ChatMemberDto[]>([]);
 const membersPopup = ref(false);
 const friends = ref<FriendDto[]>([]);
@@ -88,6 +91,10 @@ let pageIndex = 1;
 /** 补拉游标：本窗口已见过的最大 changeSequence，0 表示首页还没成功拉到过 */
 const cursor = ref(0);
 const syncing = ref(false);
+/** 图片取字节的在途标记与退避定时器：同一条不并发拉、失败也不会无限重试 */
+const imageLoading = new Set<string>();
+const imageAttempts: Record<string, number> = {};
+const imageRetryTimers = new Map<string, number>();
 
 /** 私聊内 AI 自动回复状态：拿不到就当作没有这块 UI，不阻断聊天 */
 const aiState = ref<ChatAiState | null>(null);
@@ -302,17 +309,66 @@ async function scrollBottom() {
   if (messageBox.value) messageBox.value.scrollTop = messageBox.value.scrollHeight;
 }
 
+function clearImageRetry(messageId: string) {
+  const timer = imageRetryTimers.get(messageId);
+  if (timer !== undefined) {
+    window.clearTimeout(timer);
+    imageRetryTimers.delete(messageId);
+  }
+}
+
+/**
+ * 单张图片取字节：Chat 附件代理对非成员 403、弱网下请求也可能直接超时，
+ * 失败后按 chatMedia 的有界退避自动重试；次数用尽则落到可点击重试的失败态，
+ * 由重连 / 回到前台 / 用户点击重新开始一轮，不再静默停在加载中。
+ */
+async function loadImage(message: ChatMessageDto) {
+  if (!message.fileUrl || imageUrls.value[message.id] || imageLoading.has(message.id)) return;
+  clearImageRetry(message.id);
+  imageLoading.add(message.id);
+  try {
+    // 自动重试期间不逐次弹网络 Toast，失败最终由气泡内的可点击态表达
+    const blob = await chatApi.downloadAttachment(sessionId.value, message.id, true);
+    imageUrls.value[message.id] = URL.createObjectURL(blob);
+    delete imageFailed.value[message.id];
+    delete imageAttempts[message.id];
+  } catch {
+    const failedAttempts = (imageAttempts[message.id] ?? 0) + 1;
+    imageAttempts[message.id] = failedAttempts;
+    const delay = mediaRetryDelay(failedAttempts);
+    if (delay === null) {
+      imageFailed.value[message.id] = true;
+    } else {
+      imageRetryTimers.set(message.id, window.setTimeout(() => {
+        imageRetryTimers.delete(message.id);
+        void loadImage(message);
+      }, delay));
+    }
+  } finally {
+    imageLoading.delete(message.id);
+  }
+}
+
 async function hydrateImages(rows: ChatMessageDto[]) {
   const targets = rows.filter((message) =>
     message.messageType === 'image' && message.fileUrl && !imageUrls.value[message.id]);
-  await Promise.all(targets.map(async (message) => {
-    try {
-      const blob = await chatApi.downloadAttachment(sessionId.value, message.id);
-      imageUrls.value[message.id] = URL.createObjectURL(blob);
-    } catch {
-      // 单张图片读取失败不影响文本消息浏览。
-    }
-  }));
+  await Promise.all(targets.map((message) => loadImage(message)));
+}
+
+function retryImage(message: ChatMessageDto) {
+  if (imageLoading.has(message.id)) return;
+  delete imageFailed.value[message.id];
+  imageAttempts[message.id] = 0;
+  clearImageRetry(message.id);
+  void loadImage(message);
+}
+
+/** 回到前台 / 重连后整窗重试一轮失败图片：网络条件已变化，之前的失败结论不能沿用 */
+function retryFailedImages() {
+  for (const messageId of Object.keys(imageFailed.value)) {
+    const message = messages.value.find((item) => item.id === messageId);
+    if (message) retryImage(message);
+  }
 }
 
 function ensureAuthors(rows: ChatMessageDto[]) {
@@ -485,6 +541,10 @@ async function toggleVoice(message: ChatMessageDto) {
 
 function releaseMessageMedia(messageId: string) {
   if (playingVoiceId.value === messageId) stopVoicePlayback();
+  clearImageRetry(messageId);
+  imageLoading.delete(messageId);
+  delete imageAttempts[messageId];
+  delete imageFailed.value[messageId];
   const cachedImage = imageUrls.value[messageId];
   if (cachedImage) {
     URL.revokeObjectURL(cachedImage);
@@ -765,10 +825,12 @@ function onPushed(message: ChatMessageDto) {
 const hub = useChatHub({
   onMessage: onPushed,
   onMessageRecalled: applyRecalled,
-  // 重连除补拉消息，还要刷新 AI 状态：断线期间的回复结果与失败态只在服务端
+  // 重连除补拉消息，还要刷新 AI 状态：断线期间的回复结果与失败态只在服务端；
+  // 图片失败也可能只是断网导致，连同失败图片一起重试
   onResumed: () => {
     void backfill();
     void loadAiState();
+    retryFailedImages();
   },
 });
 
@@ -849,6 +911,7 @@ function onVisibilityChange() {
   void hub.resume();
   void backfill();
   void loadAiState();
+  retryFailedImages();
 }
 
 onMounted(() => {
@@ -865,6 +928,9 @@ onBeforeUnmount(() => {
   void hub.stop();
   if (recallTicker !== undefined) clearInterval(recallTicker);
   clearVoiceTimer();
+  imageRetryTimers.forEach((timer) => window.clearTimeout(timer));
+  imageRetryTimers.clear();
+  imageLoading.clear();
   voiceCancelled = true;
   stopVoiceRecording();
   stopMicTracks();
@@ -917,12 +983,14 @@ onBeforeUnmount(() => {
             :avatar="avatarOf(message)"
             :initial="initialOf(message)"
             :image-url="imageUrls[message.id]"
+            :image-failed="imageFailed[message.id] === true"
             :voice-busy="voiceBusyId === message.id"
             :voice-playing="playingVoiceId === message.id"
             :can-recall="recallable(message)"
             :quote-text="quoteTextOf(message)"
             @download="downloadFile"
             @play-voice="toggleVoice"
+            @retry-image="retryImage"
             @recall="recall"
             @quote="startQuote"
           />

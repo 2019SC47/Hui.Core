@@ -33,6 +33,7 @@ Ext.define('Hui.view.oa.OfficialDocuments', {
     initComponent: function () {
         var me = this,
             current = null,
+            detailToken = 0,
             detailCard = null,
             directionMap = {
                 INCOMING: {text: '收文', cls: 'hui-tag-warn'},
@@ -492,13 +493,25 @@ Ext.define('Hui.view.oa.OfficialDocuments', {
                 items: [crumbList, {xtype: 'component', cls: 'hui-crumb-sep', html: '/'}, crumbCurrent, '->']
             });
 
+        // 高风险动作按 Core 权限码出门（seed/042 把签发 / 归档拆成 oa.official-document.issue / .archive），
+        // 缺码时按钮留在原地但不可点，服务端仍是唯一裁判
+        function canAction(code) {
+            return !!(window.AppPermissions && window.AppPermissions.can(code));
+        }
+
         // 操作入口完全按服务端状态门控，与 Core 的 status/archiveStatus 约束一一对应。
         function applyState(dto) {
-            var hasRevision = !!(dto && dto.currentRevision);
+            var hasRevision = !!(dto && dto.currentRevision),
+                canIssue = canAction('oa.official-document.issue'),
+                canArchive = canAction('oa.official-document.archive');
 
             btnAddRevision.setHidden(!dto || dto.status !== 'DRAFT');
             btnIssue.setHidden(!(dto && dto.status === 'DRAFT' && hasRevision));
+            btnIssue.setDisabled(!canIssue);
+            btnIssue.setTooltip(canIssue ? '' : '缺少「公文签发」权限');
             btnArchive.setHidden(!(dto && dto.status === 'ISSUED' && dto.archiveStatus === 'NONE'));
+            btnArchive.setDisabled(!canArchive);
+            btnArchive.setTooltip(canArchive ? '' : '缺少「公文归档」权限');
             btnCirculation.setHidden(!(dto && dto.status === 'ISSUED' && dto.issuedRevisionId));
             btnRefresh.setHidden(false);
             d_note.setValue(dto
@@ -524,10 +537,19 @@ Ext.define('Hui.view.oa.OfficialDocuments', {
         }
 
         // 写操作后统一回读详情，页面始终展示服务端已落库的数据。
+        // 连点不同行时后发的请求可能先回，旧响应会把详情与 current 覆盖回上一条，
+        // 后续签发/归档就会作用在列表已不显示的单据上。
         function loadDetail(id) {
+            var token = ++detailToken;
+
             return Hui.util.Api.request({url: 'admin/oa/official-documents/' + id}).then(function (dto) {
-                fillDetail(dto);
+                if (token === detailToken) {
+                    fillDetail(dto);
+                }
             }, function (error) {
+                if (token !== detailToken) {
+                    return;
+                }
                 Ext.toast((error && error.title) || '详情读取失败 (' + error.status + ')');
                 backToList();
             });
@@ -603,6 +625,7 @@ Ext.define('Hui.view.oa.OfficialDocuments', {
         }
 
         function backToList() {
+            detailToken++;
             current = null;
             crumbBar.setHidden(true);
             cardContainer.setActiveItem(listCard);

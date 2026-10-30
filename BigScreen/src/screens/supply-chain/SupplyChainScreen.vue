@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { getSupplyChainSnapshot } from '@/api/dashboard'
+import { formatMoney } from '@/app/format'
 import { useSnapshot } from '@/composables/useSnapshot'
 import MetricCard from '@/components/MetricCard.vue'
 import ScreenShell from '@/components/ScreenShell.vue'
 import StatePanel from '@/components/StatePanel.vue'
 
 const { data, loading, error, stale, refresh } = useSnapshot(getSupplyChainSnapshot, 'supply-chain')
-const number = (value: number) => new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 }).format(value)
-const money = (value: number) => new Intl.NumberFormat('zh-CN', { notation: 'compact', maximumFractionDigits: 1 }).format(value)
-const currencyAmounts = (items: { currencyCode: string; amount: number }[]) => items.map(x => `${x.currencyCode} ${money(x.amount)}`).join(' · ') || '—'
+const currencyAmounts = (items: { currencyCode: string; amount: number }[]) => items.map(x => `${x.currencyCode} ${formatMoney(x.amount)}`).join(' · ') || '—'
 </script>
 
 <template>
-  <ScreenShell title="供应链驾驶舱" subtitle="从询价、采购到收货与付款的执行健康度" :data-as-of="data?.meta.dataAsOf" :stale="stale" :demo="data?.meta.isDemo">
+  <ScreenShell title="供应链驾驶舱" subtitle="从询价、采购到收货与付款的执行健康度" :data-as-of="data?.meta.dataAsOf" :timezone="data?.meta.timezone" :stale="stale" :error="error" :demo="data?.meta.isDemo">
     <StatePanel v-if="loading && !data" title="正在建立供应链快照" message="正在读取询价、订单、收货和付款聚合数据。" />
     <StatePanel v-else-if="error && !data" title="供应链快照读取失败" :message="error" kind="error" @retry="refresh" />
     <template v-else-if="data">
@@ -41,13 +40,14 @@ const currencyAmounts = (items: { currencyCode: string; amount: number }[]) => i
         </article>
         <article class="panel supplier-panel">
           <header><div><span class="panel-kicker">SUPPLIER</span><h2>供应商订单排行</h2></div></header>
-          <div class="ranking-list">
+          <div v-if="data.supplierRanking.length" class="ranking-list">
             <div v-for="(supplier, index) in data.supplierRanking" :key="supplier.supplierId">
               <span class="rank-index">{{ String(index + 1).padStart(2, '0') }}</span>
               <div><strong>{{ supplier.supplierName }}</strong><small>{{ supplier.orderCount }} 笔订单 · 执行中 {{ supplier.openOrderCount }} · 逾期 {{ supplier.overdueOrderCount }}</small></div>
               <b>{{ currencyAmounts(supplier.orderedAmounts) }}</b>
             </div>
           </div>
+          <p v-else class="panel-empty">暂无供应商订单</p>
         </article>
         <article class="panel coverage-panel">
           <header><div><span class="panel-kicker">UPSTREAM</span><h2>上游协同覆盖</h2></div></header>
@@ -57,7 +57,7 @@ const currencyAmounts = (items: { currencyCode: string; amount: number }[]) => i
         <article class="panel finance-panel">
           <header><div><span class="panel-kicker">FINANCE</span><h2>应付与付款</h2></div></header>
           <template v-if="data.finance.canView">
-            <div class="finance-lines"><div><span>未结应付</span><strong>{{ data.finance.outstandingPayables.map(x => `${x.currencyCode} ${money(x.amount)}`).join(' · ') || '—' }}</strong></div><div><span>累计付款</span><strong>{{ data.finance.paidAmounts.map(x => `${x.currencyCode} ${money(x.amount)}`).join(' · ') || '—' }}</strong></div></div>
+            <div class="finance-lines"><div><span>未结应付</span><strong>{{ data.finance.outstandingPayables.map(x => `${x.currencyCode} ${formatMoney(x.amount)}`).join(' · ') || '—' }}</strong></div><div><span>累计付款</span><strong>{{ data.finance.paidAmounts.map(x => `${x.currencyCode} ${formatMoney(x.amount)}`).join(' · ') || '—' }}</strong></div></div>
           </template>
           <StatePanel v-else title="财务指标已隐藏" :message="data.finance.unavailableReason || '无权限'" />
         </article>

@@ -16,6 +16,7 @@ const entries = ref<DiskEntryDto[]>([]);
 const loading = ref(true);
 const error = ref(false);
 const busy = ref('');
+const emptying = ref(false);
 
 async function load() {
   loading.value = true;
@@ -32,7 +33,7 @@ async function load() {
 onMounted(load);
 
 async function restore(entry: DiskEntryDto) {
-  if (busy.value) {
+  if (busy.value || emptying.value) {
     return;
   }
   busy.value = entry.id;
@@ -40,6 +41,8 @@ async function restore(entry: DiskEntryDto) {
     await diskApi.restoreEntry(entry.id);
     entries.value = entries.value.filter((item) => item.id !== entry.id);
     showToast('已还原到原位置');
+  } catch {
+    // 失败提示由 http 层统一 Toast，条目保留在回收站
   } finally {
     busy.value = '';
   }
@@ -50,6 +53,10 @@ async function restore(entry: DiskEntryDto) {
  * 与「删除（移入回收站）」在词上严格区分，避免误当回收站操作。
  */
 async function purge(entry: DiskEntryDto) {
+  if (busy.value || emptying.value) {
+    return;
+  }
+  busy.value = entry.id;
   try {
     await showConfirmDialog({
       title: '彻底删除',
@@ -58,14 +65,25 @@ async function purge(entry: DiskEntryDto) {
       confirmButtonColor: '#ee0a24',
     });
   } catch {
+    busy.value = '';
     return;
   }
-  await diskApi.permanentlyDeleteEntry(entry.id);
-  entries.value = entries.value.filter((item) => item.id !== entry.id);
-  showToast('已彻底删除');
+  try {
+    await diskApi.permanentlyDeleteEntry(entry.id);
+    entries.value = entries.value.filter((item) => item.id !== entry.id);
+    showToast('已彻底删除');
+  } catch {
+    // 失败提示由 http 层统一 Toast，条目保留在回收站
+  } finally {
+    busy.value = '';
+  }
 }
 
 async function emptyAll() {
+  if (busy.value || emptying.value) {
+    return;
+  }
+  emptying.value = true;
   try {
     await showConfirmDialog({
       title: '清空回收站',
@@ -74,11 +92,18 @@ async function emptyAll() {
       confirmButtonColor: '#ee0a24',
     });
   } catch {
+    emptying.value = false;
     return;
   }
-  await diskApi.emptyRecycleBin();
-  entries.value = [];
-  showToast('回收站已清空');
+  try {
+    await diskApi.emptyRecycleBin();
+    entries.value = [];
+    showToast('回收站已清空');
+  } catch {
+    // 失败提示由 http 层统一 Toast，列表保持原样
+  } finally {
+    emptying.value = false;
+  }
 }
 </script>
 
@@ -88,10 +113,10 @@ async function emptyAll() {
       <template #right>
         <button
           class="nav-action nav-action--danger"
-          :disabled="!entries.length"
+          :disabled="emptying || !entries.length"
           @click="emptyAll"
         >
-          清空
+          {{ emptying ? '清空中…' : '清空' }}
         </button>
       </template>
     </van-nav-bar>
@@ -121,13 +146,18 @@ async function emptyAll() {
               <button
                 type="button"
                 class="recycle-op"
-                :disabled="busy === entry.id"
+                :disabled="busy === entry.id || emptying"
                 @click="restore(entry)"
               >
                 还原
               </button>
-              <button type="button" class="recycle-op recycle-op--danger" @click="purge(entry)">
-                彻底删除
+              <button
+                type="button"
+                class="recycle-op recycle-op--danger"
+                :disabled="busy === entry.id || emptying"
+                @click="purge(entry)"
+              >
+                {{ busy === entry.id ? '处理中…' : '彻底删除' }}
               </button>
             </div>
           </div>

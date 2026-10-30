@@ -1,5 +1,5 @@
 import { API_PATHS } from '@/config';
-import { get, post } from '@/utils/request';
+import { del, get, post } from '@/utils/request';
 import type { PageResult } from '@/api/types';
 
 /** 对齐 Core OaRequestStatuses。 */
@@ -313,6 +313,46 @@ export function getOaExpense(id: string): Promise<OaExpense> {
 
 export function getOaDashboard(): Promise<OaDashboard> {
   return get<OaDashboard>(API_PATHS.oa.dashboard);
+}
+
+export interface OaScheduleQuery {
+  startAt?: string;
+  endAt?: string;
+}
+
+export interface SaveOaScheduleInput {
+  id?: string;
+  title: string;
+  description?: string | null;
+  startAt: string;
+  endAt: string;
+  isAllDay: boolean;
+  scheduleType: string;
+  remindAt?: string | null;
+}
+
+export function listOaSchedules(query: OaScheduleQuery = {}): Promise<OaSchedule[]> {
+  return get<OaSchedule[]>(API_PATHS.oa.schedules, { ...query });
+}
+
+export function saveOaSchedule(input: SaveOaScheduleInput): Promise<string> {
+  const body: Record<string, unknown> = {
+    title: input.title,
+    description: input.description ?? null,
+    startAt: input.startAt,
+    endAt: input.endAt,
+    isAllDay: input.isAllDay,
+    scheduleType: input.scheduleType,
+    remindAt: input.remindAt ?? null,
+  };
+  if (input.id) {
+    body.id = input.id;
+  }
+  return post<string>(API_PATHS.oa.saveSchedule, body);
+}
+
+export function deleteOaSchedule(id: string): Promise<void> {
+  return del<void>(API_PATHS.oa.schedule(id));
 }
 
 export function saveOaLeave(input: SaveOaLeaveInput): Promise<string> {
@@ -789,4 +829,278 @@ export function getOaNotice(id: string): Promise<OaNoticeDetail> {
 /** 打开详情即标已读；幂等。 */
 export function markOaNoticeRead(id: string): Promise<void> {
   return post<void>(API_PATHS.oa.noticeRead(id));
+}
+
+/** 对齐 Core OaMeetingStatuses（OaConstants.cs:17-22）。 */
+export const OA_MEETING_STATUS = {
+  scheduled: 0,
+  canceled: 1,
+  completed: 2,
+} as const;
+
+export const OA_MEETING_STATUS_TEXT: Record<number, string> = {
+  [OA_MEETING_STATUS.scheduled]: '待召开',
+  [OA_MEETING_STATUS.canceled]: '已取消',
+  [OA_MEETING_STATUS.completed]: '已完成',
+};
+
+export function oaMeetingStatusChip(status: number): string {
+  switch (status) {
+    case OA_MEETING_STATUS.scheduled:
+      return 'is-accent';
+    case OA_MEETING_STATUS.completed:
+      return 'is-on';
+    default:
+      return 'is-top';
+  }
+}
+
+export interface OaMeeting {
+  id: string;
+  title: string;
+  organizerUserId: string;
+  organizerName?: string | null;
+  roomId?: string | null;
+  roomName?: string | null;
+  roomLocation?: string | null;
+  startAt: string;
+  endAt: string;
+  status: number;
+  createdAt: string;
+}
+
+/** 成员只给 userId 与类型，姓名走 users store 批量解析；出席状态没有签到端点，本端不展示。 */
+export interface OaMeetingMember {
+  userId: string;
+  userName?: string | null;
+  memberType: string;
+}
+
+export interface OaMeetingDetail extends OaMeeting {
+  description?: string | null;
+  minutes?: string | null;
+  members: OaMeetingMember[];
+}
+
+export function listOaMeetings(
+  query: { startAt?: string; endAt?: string; status?: number },
+  pageIndex: number,
+  pageSize: number
+): Promise<PageResult<OaMeeting>> {
+  return get<PageResult<OaMeeting>>(API_PATHS.oa.meetings, { pageIndex, pageSize, ...query });
+}
+
+export function getOaMeeting(id: string): Promise<OaMeetingDetail> {
+  return get<OaMeetingDetail>(API_PATHS.oa.meeting(id));
+}
+
+/** 取消与完成只对发起人的待召开会议开放；服务端条件更新，重复点击只生效一次。 */
+export function cancelOaMeeting(id: string): Promise<void> {
+  return post<void>(API_PATHS.oa.cancelMeeting(id));
+}
+
+export function completeOaMeeting(id: string): Promise<void> {
+  return post<void>(API_PATHS.oa.completeMeeting(id));
+}
+
+/* ===== 会议发起：可选会议室 + 空闲查询 + 保存 ===== */
+
+/** 对齐 Core SaveOaMeetingInput 的字段上限。 */
+export const OA_MEETING_TITLE_MAX = 200;
+export const OA_MEETING_DESCRIPTION_MAX = 2000;
+
+export interface OaMeetingRoom {
+  id: string;
+  name: string;
+  location: string;
+  capacity: number;
+  equipment?: string | null;
+  description?: string | null;
+}
+
+export interface OaMeetingAvailabilityQuery {
+  startAt: string;
+  endAt: string;
+  minCapacity?: number;
+}
+
+export interface SaveOaMeetingInput {
+  id?: string;
+  title: string;
+  roomId?: string;
+  startAt: string;
+  endAt: string;
+  description?: string;
+  /** 服务端会自动把发起人写进成员并去重，这里只需传其他参会人。 */
+  memberIds: string[];
+}
+
+/** 指定时段内未被占用的会议室；时段非法时服务端拒绝，调用方需先保证 endAt > startAt。 */
+export function getAvailableMeetingRooms(query: OaMeetingAvailabilityQuery): Promise<OaMeetingRoom[]> {
+  return get<OaMeetingRoom[]>(API_PATHS.oa.meetingRoomsAvailability, { ...query });
+}
+
+export function saveOaMeeting(input: SaveOaMeetingInput): Promise<string> {
+  return post<string>(API_PATHS.oa.saveMeeting, { ...input });
+}
+
+/* ===== OA 公文传阅（员工端只看到自己作为接收人的传阅）===== */
+
+/** 状态是 Core 直接存库的字符串，全员签收后由服务端条件更新为 CLOSED。 */
+export const OA_CIRCULATION_STATUS = {
+  open: 'OPEN',
+  closed: 'CLOSED',
+} as const;
+
+export const OA_CIRCULATION_STATUS_TEXT: Record<string, string> = {
+  [OA_CIRCULATION_STATUS.open]: '待签收',
+  [OA_CIRCULATION_STATUS.closed]: '已关闭',
+};
+
+/** 方向属于公文而非传阅：Core 只接受 INCOMING / OUTGOING。 */
+export const OA_DOCUMENT_DIRECTION_TEXT: Record<string, string> = {
+  INCOMING: '收文',
+  OUTGOING: '发文',
+};
+
+export function oaCirculationStatusChip(status: string): string {
+  return status === OA_CIRCULATION_STATUS.open ? 'is-accent' : 'is-on';
+}
+
+/** 列表与详情返回同一个 DTO，正文与签收痕迹都在行内，没有第二套结构。 */
+export interface OaCirculation {
+  id: string;
+  documentId: string;
+  /** 传阅创建时冻结的版次，签收必须原样带回，服务端不符即拒。 */
+  revisionId: string;
+  title: string;
+  documentNo?: string | null;
+  direction: string;
+  status: string;
+  dueAt?: string | null;
+  receivedAt?: string | null;
+  /** 本端没有独立的已读接口：ReadAt 与 AcknowledgedAt 一起由签收写入，列表不单独展示已读。 */
+  readAt?: string | null;
+  acknowledgedAt?: string | null;
+  comment?: string | null;
+  content: string;
+  versionNo: number;
+  createdAt: string;
+}
+
+export function listOaCirculations(
+  query: { status?: string },
+  pageIndex: number,
+  pageSize: number
+): Promise<PageResult<OaCirculation>> {
+  return get<PageResult<OaCirculation>>(API_PATHS.oa.circulations, { pageIndex, pageSize, ...query });
+}
+
+export function getOaCirculation(id: string): Promise<OaCirculation> {
+  return get<OaCirculation>(API_PATHS.oa.circulation(id));
+}
+
+/** 对齐 Core AcknowledgeOaCirculationInput 的意见上限。 */
+export const OA_CIRCULATION_COMMENT_MAX = 500;
+
+export interface AcknowledgeOaCirculationInput {
+  revisionId: string;
+  commandId: string;
+  comment?: string;
+}
+
+/** 签收幂等：服务端已签收或并发抢到时直接返回，不报错。 */
+export function acknowledgeOaCirculation(id: string, input: AcknowledgeOaCirculationInput): Promise<void> {
+  return post<void>(API_PATHS.oa.acknowledgeCirculation(id), { ...input });
+}
+
+/* ===== OA 知识文档（正文按版本追加，服务端只认 TEAM 可见范围）===== */
+
+export const OA_KNOWLEDGE_VISIBILITY = {
+  team: 'TEAM',
+} as const;
+
+export const OA_KNOWLEDGE_VISIBILITY_TEXT: Record<string, string> = {
+  [OA_KNOWLEDGE_VISIBILITY.team]: '团队可见',
+};
+
+/** Core 目前只在创建时写 DRAFT，也没有发布/归档端点，取值不确定时原样显示。 */
+export const OA_KNOWLEDGE_STATUS = {
+  draft: 'DRAFT',
+} as const;
+
+export const OA_KNOWLEDGE_STATUS_TEXT: Record<string, string> = {
+  [OA_KNOWLEDGE_STATUS.draft]: '草稿',
+};
+
+export function oaKnowledgeStatusChip(status: string): string {
+  return status === OA_KNOWLEDGE_STATUS.draft ? 'is-accent' : 'is-on';
+}
+
+/** 对齐 Core CreateOaKnowledgeDocumentInput 与 CreateOaKnowledgeVersionInput 的字段上限。 */
+export const OA_KNOWLEDGE_TITLE_MAX = 200;
+export const OA_KNOWLEDGE_VERSION_NOTE_MAX = 500;
+
+export interface OaKnowledgeVersion {
+  id: string;
+  documentId: string;
+  versionNo: number;
+  content: string;
+  checksum: string;
+  versionNote?: string | null;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface OaKnowledgeDocument {
+  id: string;
+  /** 项目文档要等项目成员校验，本端还没有项目上下文，创建时不带项目。 */
+  projectId?: string | null;
+  title: string;
+  currentVersionId?: string | null;
+  visibility: string;
+  status: string;
+  /** 追加版本的乐观并发版本，必须原样带回。 */
+  revision: number;
+  createdBy: string;
+  createdAt: string;
+  updatedBy?: string | null;
+  updatedAt?: string | null;
+  /** 列表不下发当前版正文，只有详情才带。 */
+  currentVersion?: OaKnowledgeVersion | null;
+}
+
+export function listOaKnowledgeDocuments(
+  query: { keyword?: string; status?: string },
+  pageIndex: number,
+  pageSize: number
+): Promise<PageResult<OaKnowledgeDocument>> {
+  return get<PageResult<OaKnowledgeDocument>>(API_PATHS.oa.knowledgeDocuments, { pageIndex, pageSize, ...query });
+}
+
+export function getOaKnowledgeDocument(id: string): Promise<OaKnowledgeDocument> {
+  return get<OaKnowledgeDocument>(API_PATHS.oa.knowledgeDocument(id));
+}
+
+export function createOaKnowledgeDocument(input: { title: string }): Promise<string> {
+  return post<string>(API_PATHS.oa.knowledgeDocuments, {
+    title: input.title,
+    visibility: OA_KNOWLEDGE_VISIBILITY.team
+  });
+}
+
+export function listOaKnowledgeVersions(
+  id: string,
+  pageIndex: number,
+  pageSize: number
+): Promise<PageResult<OaKnowledgeVersion>> {
+  return get<PageResult<OaKnowledgeVersion>>(API_PATHS.oa.knowledgeVersions(id), { pageIndex, pageSize });
+}
+
+/** 服务端按 expectedRevision 条件更新，撞车即拒，不静默覆盖别人的版本。 */
+export function createOaKnowledgeVersion(
+  id: string,
+  input: { expectedRevision: number; content: string; versionNote?: string }
+): Promise<OaKnowledgeVersion> {
+  return post<OaKnowledgeVersion>(API_PATHS.oa.knowledgeVersions(id), { ...input });
 }

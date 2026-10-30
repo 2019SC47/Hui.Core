@@ -213,6 +213,7 @@ export interface OaCertificateRow {
   name: string
   keeperEmployeeId: string
   keeperName: string
+  isOnLoan: boolean
   expiresOn?: string | null
   enabled: boolean
   revision: number
@@ -250,6 +251,7 @@ export interface OaAssetRow {
   specification?: string | null
   custodianEmployeeId: string
   custodianName: string
+  isOnLoan: boolean
   enabled: boolean
   revision: number
   createdAt: string
@@ -507,6 +509,75 @@ export function archiveOfficialDocumentApi(id: string, input: ArchiveOaOfficialD
 }
 export function createCirculationApi(id: string, input: CreateOaCirculationInput): Promise<string> {
   return post(`/admin/oa/official-documents/${id}/circulations`, input)
+}
+
+// ---------------- 会议治理与调度 ----------------
+
+export const OA_MEETING_STATUSES = {
+  scheduled: 0,
+  canceled: 1,
+  completed: 2
+} as const
+
+export const OA_MEETING_STATUS_MAP: Record<number, { text: string; tag: 'warning' | 'info' | 'success' }> = {
+  [OA_MEETING_STATUSES.scheduled]: { text: '已安排', tag: 'warning' },
+  [OA_MEETING_STATUSES.canceled]: { text: '已取消', tag: 'info' },
+  [OA_MEETING_STATUSES.completed]: { text: '已完成', tag: 'success' }
+}
+
+export interface OaMeetingAdminQuery extends PagedRequest {
+  roomId?: string
+  organizerUserId?: string
+  status?: number
+  from?: string
+  to?: string
+  keyword?: string
+}
+
+export interface OaMeetingAdminRow {
+  id: string
+  title: string
+  organizerUserId: string
+  organizerName?: string | null
+  roomId?: string | null
+  roomName?: string | null
+  startAt: string
+  endAt: string
+  status: number
+  revision: number
+  description?: string | null
+  minutes?: string | null
+  memberIds: string[]
+  memberNames: (string | null)[]
+}
+
+export interface CancelOaMeetingAdminInput {
+  commandId: string
+  expectedRevision: number
+  reason: string
+}
+
+export interface OaMeetingActionRow {
+  operatorUserId: string
+  operatorName?: string | null
+  reason: string
+  occurredAt: string
+}
+
+export function getOaMeetingsAdminApi(query: OaMeetingAdminQuery): Promise<PagedResult<OaMeetingAdminRow>> {
+  return get('/admin/oa/meetings', query as unknown as Record<string, unknown>)
+}
+
+export function getOaMeetingAdminApi(id: string): Promise<OaMeetingAdminRow> {
+  return get(`/admin/oa/meetings/${id}`)
+}
+
+export function cancelOaMeetingAdminApi(id: string, input: CancelOaMeetingAdminInput): Promise<void> {
+  return post(`/admin/oa/meetings/${id}/cancel`, input)
+}
+
+export function getOaMeetingActionsAdminApi(id: string): Promise<OaMeetingActionRow[]> {
+  return get(`/admin/oa/meetings/${id}/actions`)
 }
 
 // ---------------- 公共 ----------------

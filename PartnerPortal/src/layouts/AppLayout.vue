@@ -74,7 +74,7 @@
             <span>协同工作台</span>
           </el-menu-item>
 
-          <el-sub-menu index="procurement" v-if="hasSupplierModule">
+          <el-sub-menu index="procurement" v-if="companyStore.hasSupplierAccess">
             <template #title>
               <el-icon><Document /></el-icon>
               <span>采购与询价</span>
@@ -82,6 +82,10 @@
             <el-menu-item index="/supplier/rfqs">
               <el-icon><Tickets /></el-icon>
               <span>询价与报价</span>
+            </el-menu-item>
+            <el-menu-item index="/supplier/purchase-orders" v-if="companyStore.hasPurchaseOrderAccess">
+              <el-icon><Goods /></el-icon>
+              <span>采购订单</span>
             </el-menu-item>
           </el-sub-menu>
 
@@ -116,14 +120,14 @@
             </template>
           </el-result>
         </div>
-        <router-view v-else />
+        <router-view v-else-if="companyStore.currentCompanyId" />
       </el-main>
     </el-container>
   </el-container>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useCompanyStore } from '@/stores/company'
@@ -136,6 +140,7 @@ import {
   Odometer,
   Document,
   Tickets,
+  Goods,
   DocumentCopy,
   UserFilled
 } from '@element-plus/icons-vue'
@@ -144,16 +149,8 @@ const router = useRouter()
 const authStore = useAuthStore()
 const companyStore = useCompanyStore()
 
-const hasSupplierModule = computed(() => {
-  return (
-    companyStore.allowedModules.includes('rfq') ||
-    companyStore.allowedModules.includes('quotation') ||
-    companyStore.context?.bindings.some((b) => b.bindingType === 'supplier')
-  )
-})
-
 onMounted(async () => {
-  if (authStore.token) {
+  if (authStore.token && !companyStore.loaded) {
     await companyStore.loadMyCompanies()
   }
 })

@@ -102,18 +102,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { OfficeBuilding } from '@element-plus/icons-vue'
 import { useCompanyStore } from '@/stores/company'
 import { getCompanyApi, updateCompanyApi, type PartnerCompanyDto } from '@/api/partner'
+import { isStaleCompanyError, reportRequestError } from '@/api/http'
 
 const companyStore = useCompanyStore()
 const formRef = ref<FormInstance>()
 const loading = ref(false)
 const saving = ref(false)
 
-const profile = ref<PartnerCompanyDto>({
+const emptyProfile = (): PartnerCompanyDto => ({
   id: '',
   name: '',
   unifiedCreditCode: '',
@@ -125,6 +126,8 @@ const profile = ref<PartnerCompanyDto>({
   createdAt: ''
 })
 
+const profile = ref<PartnerCompanyDto>(emptyProfile())
+
 const rules: FormRules = {
   email: [{ type: 'email', message: '请输入有效的邮箱地址', trigger: 'blur' }]
 }
@@ -133,25 +136,32 @@ const isEditable = computed(() => {
   return companyStore.isAdmin
 })
 
+let profileSeq = 0
+
 const loadProfile = async () => {
-  if (!companyStore.currentCompanyId) return
+  const companyId = companyStore.currentCompanyId
+  if (!companyId) {
+    profile.value = emptyProfile()
+    return
+  }
+  const seq = ++profileSeq
   loading.value = true
   try {
     const res = await getCompanyApi()
-    if (res) {
-      profile.value = res
-    }
-  } catch (err: any) {
-    ElMessage.error(err.response?.data?.message || err.message || '加载企业档案失败')
+    if (seq !== profileSeq || companyStore.currentCompanyId !== companyId || !res) return
+    profile.value = res
+  } catch (err: unknown) {
+    if (!isStaleCompanyError(err) && seq === profileSeq) reportRequestError(err, '加载企业档案失败')
   } finally {
-    loading.value = false
+    if (seq === profileSeq) loading.value = false
   }
 }
 
 const handleSave = async () => {
-  if (!formRef.value) return
+  if (saving.value || !formRef.value) return
   await formRef.value.validate(async (valid) => {
     if (!valid) return
+    const companyId = companyStore.currentCompanyId
     saving.value = true
     try {
       await updateCompanyApi({
@@ -160,15 +170,21 @@ const handleSave = async () => {
         email: profile.value.email,
         address: profile.value.address
       })
+      if (companyStore.currentCompanyId !== companyId) return
       ElMessage.success('企业档案更新成功')
       await companyStore.loadMyCompanies()
     } catch (err: any) {
-      ElMessage.error(err.response?.data?.message || err.message || '更新企业资料失败')
+      reportRequestError(err, '更新企业资料失败')
     } finally {
       saving.value = false
     }
   })
 }
+
+watch(() => companyStore.currentCompanyId, () => {
+  profile.value = emptyProfile()
+  loadProfile()
+})
 
 onMounted(() => {
   loadProfile()

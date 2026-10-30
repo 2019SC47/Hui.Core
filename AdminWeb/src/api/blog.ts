@@ -89,8 +89,16 @@ export async function deleteAdminBlogTagApi(id: string): Promise<void> {
   return del<void>(`/admin/blog/tags/${id}`)
 }
 
+export interface BlogCommentQueryRequest extends PagedRequest {
+  postId?: string
+}
+
 export async function getAdminBlogCommentsApi(postId?: string): Promise<BlogCommentItem[]> {
-  return get<BlogCommentItem[]>(`/admin/blog/comments${postId ? `?postId=${postId}` : ''}`)
+  return get<BlogCommentItem[]>('/admin/blog/comments', postId ? { postId } : undefined)
+}
+
+export async function getAdminBlogCommentsPageApi(params?: BlogCommentQueryRequest): Promise<PagedResult<BlogCommentItem>> {
+  return get<PagedResult<BlogCommentItem>>('/admin/blog/comments/page', params as Record<string, unknown>)
 }
 
 export async function deleteAdminBlogCommentApi(id: string): Promise<void> {

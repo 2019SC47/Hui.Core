@@ -26,7 +26,9 @@
             </view>
           </view>
           <view class="row__op" hover-class="hui-press" @tap="copy(share)">复制提取码</view>
-          <view class="row__op row__op--danger" hover-class="hui-press" @tap="revoke(share)">取消</view>
+          <view class="row__op row__op--danger" hover-class="hui-press" @tap="revoke(share)">
+            {{ acting?.id === share.id && acting.kind === 'revoke' ? '取消中…' : '取消' }}
+          </view>
         </view>
       </view>
     </state-block>
@@ -44,7 +46,10 @@ import { showConfirm, showToast, toastError } from '@/utils/ui';
 const list = ref<DiskShare[]>([]);
 const state = ref<'loading' | 'ready' | 'empty' | 'error'>('loading');
 const errorText = ref('加载失败');
-const busy = ref(false);
+/** 行级在途标记：只锁当前这一行的取消按钮，其他分享仍可操作。 */
+const acting = ref<{ id: string; kind: 'revoke' } | null>(null);
+
+let loadTicket = 0;
 
 function isExpired(share: DiskShare): boolean {
   return Boolean(share.expiresAt && Date.parse(share.expiresAt) < Date.now());
@@ -59,18 +64,32 @@ function expireText(share: DiskShare): string {
 }
 
 async function loadAll(): Promise<void> {
+  const ticket = ++loadTicket;
   state.value = 'loading';
   try {
     const rows = await listShares();
+    if (ticket !== loadTicket) {
+      return;
+    }
+
     list.value = rows;
     state.value = rows.length ? 'ready' : 'empty';
   } catch (error) {
+    if (ticket !== loadTicket) {
+      return;
+    }
+
     errorText.value = error instanceof Error && error.message ? error.message : '加载失败';
     state.value = 'error';
   }
 }
 
 function copy(share: DiskShare): void {
+  if (isExpired(share)) {
+    showToast('分享已过期，提取码不可再使用');
+    return;
+  }
+
   uni.setClipboardData({
     data: share.token,
     success: () => showToast('提取码已复制', 'success'),
@@ -79,20 +98,29 @@ function copy(share: DiskShare): void {
 }
 
 async function revoke(share: DiskShare): Promise<void> {
-  const accepted = await showConfirm(`取消后「${share.entryName}」的提取码立即失效，条目本身不受影响。`, '取消分享');
-  if (!accepted || busy.value) {
+  if (acting.value) {
     return;
   }
 
-  busy.value = true;
+  // 锁先占住确认框：连点不能在多个确认框里各提交一次。
+  acting.value = { id: share.id, kind: 'revoke' };
+  const accepted = await showConfirm(`取消后「${share.entryName}」的提取码立即失效，条目本身不受影响。`, '取消分享');
+  if (!accepted) {
+    acting.value = null;
+    return;
+  }
+
   try {
     await revokeShare(share.id);
     showToast('已取消', 'success');
-    await loadAll();
+    list.value = list.value.filter((item) => item.id !== share.id);
+    if (!list.value.length) {
+      state.value = 'empty';
+    }
   } catch (error) {
     toastError(error, '取消失败');
   } finally {
-    busy.value = false;
+    acting.value = null;
   }
 }
 

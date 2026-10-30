@@ -6,6 +6,8 @@ import { showToast, type UploaderFileListItem } from 'vant';
 import * as storageApi from '@/api/modules/storage';
 import * as videoApi from '@/api/modules/video';
 import { useNavBack } from '@/composables/useNavBack';
+import HashtagPicker from '@/components/HashtagPicker.vue';
+import type { TopicBriefDto } from '@/types/topic';
 import type { VideoCategoryDto } from '@/types/video';
 import { formatDuration } from '@/utils/format';
 
@@ -22,6 +24,8 @@ const durationSeconds = ref(0);
 const cover = ref('');
 const tagInput = ref('');
 const tags = ref<string[]>([]);
+/** 绑定的话题；只提交 Id，标题编码由 Core 按绑定关系回填 */
+const topics = ref<TopicBriefDto[]>([]);
 const categories = ref<VideoCategoryDto[]>([]);
 const categoryId = ref('');
 const danmakuEnabled = ref(true);
@@ -59,6 +63,7 @@ onMounted(async () => {
     durationSeconds.value = item.durationSeconds;
     cover.value = item.cover ?? '';
     tags.value = [...item.tags];
+    topics.value = item.topics;
     categoryId.value = item.categoryId ?? '';
     danmakuEnabled.value = item.danmakuEnabled;
     if (cover.value) {
@@ -195,6 +200,7 @@ async function save(status: number) {
       durationSeconds: durationSeconds.value,
       categoryId: categoryId.value || null,
       tags: tags.value,
+      topicIds: topics.value.map((topic) => topic.id),
       status,
       danmakuEnabled: danmakuEnabled.value,
     });
@@ -265,6 +271,8 @@ async function save(status: number) {
           </button>
         </div>
       </div>
+
+      <HashtagPicker v-model="topics" />
 
       <div v-if="categories.length" class="write-block">
         <p class="write-label">分类</p>

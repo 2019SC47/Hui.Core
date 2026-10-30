@@ -53,6 +53,8 @@ function getConnection() {
 export async function startDashboardHub() {
   const hub = getConnection()
   if (hub.state === HubConnectionState.Connected || hub.state === HubConnectionState.Connecting) return
+  // 自动重连进行中再调 start 会抛错并把状态误置为 disconnected，等 onreconnected 即可
+  if (hub.state === HubConnectionState.Reconnecting) return
   if (starting) return starting
 
   window.clearTimeout(retryTimer)

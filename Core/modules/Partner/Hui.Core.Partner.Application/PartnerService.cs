@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using Hui.Core.ERP.Entities;
 using Hui.Core.Identifiers;
+using Hui.Core.Paging;
 using Hui.Core.Partner.Entities;
 using Hui.Core.System.Entities;
 using Hui.Core.UnitOfWork;
@@ -15,6 +16,104 @@ public class PartnerService(
     ISqlSugarClient db,
     IUnitOfWork unitOfWork) : ApplicationService, IPartnerService
 {
+    private static readonly string[] SupplierVisiblePurchaseOrderStatuses = ["OPEN", "PARTIALLY_RECEIVED", "RECEIVED"];
+
+    public async Task<PageResult<PartnerPurchaseOrderListDto>> GetPurchaseOrdersAsync(
+        Guid userId, Guid companyId, PartnerPurchaseOrderQueryInput input)
+    {
+        await ValidatePurchaseOrderAccessAsync(userId, companyId);
+        var status = input.Status?.Trim();
+        if (!string.IsNullOrEmpty(status) && !SupplierVisiblePurchaseOrderStatuses.Contains(status))
+            throw new UserFriendlyException("不支持查询该采购订单状态。");
+
+        RefAsync<int> total = 0;
+        var items = await GetSupplierPurchaseOrderQuery(companyId)
+            .WhereIF(!string.IsNullOrWhiteSpace(input.Keyword), order => order.OrderNo.Contains(input.Keyword!.Trim()))
+            .WhereIF(!string.IsNullOrEmpty(status), order => order.Status == status)
+            .OrderBy(order => order.OrderDate, OrderByType.Desc)
+            .OrderBy(order => order.Id, OrderByType.Desc)
+            .Select(order => new PartnerPurchaseOrderListDto
+            {
+                Id = order.Id,
+                OrderNo = order.OrderNo,
+                SupplierName = order.SupplierName,
+                Status = order.Status,
+                Revision = order.Revision,
+                CurrencyId = order.CurrencyId,
+                CurrencyCode = SqlFunc.Subqueryable<ErpCurrency>().Where(currency => currency.Id == order.CurrencyId).Select(currency => currency.Code),
+                OrderDate = order.OrderDate,
+                ExpectedDate = order.ExpectedDate,
+                ApprovedAt = order.ApprovedAt
+            })
+            .ToPageListAsync(input.PageIndex, input.PageSize, total);
+
+        return new(items, total.Value, input.PageIndex, input.PageSize);
+    }
+
+    public async Task<PartnerPurchaseOrderDetailDto> GetPurchaseOrderDetailAsync(Guid userId, Guid companyId, Guid orderId)
+    {
+        await ValidatePurchaseOrderAccessAsync(userId, companyId);
+        var detail = await GetSupplierPurchaseOrderQuery(companyId)
+            .Where(order => order.Id == orderId)
+            .Select(order => new PartnerPurchaseOrderDetailDto
+            {
+                Id = order.Id,
+                OrderNo = order.OrderNo,
+                SupplierName = order.SupplierName,
+                Status = order.Status,
+                Revision = order.Revision,
+                CurrencyId = order.CurrencyId,
+                CurrencyCode = SqlFunc.Subqueryable<ErpCurrency>().Where(currency => currency.Id == order.CurrencyId).Select(currency => currency.Code),
+                OrderDate = order.OrderDate,
+                ExpectedDate = order.ExpectedDate,
+                ApprovedAt = order.ApprovedAt
+            })
+            .FirstAsync() ?? throw new UserFriendlyException("采购订单不存在或无权访问。");
+
+        detail.Items = await db.Queryable<ErpPurchaseOrderItem, ErpUom>((item, uom) => new JoinQueryInfos(
+                JoinType.Left, item.UomId == uom.Id))
+            .Where((item, uom) => item.OrderId == orderId)
+            .OrderBy((item, uom) => item.LineNo)
+            .Select((item, uom) => new PartnerPurchaseOrderItemDto
+            {
+                Id = item.Id,
+                LineNo = item.LineNo,
+                MaterialId = item.MaterialId,
+                MaterialName = item.MaterialName,
+                Specification = item.Specification,
+                UomId = item.UomId,
+                UomName = uom.Name,
+                OrderedQty = item.OrderedQty,
+                ReceivedQty = item.ReceivedQty,
+                UnitPrice = item.UnitPrice,
+                TaxRate = item.TaxRate,
+                ExpectedDate = item.ExpectedDate
+            })
+            .ToListAsync();
+        return detail;
+    }
+
+    private async Task ValidatePurchaseOrderAccessAsync(Guid userId, Guid companyId)
+    {
+        await ValidateAndGetMemberWithRolesAsync(userId, companyId);
+        if (!await db.Queryable<PartnerCompany>().AnyAsync(company => company.Id == companyId && company.Status == PartnerCompanyStatuses.Active))
+            throw new UserFriendlyException("当前企业未启用供应商协作。");
+        if (!await db.Queryable<PartnerCompanyBinding>().AnyAsync(binding => binding.CompanyId == companyId &&
+                binding.BindingType == PartnerBindingTypes.Supplier && binding.Status == "active"))
+            throw new UserFriendlyException("当前企业未绑定任何有效供应商身份。");
+    }
+
+    private ISugarQueryable<ErpPurchaseOrder> GetSupplierPurchaseOrderQuery(Guid companyId)
+    {
+        var visibleStatuses = SupplierVisiblePurchaseOrderStatuses;
+        return db.Queryable<ErpPurchaseOrder>()
+            .Where(order => visibleStatuses.Contains(order.Status) && order.ApprovedAt.HasValue)
+            .Where(order => SqlFunc.Subqueryable<PartnerCompanyBinding>()
+                .Where(binding => binding.CompanyId == companyId && binding.BindingType == PartnerBindingTypes.Supplier &&
+                    binding.Status == "active" && binding.OrgId == order.OrgId && binding.BusinessId == order.SupplierId)
+                .Any());
+    }
+
     public async Task<List<MyCompanyDto>> GetMyCompaniesAsync(Guid userId)
     {
         var members = await db.Queryable<PartnerCompanyMember, PartnerCompany>((m, c) => new JoinQueryInfos(

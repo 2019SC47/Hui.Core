@@ -107,12 +107,19 @@ public partial class ContentView : UserControl
         await LoadPageAsync(reset: false);
     }
 
+    public Task OpenPostAsync(Guid postId) => LoadPostAsync(postId);
+
     private async void PostList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (PostList.SelectedItem is not BlogPostRow row) return;
+        await LoadPostAsync(row.Id);
+    }
+
+    private async Task LoadPostAsync(Guid postId)
+    {
         try
         {
-            var detail = await _blog.GetPostAsync(row.Id);
+            var detail = await _blog.GetPostAsync(postId);
             _currentDetail = detail;
             DetailPanel.Visibility = Visibility.Visible;
             DetailEmpty.Visibility = Visibility.Collapsed;

@@ -1,6 +1,13 @@
 import http from '@/api/http';
-
-import type { DiskEntryDto, DiskShareDto, DiskUsageDto, PublicDiskShareDto } from '@/types/disk';
+import type { PageResult } from '@/types/api';
+import type {
+  DiskEntryDto,
+  DiskRecycleQuery,
+  DiskShareDto,
+  DiskShareQuery,
+  DiskUsageDto,
+  PublicDiskShareDto,
+} from '@/types/disk';
 
 export async function getEntries(parentId?: string | null): Promise<DiskEntryDto[]> {
   return await http.get<DiskEntryDto[], DiskEntryDto[]>('/v1/disk/entries', {
@@ -27,8 +34,22 @@ export async function deleteEntry(id: string): Promise<void> {
   await http.delete<void, void>(`/v1/disk/entries/${id}`);
 }
 
+export async function renameEntry(id: string, name: string): Promise<void> {
+  await http.put<void, void>(`/v1/disk/entries/${id}/rename`, { name });
+}
+
+export async function moveEntry(id: string, parentId?: string | null): Promise<void> {
+  await http.put<void, void>(`/v1/disk/entries/${id}/move`, { parentId: parentId ?? null });
+}
+
 export async function getRecycleBin(): Promise<DiskEntryDto[]> {
   return await http.get<DiskEntryDto[], DiskEntryDto[]>('/v1/disk/recycle-bin');
+}
+
+export async function getRecycleBinPage(params?: DiskRecycleQuery): Promise<PageResult<DiskEntryDto>> {
+  return await http.get<PageResult<DiskEntryDto>, PageResult<DiskEntryDto>>('/v1/disk/recycle-bin/page', {
+    params,
+  });
 }
 
 export async function restoreEntry(id: string): Promise<void> {
@@ -52,6 +73,12 @@ export async function createShare(entryId: string, expireHours?: number | null):
 
 export async function getShares(): Promise<DiskShareDto[]> {
   return await http.get<DiskShareDto[], DiskShareDto[]>('/v1/disk/shares');
+}
+
+export async function getSharesPage(params?: DiskShareQuery): Promise<PageResult<DiskShareDto>> {
+  return await http.get<PageResult<DiskShareDto>, PageResult<DiskShareDto>>('/v1/disk/shares/page', {
+    params,
+  });
 }
 
 export async function revokeShare(id: string): Promise<void> {

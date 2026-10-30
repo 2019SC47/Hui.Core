@@ -37,9 +37,9 @@ public sealed class UserPermissionService(ISqlSugarClient db) : ITransientDepend
         return await db.Queryable<SUserRole, SRole, SRolePerm>((userRole, role, permission) =>
                 userRole.RoleId == role.Id && role.Id == permission.RoleId)
             .Where((userRole, role, permission) => userRole.UserId == userId && role.Enabled)
+            .OrderBy((userRole, role, permission) => permission.PermCode)
             .Select((userRole, role, permission) => permission.PermCode)
             .Distinct()
-            .OrderBy(x => x)
             .ToListAsync();
     }
 

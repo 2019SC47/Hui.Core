@@ -46,6 +46,8 @@
             <text v-for="(paragraph, index) in paragraphs" :key="index" class="article__p">{{ paragraph }}</text>
           </view>
 
+          <topic-chips :topics="topic.topics" />
+
           <poll-card v-if="pollId" class="article__poll" :poll-id="pollId" />
 
           <view v-if="isAuthor" class="article__author-ops">
@@ -240,6 +242,7 @@ import {
 } from '@/utils/mention';
 import { useMention } from '@/composables/use-mention';
 import { showConfirm, toastError, showToast } from '@/utils/ui';
+import { createWriteLock } from '@/utils/write-lock';
 import { requireLogin, currentUserId } from '@/utils/auth-guard';
 import { useUsersStore } from '@/stores/users';
 import { timeAgo } from '@/utils/format';
@@ -289,6 +292,7 @@ const {
 });
 /** 收藏态下出现的「归入收藏夹」浮层开关。 */
 const folderOpen = ref(false);
+const topicActions = createWriteLock();
 /** dwell 只累计「页面可见」区间，与推荐行为埋点的真实停留语义一致。 */
 const dwell = createDwellTracker();
 
@@ -544,29 +548,30 @@ async function toggle(kind: 'like' | 'favorite'): Promise<void> {
   }
 
   const target = topic.value;
+  await topicActions.run(kind, async () => {
+    try {
+      const result = kind === 'like' ? await toggleLike(target.id) : await toggleFavorite(target.id);
+      target.liked = kind === 'like' ? result.active : target.liked;
+      target.favorited = kind === 'favorite' ? result.active : target.favorited;
 
-  try {
-    const result = kind === 'like' ? await toggleLike(target.id) : await toggleFavorite(target.id);
-    target.liked = kind === 'like' ? result.active : target.liked;
-    target.favorited = kind === 'favorite' ? result.active : target.favorited;
+      if (result.active) {
+        // 只在真实点亮时记事件：取消动作没有对应 eventType，不伪造。
+        trackRecommendEvent({
+          contentType: RECOMMEND_CONTENT_TYPE.forum,
+          contentId: target.id,
+          eventType: kind === 'like' ? RECOMMEND_EVENT_TYPE.like : RECOMMEND_EVENT_TYPE.favorite,
+        });
+      }
 
-    if (result.active) {
-      // 只在真实点亮时记事件：取消动作没有对应 eventType，不伪造。
-      trackRecommendEvent({
-        contentType: RECOMMEND_CONTENT_TYPE.forum,
-        contentId: target.id,
-        eventType: kind === 'like' ? RECOMMEND_EVENT_TYPE.like : RECOMMEND_EVENT_TYPE.favorite,
-      });
+      if (kind === 'like') {
+        target.likeCount = result.count;
+      } else {
+        target.favoriteCount = result.count;
+      }
+    } catch (error) {
+      toastError(error, '操作失败');
     }
-
-    if (kind === 'like') {
-      target.likeCount = result.count;
-    } else {
-      target.favoriteCount = result.count;
-    }
-  } catch (error) {
-    toastError(error, '操作失败');
-  }
+  });
 }
 
 onLoad((query) => {

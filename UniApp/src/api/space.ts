@@ -1,6 +1,7 @@
 import { API_PATHS } from '@/config';
 import { del, get, post } from '@/utils/request';
 import type { MentionDto, MentionInput, PageResult } from '@/api/types';
+import type { TopicBrief } from '@/api/topic';
 
 /** 服务端 SpaceVisibility 是 const short，不是枚举：0 公开、1 仅自己、2 好友可见。 */
 export const SPACE_VISIBILITY = {
@@ -46,6 +47,9 @@ export interface SpacePost {
 }
 
 export interface SpacePostDetail extends SpacePost {
+  /** 已绑定话题；保存时回传 topicIds 由 Core 的 TopicBinding 重算绑定。 */
+  topicIds: string[];
+  topics: TopicBrief[];
   liked: boolean;
   favorited: boolean;
 }
@@ -66,6 +70,7 @@ export interface SaveSpacePostInput {
   content: string;
   visibility: number;
   images: string[];
+  topicIds: string[];
   mentions: MentionInput[];
 }
 

@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { showToast } from 'vant';
 
 import { getMyBallot, getPoll, getPollResult, submitPollBallot } from '@/api/modules/poll';
 import { useRequireLogin } from '@/composables/useRequireLogin';
+import { resolvePollWindow, pollResultHint } from '@/utils/poll';
 import type { PollBallotDto, PollDto, PollResultDto } from '@/types/poll';
 
 const props = defineProps<{ pollId: string }>();
@@ -17,37 +18,26 @@ const loading = ref(false);
 const loadError = ref(false);
 const submitting = ref(false);
 const selected = ref<string[]>([]);
+/** 页面停留时会跨过投票起止时间，靠定时器推进它重建窗口状态 */
+const now = ref(Date.now());
+let clockTimer = 0;
 
 /** 投票窗口：published 且在起止时间内 */
-const isOpen = computed(() => {
-  if (!poll.value || poll.value.status !== 'published') {
-    return false;
-  }
-  const now = Date.now();
-  if (poll.value.startsAt && new Date(poll.value.startsAt).getTime() > now) {
-    return false;
-  }
-  if (poll.value.endsAt && new Date(poll.value.endsAt).getTime() < now) {
-    return false;
-  }
-  return true;
-});
+const isOpen = computed(() => !!poll.value && resolvePollWindow(poll.value, now.value).opened);
 
 const hasVoted = computed(() => !!myBallot.value && myBallot.value.optionIds.length > 0);
 
 /** 已发布但未到开始时间：此时既不能投票，也不该被当成"已截止" */
-const notStarted = computed(() => {
-  if (!poll.value || poll.value.status !== 'published' || !poll.value.startsAt) {
-    return false;
-  }
-  return new Date(poll.value.startsAt).getTime() > Date.now();
-});
+const notStarted = computed(() => !!poll.value && resolvePollWindow(poll.value, now.value).notStarted);
 
 /** allowChange 才允许改票；改票 = 重新提交替换旧票 */
 const canVoteNow = computed(() => isOpen.value && (!hasVoted.value || !!poll.value?.allowChange));
 
 /** 结果展示交给服务端 visible 裁决（resultPolicy：always / after_vote / after_end / admin_only） */
 const showResult = computed(() => !!result.value?.visible);
+
+/** 结果未展示时的提示，按 resultPolicy 精确区分，不能一律说「暂时未公布」 */
+const resultHint = computed(() => pollResultHint(poll.value?.resultPolicy, hasVoted.value));
 
 const totalVotes = computed(() => result.value?.totalBallots ?? 0);
 
@@ -119,8 +109,31 @@ async function submit(): Promise<void> {
     });
     showToast(hasVoted.value ? '投票已更新' : '投票成功');
     await loadAll();
+  } catch {
+    // 失败后 revision 与窗口状态可能已被服务端改掉（关票、修订选项），带着旧值重试只会连续被拒；
+    // 静默重拉一次让下一次提交用上新状态，失败原因已由拦截器 Toast
+    await refreshQuietly();
   } finally {
     submitting.value = false;
+  }
+}
+
+/**
+ * 提交失败后的静默恢复：只重拉数据，不动 loading/loadError，也不清用户已选项，
+ * 票没写成时保留已选让用户直接重试；票实际已写入（响应丢失）时，
+ * 重拉的我的票会把按钮恢复成「更新我的投票」，是否重复提交由服务端裁决。
+ */
+async function refreshQuietly(): Promise<void> {
+  try {
+    poll.value = await getPoll(props.pollId);
+    const [nextResult, nextBallot] = await Promise.all([
+      getPollResult(props.pollId),
+      getMyBallot(props.pollId),
+    ]);
+    result.value = nextResult;
+    myBallot.value = nextBallot;
+  } catch {
+    // 刷新失败保持提交前的展示，不再叠加提示
   }
 }
 
@@ -144,7 +157,14 @@ async function loadAll(): Promise<void> {
   }
 }
 
-onMounted(loadAll);
+onMounted(() => {
+  void loadAll();
+  clockTimer = window.setInterval(() => { now.value = Date.now(); }, 30000);
+});
+
+onBeforeUnmount(() => {
+  window.clearInterval(clockTimer);
+});
 </script>
 
 <template>
@@ -210,7 +230,7 @@ onMounted(loadAll);
         </div>
 
         <p v-if="!showResult && poll.status !== 'draft'" class="poll__policy-hint">
-          {{ poll.resultPolicy === 'after_end' ? '结果将在投票截止后公布' : '结果暂时未公布' }}
+          {{ resultHint }}
         </p>
       </div>
     </StateBlock>

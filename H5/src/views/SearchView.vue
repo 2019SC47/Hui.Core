@@ -36,34 +36,44 @@ async function loadLanding(): Promise<void> {
   history.value = authStore.isLogin ? await searchApi.getHistory().catch(() => []) : [];
 }
 
+/** 切换分类或连续搜索时先发的请求可能后到，用票号丢弃旧结果 */
+let searchTicket = 0;
+let suggestTicket = 0;
+
 async function runSearch(value = keyword.value): Promise<void> {
   const text = value.trim();
   if (!text) return;
   keyword.value = text;
+  const ticket = ++searchTicket;
   loading.value = true;
   error.value = false;
   searched.value = true;
   suggestions.value = [];
   try {
     const result = await searchApi.search(text, contentType.value, 1, 30);
+    if (ticket !== searchTicket) return;
     items.value = result.items;
   } catch {
-    error.value = true;
-    items.value = [];
+    if (ticket === searchTicket) {
+      error.value = true;
+      items.value = [];
+    }
   } finally {
-    loading.value = false;
+    if (ticket === searchTicket) loading.value = false;
   }
 }
 
 async function onInput(value: string): Promise<void> {
   keyword.value = value;
+  const ticket = ++suggestTicket;
   if (!value.trim()) {
     searched.value = false;
     items.value = [];
     suggestions.value = [];
     return;
   }
-  suggestions.value = await searchApi.getSuggestions(value, 8).catch(() => []);
+  const next = await searchApi.getSuggestions(value, 8).catch(() => suggestions.value);
+  if (ticket === suggestTicket) suggestions.value = next;
 }
 
 async function switchType(value?: string): Promise<void> {
@@ -72,8 +82,12 @@ async function switchType(value?: string): Promise<void> {
 }
 
 async function clearHistory(): Promise<void> {
-  await searchApi.clearHistory();
-  history.value = [];
+  try {
+    await searchApi.clearHistory();
+    history.value = [];
+  } catch {
+    // 失败提示由请求层统一给出，保留本地历史以便重试
+  }
 }
 
 function openItem(item: SearchItemDto): void {

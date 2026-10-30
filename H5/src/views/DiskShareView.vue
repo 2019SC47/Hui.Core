@@ -7,7 +7,7 @@ import * as diskApi from '@/api/modules/disk';
 import type { DiskEntryDto, PublicDiskShareDto } from '@/api/modules/disk';
 import StateBlock from '@/components/StateBlock.vue';
 import { useNavBack } from '@/composables/useNavBack';
-import { extractShareToken, fileIconOf, formatBytes, shareExpireText } from '@/utils/disk';
+import { extractShareToken, fileIconOf, formatBytes, isShareExpired, shareExpireText } from '@/utils/disk';
 import { formatDateTime } from '@/utils/format';
 
 const route = useRoute();
@@ -21,22 +21,39 @@ const share = ref<PublicDiskShareDto | null>(null);
 /** 目录下钻栈：第 0 项是分享根，用于面包屑与逐层返回 */
 const trail = ref<DiskEntryDto[]>([]);
 const downloadingId = ref('');
+const expired = ref(false);
 
 const token = computed(() => String(route.params.token ?? '').toLowerCase());
 const rootIsFolder = computed(() => share.value?.root.entryType === 'folder');
 /** 根是文件时列表为空，此时只展示根文件本身 */
 const rows = computed(() => (rootIsFolder.value ? (share.value?.entries ?? []) : []));
 
-async function fetchEntries(parentId?: string): Promise<boolean> {
+/** 提取码切换、重复提取或钻取返回时，只有最后一次请求能写界面 */
+let ticket = 0;
+
+async function requestShare(
+  parentId: string | undefined,
+  onSuccess: (result: PublicDiskShareDto) => void,
+  onFailure: () => void,
+) {
+  const current = ++ticket;
   loading.value = true;
   try {
-    share.value = await diskApi.getPublicShare(token.value, parentId);
-    return true;
+    const result = await diskApi.getPublicShare(token.value, parentId);
+    if (current !== ticket) {
+      return;
+    }
+    expired.value = isShareExpired(result.expiresAt, Date.now());
+    onSuccess(result);
   } catch {
     // 失效、被撤销或越界的文案由拦截器 toast，这里只决定是否保留当前层
-    return false;
+    if (current === ticket) {
+      onFailure();
+    }
   } finally {
-    loading.value = false;
+    if (current === ticket) {
+      loading.value = false;
+    }
   }
 }
 
@@ -45,18 +62,22 @@ async function load() {
     share.value = null;
     trail.value = [];
     failed.value = false;
+    expired.value = false;
     return;
   }
   failed.value = false;
-  const ok = await fetchEntries();
-  if (!ok) {
-    share.value = null;
-    trail.value = [];
-    failed.value = true;
-    return;
-  }
-  const root = share.value!.root;
-  trail.value = root.entryType === 'folder' ? [root] : [];
+  share.value = null;
+  trail.value = [];
+  await requestShare(
+    undefined,
+    (result) => {
+      share.value = result;
+      trail.value = result.root.entryType === 'folder' ? [result.root] : [];
+    },
+    () => {
+      failed.value = true;
+    },
+  );
 }
 
 watch(token, () => void load(), { immediate: true });
@@ -72,20 +93,47 @@ function submit() {
   else void router.push({ name: 'disk-share', params: { token: parsed } });
 }
 
+/** 过期时间到达后不再发浏览/下载请求，避免把服务端 403 当成普通网络失败 */
+function blockIfExpired(): boolean {
+  if (!expired.value && isShareExpired(share.value?.expiresAt ?? null, Date.now())) {
+    expired.value = true;
+  }
+  if (expired.value) {
+    showToast('分享已过期，链接不可再使用');
+    return true;
+  }
+  return false;
+}
+
 async function openFolder(entry: DiskEntryDto) {
-  if (loading.value || !share.value) return;
-  if (await fetchEntries(entry.id)) trail.value = [...trail.value, entry];
+  if (loading.value || !share.value || blockIfExpired()) return;
+  await requestShare(
+    entry.id,
+    (result) => {
+      share.value = result;
+      trail.value = [...trail.value, entry];
+    },
+    () => undefined,
+  );
 }
 
 /** 面包屑回退：depth 0 是分享根（不带 parentId），其后是各级目录本身 */
 async function goToDepth(depth: number) {
-  if (loading.value || depth < 0 || depth >= trail.value.length) return;
+  if (loading.value || depth < 0 || depth >= trail.value.length || blockIfExpired()) return;
   const node = trail.value[depth];
-  if (await fetchEntries(depth === 0 ? undefined : node.id)) trail.value = trail.value.slice(0, depth + 1);
+  await requestShare(
+    depth === 0 ? undefined : node.id,
+    (result) => {
+      share.value = result;
+      trail.value = trail.value.slice(0, depth + 1);
+    },
+    () => undefined,
+  );
 }
 
 async function download(entry: DiskEntryDto) {
   if (downloadingId.value) return;
+  if (blockIfExpired()) return;
   if (!entry.contentUrl) {
     showToast('该文件暂不可下载');
     return;
@@ -159,7 +207,7 @@ async function download(entry: DiskEntryDto) {
               :key="entry.id"
               type="button"
               class="share-row"
-              :disabled="loading"
+              :disabled="loading || expired"
               @click="entry.entryType === 'folder' ? openFolder(entry) : download(entry)"
             >
               <van-icon :name="fileIconOf(entry)" size="22" class="share-row-icon" />
@@ -184,8 +232,14 @@ async function download(entry: DiskEntryDto) {
             <p v-if="!rows.length" class="share-empty">该目录下没有内容</p>
           </div>
 
-          <button v-else type="button" class="share-save" :disabled="Boolean(downloadingId)" @click="download(share.root)">
-            {{ downloadingId ? '下载中…' : '下载文件' }}
+          <button
+            v-else
+            type="button"
+            class="share-save"
+            :disabled="expired || Boolean(downloadingId)"
+            @click="download(share.root)"
+          >
+            {{ expired ? '分享已过期' : downloadingId ? '下载中…' : '下载文件' }}
           </button>
         </section>
       </StateBlock>

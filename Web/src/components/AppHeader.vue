@@ -47,6 +47,7 @@ import { getUnreadCount } from '@/api/modules/notification';
 import { useAppStore } from '@/stores/app';
 import { useAuthStore } from '@/stores/auth';
 import { DEFAULT_AVATAR } from '@/constants/avatar';
+import { SEARCH_HISTORY_KEY } from '@/utils/userCache';
 
 const route = useRoute();
 const router = useRouter();
@@ -89,6 +90,14 @@ async function loadBadges() {
 
 watch([() => auth.isLogin, () => route.fullPath], () => void loadBadges(), { immediate: true });
 
+// 页面在后台停留期间服务端已产生新消息，切回前台时路由不变、watch 不触发，
+// 角标会停在离开时的数字，必须主动补拉一次。
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    void loadBadges();
+  }
+}
+
 
 watch(
   () => route.query.kw,
@@ -106,6 +115,7 @@ const navItems = [
   { name: '论坛', icon: Reading, to: '/forum' },
   { name: '博客', icon: EditPen, to: '/blog' },
   { name: '小说', icon: Reading, to: '/literature' },
+  { name: '素材', icon: FolderOpened, to: '/creative-assets' },
   { name: '播客', icon: Headset, to: '/podcast' },
 ];
 
@@ -170,7 +180,6 @@ function goHot() {
 const searchContainerRef = ref<HTMLElement | null>(null);
 const searchInputRef = ref<HTMLInputElement | null>(null);
 const searchOpen = ref(false);
-const SEARCH_HISTORY_KEY = 'aster:search-history';
 const searchHistories = ref<string[]>([]);
 
 function loadSearchHistories() {
@@ -341,6 +350,8 @@ let timer: number | undefined;
 onMounted(() => {
   loadSearchHistories();
   document.addEventListener('pointerdown', handleClickOutside);
+  document.addEventListener('visibilitychange', handleVisibilityChange);
+  window.addEventListener('online', handleVisibilityChange);
 
   void getHotSearch(10)
     .then((words) => {
@@ -374,6 +385,8 @@ onBeforeUnmount(() => {
   window.clearInterval(timer);
   window.clearTimeout(suggestTimer);
   document.removeEventListener('pointerdown', handleClickOutside);
+  document.removeEventListener('visibilitychange', handleVisibilityChange);
+  window.removeEventListener('online', handleVisibilityChange);
 });
 </script>
 
@@ -585,6 +598,11 @@ onBeforeUnmount(() => {
               <div class="menu-action-item" @click="router.push('/disk')">
                 <el-icon class="action-icon"><FolderOpened /></el-icon>
                 <span class="action-label">我的网盘</span>
+                <el-icon class="action-arrow"><ArrowRight /></el-icon>
+              </div>
+              <div class="menu-action-item" @click="router.push('/download')">
+                <el-icon class="action-icon"><Download /></el-icon>
+                <span class="action-label">下载中心</span>
                 <el-icon class="action-arrow"><ArrowRight /></el-icon>
               </div>
               <div class="menu-action-item" @click="router.push('/creator')">

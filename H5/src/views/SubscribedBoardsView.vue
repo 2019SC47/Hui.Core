@@ -16,6 +16,8 @@ const goBack = useNavBack();
 const boards = ref<ForumBoardDto[]>([]);
 const loading = ref(true);
 const error = ref(false);
+/** 取消订阅是整行写操作，连点会对同一版块重复提交 */
+const busyId = ref('');
 
 async function load() {
   loading.value = true;
@@ -36,9 +38,19 @@ function openBoard(board: ForumBoardDto) {
 }
 
 async function unsubscribe(board: ForumBoardDto) {
-  await forumApi.unsubscribeBoard(board.id);
-  boards.value = boards.value.filter((item) => item.id !== board.id);
-  showToast(`已取消订阅“${board.name}”`);
+  if (busyId.value) {
+    return;
+  }
+  busyId.value = board.id;
+  try {
+    await forumApi.unsubscribeBoard(board.id);
+    boards.value = boards.value.filter((item) => item.id !== board.id);
+    showToast(`已取消订阅“${board.name}”`);
+  } catch {
+    // 失败提示由 http 拦截器统一 toast，行保留在原地供重试
+  } finally {
+    busyId.value = '';
+  }
 }
 </script>
 
@@ -72,7 +84,7 @@ async function unsubscribe(board: ForumBoardDto) {
             </div>
             <div class="subscribed-ops">
               <button type="button" class="subscribed-enter" @click="openBoard(board)">进入</button>
-              <button type="button" class="subscribed-cancel" @click="unsubscribe(board)">取消订阅</button>
+              <button type="button" class="subscribed-cancel" :disabled="busyId === board.id" @click="unsubscribe(board)">取消订阅</button>
             </div>
           </div>
         </div>
@@ -169,5 +181,9 @@ async function unsubscribe(board: ForumBoardDto) {
 
 .subscribed-cancel:active {
   background: var(--h5-fill);
+}
+
+.subscribed-cancel[disabled] {
+  opacity: 0.5;
 }
 </style>

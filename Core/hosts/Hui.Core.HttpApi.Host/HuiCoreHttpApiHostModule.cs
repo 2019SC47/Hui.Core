@@ -50,6 +50,21 @@ using Hui.Core.CreativeAsset;
 using Hui.Core.CreativeAsset.Admin;
 using Hui.Core.Partner;
 using Hui.Core.Partner.Admin;
+using Hui.Core.CRM.Admin;
+using Hui.Core.QMS.Admin;
+using Hui.Core.WMS;
+using Hui.Core.WMS.Admin;
+using Hui.Core.SRM.Partner;
+using Hui.Core.SRM.Admin;
+using Hui.Core.HRM;
+using Hui.Core.HRM.Admin;
+using Hui.Core.MES;
+using Hui.Core.MES.Admin;
+using Hui.Core.TMS.Admin;
+using Hui.Core.ServiceDesk;
+using Hui.Core.ServiceDesk.Admin;
+using Hui.Core.Document;
+using Hui.Core.Drawing.Admin;
 using Hui.Core.System;
 using Hui.Core.System.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -124,7 +139,37 @@ namespace Hui.Core.HttpApi.Host;
     typeof(PartnerHttpApiModule),
     typeof(PartnerAdminHttpApiModule),
     typeof(PartnerApplicationModule),
-    typeof(PartnerAdminApplicationModule)
+    typeof(PartnerAdminApplicationModule),
+    typeof(CrmAdminHttpApiModule),
+    typeof(CrmAdminApplicationModule),
+    typeof(QmsAdminHttpApiModule),
+    typeof(QmsAdminApplicationModule),
+    typeof(WmsHttpApiModule),
+    typeof(WmsApplicationModule),
+    typeof(WmsAdminHttpApiModule),
+    typeof(WmsAdminApplicationModule),
+    typeof(SrmHttpApiModule),
+    typeof(SrmApplicationModule),
+    typeof(SrmAdminHttpApiModule),
+    typeof(SrmAdminApplicationModule),
+    typeof(HrmHttpApiModule),
+    typeof(HrmApplicationModule),
+    typeof(HrmAdminHttpApiModule),
+    typeof(HrmAdminApplicationModule),
+    typeof(MesHttpApiModule),
+    typeof(MesApplicationModule),
+    typeof(MesAdminHttpApiModule),
+    typeof(MesAdminApplicationModule),
+    typeof(TmsAdminHttpApiModule),
+    typeof(TmsAdminApplicationModule),
+    typeof(ServiceDeskHttpApiModule),
+    typeof(ServiceDeskApplicationModule),
+    typeof(ServiceDeskAdminHttpApiModule),
+    typeof(ServiceDeskAdminApplicationModule),
+    typeof(DocumentHttpApiModule),
+    typeof(DocumentApplicationModule),
+    typeof(DrawingAdminHttpApiModule),
+    typeof(DrawingAdminApplicationModule)
 )]
 public class HuiCoreHttpApiHostModule : AbpModule
 {

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../modules/Contract/Hui.Core.Contract.Admin.HttpApi/Hui.Core.Contract.Admin.HttpApi.csproj" />
+    <ProjectReference Include="../../modules/Contract/Hui.Core.Contract.HttpApi/Hui.Core.Contract.HttpApi.csproj" />
+    <Compile Include="../../framework/Hui.Core.Infrastructure/Data/UnitOfWork/UnitOfWork.cs" Link="UnitOfWork.cs" />
+  </ItemGroup>
+</Project>

@@ -1,7 +1,9 @@
+using Hui.Core;
 using Hui.Core.Identifiers;
 using Hui.Core.OA.Entities;
 using Hui.Core.Paging;
 using Hui.Core.System.Entities;
+using Npgsql;
 using SqlSugar;
 using Volo.Abp;
 using Volo.Abp.DependencyInjection;
@@ -92,13 +94,31 @@ public sealed class OaSealAdminService(ISqlSugarClient db) : ITransientDependenc
         RefAsync<int> total = 0;
         var items = await BuildRequestQuery(orgId, input, keyword, executionStatus)
             .ToPageListAsync(input.PageIndex, input.PageSize, total);
+        await FillUsedByNamesAsync(items);
         return new(items, total.Value, input.PageIndex, input.PageSize);
     }
 
-    public async Task<OaSealRequestAdminDto?> GetRequestAsync(Guid orgId, Guid id) =>
-        await BuildRequestQuery(orgId, new OaSealRequestAdminQuery(), null, null)
+    public async Task<OaSealRequestAdminDto?> GetRequestAsync(Guid orgId, Guid id)
+    {
+        var item = await BuildRequestQuery(orgId, new OaSealRequestAdminQuery(), null, null)
+            .MergeTable()
             .Where(x => x.Id == id)
             .FirstAsync();
+        if (item != null) await FillUsedByNamesAsync([item]);
+        return item;
+    }
+
+    private async Task FillUsedByNamesAsync(IReadOnlyList<OaSealRequestAdminDto> items)
+    {
+        var userIds = items.Where(x => x.UsedBy.HasValue).Select(x => x.UsedBy!.Value).Distinct().ToArray();
+        if (userIds.Length == 0) return;
+        var users = await db.Queryable<SUser>().LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => userIds.Contains(user.Id))
+            .Select((user, info) => new { user.Id, info.Name, info.Nickname, user.LoginName, user.Account }).ToListAsync();
+        var names = users.ToDictionary(x => x.Id, x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
+        foreach (var item in items)
+            item.UsedByName = item.UsedBy.HasValue ? names.GetValueOrDefault(item.UsedBy.Value) : null;
+    }
 
     public async Task ExecuteAsync(Guid orgId, Guid userId, Guid id, ExecuteOaSealRequestInput input)
     {
@@ -114,22 +134,35 @@ public sealed class OaSealAdminService(ISqlSugarClient db) : ITransientDependenc
         if (input.Copies > request.Copies) throw new UserFriendlyException("实际用印份数不能超过审批申请份数。");
         if (!await db.Queryable<OaSeal>().AnyAsync(x => x.Id == request.SealId && x.OrgId == orgId && x.Enabled))
             throw new UserFriendlyException("申请对应印章不存在或已停用。");
+        if (await db.Queryable<OaSealRequest>().AnyAsync(x =>
+                x.OrgId == orgId && x.Id != id && x.ExecuteCommandId == input.CommandId))
+            throw new UserFriendlyException("执行命令ID已用于其他申请。");
 
         var now = DateTime.UtcNow;
-        var changed = await db.Updateable<OaSealRequest>()
-            .SetColumns(x => new OaSealRequest
-            {
-                ExecutionStatus = "EXECUTED",
-                ActualCopies = input.Copies,
-                UsedBy = userId,
-                UsedAt = now,
-                ExecuteCommandId = input.CommandId,
-                Revision = x.Revision + 1,
-                UpdatedAt = now
-            })
-            .Where(x => x.Id == id && x.OrgId == orgId && x.Status == OaRequestStatuses.Approved &&
-                        x.ExecutionStatus == "PENDING" && x.Revision == input.ExpectedRevision)
-            .ExecuteCommandAsync();
+        int changed;
+        try
+        {
+            changed = await db.Updateable<OaSealRequest>()
+                .SetColumns(x => new OaSealRequest
+                {
+                    ExecutionStatus = "EXECUTED",
+                    ActualCopies = input.Copies,
+                    UsedBy = userId,
+                    UsedAt = now,
+                    ExecuteCommandId = input.CommandId,
+                    Revision = x.Revision + 1,
+                    UpdatedAt = now
+                })
+                .Where(x => x.Id == id && x.OrgId == orgId && x.Status == OaRequestStatuses.Approved &&
+                            x.ExecutionStatus == "PENDING" && x.Revision == input.ExpectedRevision)
+                .ExecuteCommandAsync();
+        }
+        catch (PostgresException error) when (error.SqlState == PostgresErrorCodes.UniqueViolation &&
+                                             error.ConstraintName == "uk_oa_seal_request_execute_command")
+        {
+            // 并发跨申请执行可能同时通过前置检查，最终由唯一索引裁决。
+            throw new UserFriendlyException("执行命令ID已用于其他申请。");
+        }
         if (changed > 0) return;
 
         var current = await db.Queryable<OaSealRequest>()

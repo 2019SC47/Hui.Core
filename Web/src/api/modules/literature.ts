@@ -108,6 +108,9 @@ export const updateLiteratureWork = (id: string, input: LiteratureWorkInput) =>
 export const createLiteratureVolume = (workId: string, title: string, sortOrder: number) =>
   http.post<{ id: string }, { id: string }>(`/v1/literature/works/${workId}/volumes`, { title, sortOrder });
 
+export const updateLiteratureVolume = (id: string, title: string, sortOrder: number) =>
+  http.put<void, void>(`/v1/literature/volumes/${id}`, { title, sortOrder });
+
 export const createLiteratureChapter = (workId: string, volumeId: string, title: string, sortOrder: number, content = '') =>
   http.post<{ id: string }, { id: string }>(`/v1/literature/works/${workId}/chapters`, { volumeId, title, sortOrder, content });
 
@@ -137,3 +140,54 @@ export const getLiteratureProgress = (workId: string) =>
 
 export const saveLiteratureProgress = (workId: string, chapterId: string, position: number) =>
   http.post<void, void>('/v1/literature/progress', { workId, chapterId, position });
+
+export interface LiteratureComment {
+  id: string;
+  workId: string;
+  chapterId: string | null;
+  chapterTitle: string | null;
+  userId: string;
+  userName: string;
+  userAvatar: string | null;
+  parentId: string | null;
+  rootId: string | null;
+  content: string;
+  likeCount: number;
+  replyCount: number;
+  isLiked: boolean;
+  isTop: boolean;
+  status: number;
+  createdAt: string;
+}
+
+export interface LiteratureCommentQuery {
+  workId: string;
+  chapterId?: string;
+  rootId?: string;
+  sort?: string;
+  pageIndex: number;
+  pageSize: number;
+}
+
+export interface CreateLiteratureCommentInput {
+  workId: string;
+  chapterId?: string;
+  parentId?: string;
+  content: string;
+}
+
+export const getLiteratureComments = (params: LiteratureCommentQuery) =>
+  http.get<PageResult<LiteratureComment>, PageResult<LiteratureComment>>('/v1/literature/comments', { params });
+
+export const createLiteratureComment = (input: CreateLiteratureCommentInput) =>
+  http.post<string, string>('/v1/literature/comments', input);
+
+export const likeLiteratureComment = (id: string) =>
+  http.post<void, void>(`/v1/literature/comments/${id}/like`);
+
+export const unlikeLiteratureComment = (id: string) =>
+  http.delete<void, void>(`/v1/literature/comments/${id}/like`);
+
+export const deleteLiteratureComment = (id: string) =>
+  http.delete<void, void>(`/v1/literature/comments/${id}`);
+

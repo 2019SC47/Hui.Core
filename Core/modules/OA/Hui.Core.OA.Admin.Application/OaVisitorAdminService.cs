@@ -1,3 +1,4 @@
+using Hui.Core;
 using Hui.Core.OA.Entities;
 using Hui.Core.Paging;
 using Hui.Core.System.Entities;
@@ -43,13 +44,29 @@ public sealed class OaVisitorAdminService(
                 ApprovedAt = request.ApprovedAt,
                 CanceledAt = request.CanceledAt,
                 ArrivedAt = request.ArrivedAt,
+                ArrivedByUserId = request.ArrivedByUserId,
                 LeftAt = request.LeftAt,
+                LeftByUserId = request.LeftByUserId,
                 Revision = request.Revision,
                 CreatedAt = request.CreatedAt,
                 ApplicantUserId = request.ApplicantUserId,
                 EmployeeId = request.EmployeeId,
                 DepartmentId = request.DepartmentId
             }).ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var userIds = rows.SelectMany(x => new[] { x.ArrivedByUserId, x.LeftByUserId })
+            .Where(x => x.HasValue).Select(x => x!.Value).Distinct().ToArray();
+        if (userIds.Length > 0)
+        {
+            var users = await db.Queryable<SUser>().LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+                .Where((user, info) => userIds.Contains(user.Id))
+                .Select((user, info) => new { user.Id, info.Name, info.Nickname, user.LoginName, user.Account }).ToListAsync();
+            var names = users.ToDictionary(x => x.Id, x => UserDisplayNames.ForAdmin(x.Name, x.Nickname, x.LoginName, x.Account));
+            foreach (var row in rows)
+            {
+                row.ArrivedByName = row.ArrivedByUserId.HasValue ? names.GetValueOrDefault(row.ArrivedByUserId.Value) : null;
+                row.LeftByName = row.LeftByUserId.HasValue ? names.GetValueOrDefault(row.LeftByUserId.Value) : null;
+            }
+        }
         return new(rows, total.Value, input.PageIndex, input.PageSize);
     }
 

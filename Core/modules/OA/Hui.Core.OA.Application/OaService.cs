@@ -1,3 +1,4 @@
+using Hui.Core;
 using Hui.Core.Identifiers;
 using Hui.Core.OA.Entities;
 using Hui.Core.Paging;
@@ -236,6 +237,8 @@ public sealed class OaService(
 
         RefAsync<int> total = 0;
         var items = await query.ToPageListAsync(input.PageIndex, input.PageSize, total);
+        var names = await GetMeetingUserNamesAsync(items.Select(x => x.OrganizerUserId).Distinct().ToArray());
+        foreach (var item in items) item.OrganizerName = names.GetValueOrDefault(item.OrganizerUserId);
         return new PageResult<OaMeetingDto>(items, total.Value, input.PageIndex, input.PageSize);
     }
 
@@ -274,7 +277,19 @@ public sealed class OaService(
                 MemberType = x.MemberType,
                 AttendanceStatus = x.AttendanceStatus
             }).ToListAsync();
+        var names = await GetMeetingUserNamesAsync(dto.Members.Select(x => x.UserId).Append(dto.OrganizerUserId).Distinct().ToArray());
+        dto.OrganizerName = names.GetValueOrDefault(dto.OrganizerUserId);
+        foreach (var member in dto.Members) member.UserName = names.GetValueOrDefault(member.UserId);
         return dto;
+    }
+
+    private async Task<Dictionary<Guid, string>> GetMeetingUserNamesAsync(Guid[] userIds)
+    {
+        if (userIds.Length == 0) return [];
+        var users = await db.Queryable<SUser>().LeftJoin<SUserInfo>((user, info) => user.Id == info.UserId)
+            .Where((user, info) => userIds.Contains(user.Id))
+            .Select((user, info) => new { user.Id, info.Name, info.Nickname, user.LoginName, user.Account }).ToListAsync();
+        return users.ToDictionary(x => x.Id, x => UserDisplayNames.ForPublic(x.Nickname, x.Name, x.LoginName, x.Account));
     }
 
     public async Task<Guid> SaveMeetingAsync(SaveOaMeetingInput input, Guid userId)

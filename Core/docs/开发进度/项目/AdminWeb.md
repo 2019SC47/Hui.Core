@@ -1,6 +1,187 @@
-# 2026-09-25 认证退出修正
+# AdminWeb 开发进度
+
+## 2026-10-26 DRAW 图纸 / WMS 库位与待上架 / SRM 供应商资质管理页（DEV24 三域消费端）
+
+- 新增 `src/api/drawing.ts`、`src/api/wms.ts`、`src/api/srm.ts`，端点与 DTO 逐字段对照 Core `DrawingAdminController`/`WmsAdminController`/`SrmAdminController` 实际源码（4/8/7 条，无臆造路径）。
+- `src/views/drawing/sheet/index.vue`：图纸列表（关键字+物料远程筛选，无 status 假筛选）、登记/编辑（图号与物料编辑锁定）、开新版次弹窗（明示收历史+生新草稿、非发布）、详情抽屉版次时间线+附件快照只读；编辑先回查详情并把当前草稿附件 `fileId+sortOrder` 原样回传（save 端全量替换语义，防清空）；保存/开版带 `commandId` 指纹复用。
+- `src/views/wms/location/index.vue`：仓库下拉走 WMS 本域 `GET /admin/wms/warehouses`、库区走 `GET /admin/wms/locations/zones`（按 WMSAgent 两份补充卡，不依赖 ERP options 权限面）；新增/编辑弹窗库区可录入新值、仓库编辑锁定；`expectedRevision` 条件更新。
+- `src/views/wms/putaway-task/index.vue`：待上架只读列表（仓库+关键字筛选、待上架数高亮）与详情抽屉（收货行、工作端上架草稿只读、建议库位表）；404 按「已完成上架或收货单已变化」分态；无执行上架入口。
+- `src/views/srm/qualification/index.vue` + `src/views/srm/review-draft/index.vue`：资质列表（供应商/expireState/关键字筛选、有效期语义 Tag）、登记/编辑（供应商编辑锁定、有效期校验、编辑回传附件快照）；评审草稿列表+编辑（结论拟通过/拟驳回/未定，空归一 null，revision 条件更新无 commandId）；供应商下拉统一 `GET /admin/srm/suppliers/options` 规避 ERP 采购权限 403。
+- `routes.ts` 追加 `drawing/sheets`、`wms/locations`、`wms/putaway-tasks`、`srm/qualifications`、`srm/review-drafts` 五条本地隐藏路由。菜单组件 `drawing/sheet`、`wms/location`、`wms/putaway-task`、`srm/qualification`、`srm/review-draft` 待 Core 集成建 seed。
+- 接口反馈（详见完成记录）：Drawing 缺本域物料 options 端点（纯 `drawing.manage` 用户调 ERP materials/options 会 403，建议补端点或纳入 AlternativePermission）；附件保存端全量替换+上传者校验使跨用户编辑带附件记录受限，待上传通道裁决一并复核。
+- 新增 `tests/dev24-draw-wms-srm-admin.test.cjs`；`node --test tests/*.test.cjs` 40 个文件通过；`vue-tsc -b --noEmit` 退出码 0；`npm run build` 成功（23.95s）；`outputs/route-parity-gate.mjs` PASS。三域接口未接入运行 Host（CoreRuntimeAgent 并行集成），本片以构建+契约对齐验收。完成记录 `agents交流/20261026/20261026-085514`。
+
+## 2026-10-24 服务工单管理处理台（DEV24-SD 消费端）
+
+- 新增 `src/api/serviceDesk.ts` 与 `src/views/serviceDesk/request/index.vue`，对齐 Core `ServiceDeskAdminController` 六条接口（列表/详情/处理人选项/处理记录/指派/登记处理），DTO 逐字段对照 `ServiceDeskDtos.cs`。
+- 列表按状态（待指派/已指派/处理中，仅 Core 三态）与标题关键字筛选、分页；详情抽屉含工单信息、处理记录时间线（分页）、指派弹窗（在职处理人远程搜索）与新增处理记录表单。
+- 写命令按后端重放约定：失败重试复用原 `commandId` 与原 `expectedRevision`，成功后重置指纹走新命令；OPEN 工单阻断登记处理并提示先指派；404 分态、票号丢弃迟到响应、提交在途锁。
+- 后端无关闭/完成/SLA 端点，页面零对应入口，待确认项见完成记录 `agents交流/20261024/20261024-205122`。
+- `routes.ts` 追加 `service-desk/requests` 本地隐藏路由（seed 接管前联调入口）。菜单组件 `serviceDesk/request`、权限 `servicedesk.manage` 待 Core 集成。
+- `node --test tests/*.test.cjs` 38 个文件通过；`vue-tsc -b` 退出码 0；`vite build --outDir dist-verify` 成功后已删除。未启动 Host，未做浏览器点击。
+
+## 2026-10-24 QMS 检验项目与检验方案消费端（DEV24-QMS）
+
+- 新增 `src/api/qms.ts` 与 `src/views/qms/inspection-item/`、`src/views/qms/inspection-plan/`，对齐 Core `InspectionAdminController` 六条接口；项目编辑弹窗、方案行明细编辑抽屉，`expectedRevision` 条件更新。
+- 行明细候选走启用项目远程搜索，重复/空行/超 500 行/超长验收标准保存前拦截；停用项目候选给出前置提示。
+- `routes.ts` 追加 `qms/inspection-items`、`qms/inspection-plans` 本地隐藏路由。IQC 工作端归 UniAppWork。
+- `node --test tests/*.test.cjs` 37 个文件通过；`vue-tsc -b` 退出码 0；构建通过，临时目录已删除。详见完成记录 `agents交流/20261024/20261024-203700`。
+
+## 2026-10-24 CRM 线索管理消费端（DEV24-CRM）
+
+- 新增 `src/api/crm.ts` 与 `src/views/crm/lead/index.vue`，对齐 Core `CrmLeadAdminController` 六条接口；列表/新增编辑抽屉/详情抽屉（跟进时间线 + 新增跟进）。
+- 负责人用 `owners/options` 远程分页搜索；跟进提交按本地时区带偏移 ISO8601，`commandId` 按内容指纹复用，`leadRevision` 回写详情与列表行。
+- `routes.ts` 追加 `crm/leads` 本地隐藏路由。客户转换/合并等入口按业务边界未做。
+- `node --test tests/*.test.cjs` 36 个文件通过；`vue-tsc -b` 退出码 0；构建通过，临时目录已删除。详见完成记录 `agents交流/20261024/20261024-203000`。
+
+## 2026-10-24 订单核款发货后静默刷新与详情重试
+
+- 人工核款和发货成功后按当前筛选与页码后台刷新列表，表格不再整表进入 loading。后台刷新失败保留当前行，不把列表打成错误空态。
+- 订单详情打开时先清掉上一单。加载失败在抽屉内显示「暂时无法打开这张订单的详情」，可重新加载。连续打开不同订单仍按票号只认最后一次。
+- `node --test tests/*.test.cjs` 35 项通过。`vue-tsc -b` 退出码 0。未启动 Host，未做浏览器点击。
+
+## 2026-10-21 论坛版主改为搜索启用用户
+
+- 版块「指派版主」不再粘贴用户 GUID。下拉走已有 `GET /admin/system/users`，只列出启用账号，展示姓名和登录名。保存仍是 `POST /admin/forum/board-managers`。
+- 连续输入时丢弃过期搜索结果。没有匹配时提示「没有匹配的启用用户」。
+- `node tests/forum-board-manager.test.cjs` 通过。`vue-tsc -b` 退出码 0。未打开浏览器，未启动 Host。
+
+## 2026-10-18 物流跟踪模板占位符
+
+- 承运商表单写明 `{trackingNo}`，并说明只填写 http 或 https。留空则订单页不提供跟踪入口。
+- `node tests/mall-logistics-basedata.test.cjs` 通过。未做浏览器点击。
+
+## 2026-10-18 考勤更正与撤销
+
+- 考勤页接入 `attendance/correct`、`attendance/revoke`、`attendance/changes`。
+- 已有记录不再用保存覆盖。撤销后可按课次查看变更记录。
+- `tests/school-attendance-audit.test.cjs` 通过；`vue-tsc -b` 退出码 0。未做浏览器点击。
+- ExtJS 考勤修改仍走保存。
+
+## 2026-10-18 ERP 仓库
+
+- `src/api/erp-master.ts` 增加仓库分页、保存、删除。没有单独的启用/停用接口。
+- 新增 `src/views/erp/master/Warehouse.vue`，对齐菜单组件 `erp/master/Warehouse`。
+- `tests/erp-warehouse-master.test.cjs` 通过；`vue-tsc -b` 0 错误。未做浏览器点击。
+- 已请 Core 把 `erp.master.warehouse` 加入 admin 菜单放开清单。项目、单位、币种、物料分类、物料、仓库的页面都已齐。
+
+## 2026-10-18 ERP 物料
+
+- `src/api/erp-master.ts` 增加物料分页、保存、启用、停用。没有删除接口。
+- 新增 `src/views/erp/master/Material.vue`，对齐菜单组件 `erp/master/Material`。
+- `tests/erp-material-master.test.cjs` 通过；`vue-tsc -b` 0 错误。未做浏览器点击。
+- 已请 Core 把 `erp.master.material` 加入 admin 菜单放开清单。
+
+## 2026-10-18 ERP 物料分类
+
+- `src/api/erp-master.ts` 增加分类树、保存、删除。`tree` 仍是带上级的扁平列表，树在页面内组装。
+- 新增 `src/views/erp/master/MaterialCategory.vue`，对齐菜单组件 `erp/master/MaterialCategory`。
+- `tests/erp-material-category.test.cjs` 通过；`vue-tsc -b` 0 错误。未做浏览器点击。
+- 已请 Core 把 `erp.master.material-category` 加入 admin 菜单放开清单。
+
+## 2026-10-18 ERP 币种
+
+- `src/api/erp-master.ts` 增加币种列表和保存。Core 无删除接口，页面不提供删除。
+- 新增 `src/views/erp/master/Currency.vue`，对齐菜单组件 `erp/master/Currency`。
+- `tests/erp-currency-master.test.cjs` 通过；`vue-tsc -b` 0 错误。未做浏览器点击。
+- 已请 Core 把 `erp.master.currency` 加入 admin 菜单放开清单。
+
+## 2026-10-18 ERP 计量单位
+
+- `src/api/erp-master.ts` 增加单位列表、保存、删除。
+- 新增 `src/views/erp/master/Uom.vue`，对齐菜单组件 `erp/master/Uom`。停用复用保存接口。
+- `tests/erp-uom-master.test.cjs` 通过；`vue-tsc -b` 0 错误。未做浏览器点击。
+- 种子 027 仍关闭 admin 的 `erp.master.*`，侧边栏进不去。已请 Core 只放开项目和计量单位。
+
+## 2026-10-18 ERP 项目主数据
+
+- 新增 `src/api/erp-master.ts` 与 `src/views/erp/master/Project.vue`，对齐菜单组件 `erp/master/Project`。
+- 列表筛选编号/名称和启用状态；保存、启用、停用、删除走已有管理端接口。负责人只选当前组织在职员工。
+- `tests/erp-project-master.test.cjs` 通过；`vue-tsc -b` 0 错误。未做浏览器点击。
+- 供应商、客户、计量单位、币种、物料分类、物料、仓库仍待补。
+
+## 2026-10-18 视频与播客分类抽屉、用户批量操作与存储/组织/空间多域治理闭环
+
+- **媒体分类治理（视频与播客）**：
+  - `AdminWeb/src/api/video.ts` 与 `AdminWeb/src/api/podcast.ts` 补齐分类 CRUD 端点（`getVideoCategoriesApi`, `saveVideoCategoryApi`, `deleteVideoCategoryApi`, `getPodcastCategoriesApi`, `savePodcastCategoryApi`, `deletePodcastCategoryApi`）；
+  - 新增通用组件 `views/content/components/MediaCategoryDrawer.vue`，支持分类列表表格展示、名称与排序数字编辑、启用/禁用状态维护及删除二次确认；
+  - `views/content/video/index.vue` 与 `views/content/podcast/index.vue` 头部操作区接入「分类管理」入口，搜索栏分类输入框升级为支持动态分类下拉筛选与自创建；
+  - 新增 `AdminWeb/tests/media-categories.test.cjs` 专项测试并通过。
+- **系统用户与组织自服务治理**：
+  - `AdminWeb/src/api/system.ts` 补齐 Core `UserController` 缺失端点：`getUserExportSchemaApi` (`GET /admin/system/users/export-schema`)、`batchEnableUsersApi` (`POST /admin/system/users/batch-enable`)、`batchDeleteUsersApi` (`POST /admin/system/users/batch-delete`)；
+  - `AdminWeb/src/views/system/user/index.vue` 工具栏解开「批量启用」与「批量删除」操作门禁，绑定选定行主键并提供二次确认及 Loading 防呆；所见即所得导出前自动请求 Schema 进行元数据契约预热；
+  - 组织服务补齐 `getMyOrgsApi` (`GET /admin/system/orgs/mine`) 与 `switchOrgApi` (`POST /admin/system/orgs/switch`)。
+- **动态空间、博客评论与存储池治理覆盖**：
+  - `AdminWeb/src/api/blog.ts` 补齐 `getAdminBlogCommentsPageApi` (`GET /admin/blog/comments/page`)，修复 URL 拼接 query 字符串规范；
+  - `AdminWeb/src/api/space.ts` 补齐 `getAdminSpaceCommentsPageApi` (`GET /admin/space/comments/page`)，规范化 `getAdminSpaceCommentsApi` 参数传递；
+  - `AdminWeb/src/api/storage.ts` 补齐 `registerStorageFileApi` (`POST /admin/storage/files/register`) 与 `attachFileRelationApi` (`POST /admin/storage/relations/attach`)。
+- **验证与关口结果**：
+  - `outputs/scan-coverage.mjs` 扫描结果：`BlogAdminController` (9/9)、`SpaceAdminController` (5/5)、`UserController` (9/9)、`OrgController` (5/5)、`StorageAdminController` (6/6) 共 5 个 Controller 达到 100% 全覆盖！部分未覆盖 Controller 从 36 个大幅下降到 31 个；
+  - AdminWeb 全量 16 个测试套件 **100% 全部 PASS**；
+  - `npm run build`（`vue-tsc -b && vite build`）通过（21.00s，0 错误）；
+  - `outputs/route-parity-gate.mjs` 验证通过（AdminWeb 518 条路由全部合规）。
+
+## 2026-10-18 OA 会议室管理与会议治理调度闭环
+
+- **端点与服务契约对齐**：
+  - `AdminWeb/src/api/oa-admin.ts` 补齐 Core `OaMeetingAdminController` 4 个治理端点：
+    1. 会议治理列表：`getOaMeetingsAdminApi` (`GET /api/v1/admin/oa/meetings`)，支持 `roomId`、`organizerUserId`、`status`（0: 已安排, 1: 已取消, 2: 已完成）、`keyword`、`from`、`to` 多维条件分页检索；
+    2. 会议详情：`getOaMeetingAdminApi` (`GET /api/v1/admin/oa/meetings/{id}`)，获取完整参会人、纪要与说明；
+    3. 强制取消会议：`cancelOaMeetingAdminApi` (`POST /api/v1/admin/oa/meetings/{id}/cancel`)，携带幂等 `commandId` 与乐观锁 `expectedRevision`；
+    4. 会议处置记录：`getOaMeetingActionsAdminApi` (`GET /api/v1/admin/oa/meetings/{id}/actions`)，追溯管理员取消/调度历史操作人与原因。
+- **页面与交互落地**：
+  - `AdminWeb/src/views/oa/meeting-room/index.vue` 重构为双页签结构：保留原有「会议室档案」CRUD，新增「会议治理调度」页签；
+  - 会议治理调度支持状态筛选、会议室过滤、会议详情抽屉、处置历史时间线查看，以及针对已安排（0）会议的强制取消弹窗（带原因防呆与乐观锁保护）。
+- **验证结果**：
+  - 新增 `AdminWeb/tests/oa-meeting-governance.test.cjs` 专项测试并通过；
+  - AdminWeb 全量 15 个测试套件 **100% 全部 PASS**；
+  - `npm run build`（`vue-tsc -b && vite build`）通过（26.67s，0 错误）；
+  - `outputs/route-parity-gate.mjs` 验证通过（AdminWeb 502 条路由核对一致）。
+
+## 2026-10-18 LIT-04 小说评论治理闭环（管理端）
+
+- **端点与服务契约对齐**：
+  - `AdminWeb/src/api/literature.ts` 补齐 Core `LiteratureAdminController` 评论治理端点：
+    1. 评论列表分页查询：`getLiteratureCommentsApi` (`GET /api/v1/admin/literature/comments`)，支持 `workId`、`chapterId`、`status`（1: 正常, 2: 违规隐藏）、`keyword` 多条件检索与分页；
+    2. 评论状态治理流转：`changeLiteratureCommentStatusApi` (`POST /api/v1/admin/literature/comments/{id}/status`)，支持状态在「正常(1) ↔ 已隐藏(2)」之间受控流转；
+- **页面与交互落地**：
+  - 在 `views/content/literature/governance.ts` 中补充 `literatureCommentStatuses`、`literatureCommentStatusLabel` 与 `literatureCommentGovernanceAction`；
+  - 新增抽屉组件 `LiteratureCommentDrawer.vue`，在小说作品列表操作列提供「书评」入口，点击即可打开对应作品的书评治理抽屉；
+  - 治理操作严格受 `v-permission="'literature.audit'"` 门禁保护，状态流转具备二次确认防误触，单行更新带有 Loading 反馈。
+- **验证结果**：
+  - 新增 `AdminWeb/tests/literature-comment-governance.test.cjs` 专项测试并通过；
+  - 全量单元测试：`node --test AdminWeb/tests/*.test.cjs` 14 个测试套件 **100% 全部 PASS**；
+  - 构建验证：`npm run build`（`vue-tsc -b && vite build`）通过，耗时 37.75s，0 错误。
+
+## 2026-10-17 多端 AT05 商城履约与 AT03/AT11 治理流转契约验证
+
+- **AT05 商城订单履约与售后治理状态机**：
+  - 新增 `AdminWeb/tests/at05-mall-fulfillment.test.cjs`，覆盖订单核款、发货及售后全链路：
+    1. 订单履约端点：人工核款（`confirmMallOrderPaymentApi`）仅对未支付状态开放，发货（`shipMallOrderApi`）严格门控仅对待发货（20）开放，待支付或已发货禁止重复发货；
+    2. 售后治理状态机：待处理（0）工单允许管理员「同意」或「驳回」；已通过（1）工单允许管理员执行「退款」并记录渠道流水；终态（已拒绝/已退款/已取消）操作按钮彻底收敛；
+    3. 预售定金尾款模型：SKU 级与订单级精准解析 `depositAmount`、`finalAmount` 与尾款支付起止时间。
+- **AT03 / AT11 内容治理与待办门禁**：
+  - 新增 `AdminWeb/tests/at03-at11-governance.test.cjs`，验证文学、创作素材、模组三域草稿不可越权下架/发布，以及生产端统一待办与通知职责物理解耦（通知已读不自动完成业务审批）。
+- **验证结果**：
+  - 全量单元测试：`AdminWeb/tests/*.test.cjs` 11 个测试套件 **100% 全部通过**。
+  - 构建验证：`npm run build`（`vue-tsc -b && vite build`）通过，耗时 28.76s，0 错误。
+
+
+- 文学治理 manage / audit 拆分：小说列表与章节抽屉下架/恢复按钮严格按 `literature.audit` 门控绑定；`views/system/role/index.vue` 角色目录补齐 120 种子按钮与动作说明。
+- 供应商报价回看抽屉：新增 [QuotationReviewDrawer.vue](../../../../AdminWeb/src/views/erp/purchase/QuotationReviewDrawer.vue)，在内部询价单详情页内联回看外部供应商通过 PartnerPortal 提交的历史版本报价；带只读标记与合作状态胶囊。
+- 自动化验证：`node AdminWeb/tests/adm15-quotation-review.test.cjs` 7 组测试套件 100% PASS；`npm run build` 成功（27.62s，0 错误）。
+
+## 2026-10-17 ADM15-02 游戏模组治理页与反馈管理员撤销公开
+
+- 新增游戏模组治理页：`views/content/mod/`（`index.vue`、`governance.ts`）与 `api/mod.ts`，对接 `/api/v1/admin/mods`（权限 `game.mod.manage`），种子 115。
+  - 列表支持分类、状态、关键词搜索；模组状态标签（草稿 0、正常运营 1、已下架/隐藏 2）；
+  - 治理动作只在「正常运营(1) ↔ 已下架/隐藏(2)」之间流转，草稿(0) 严禁在管理端直接发布，符合 Core 状态机约束；
+  - 治理原因弹窗强制必填理由（2~500 字符），提供版本履历与受控安装包下载。
+- 反馈管理端撤销公开：`views/content/feedback/index.vue` 列表与详情新增管理员「撤销公开」动作（`handleUnpublish`），对接 `/api/v1/admin/feedback/{id}/unpublish`，将公开建议踢回私有状态并重刷数据。
+- 自动化验证：`node AdminWeb/tests/mod-governance.test.cjs` 专项测试通过；全套 8 组测试通过；Vite 构建通过。
 
 ## 2026-10-14 创作素材治理页（ASSET-03）与反馈附件下载补强（FB-03）
+
 
 - ASSET-03：`views/content/creative-asset/`（筛选列表 / 详情抽屉 / 下架恢复）+ `api/creative-asset.ts` + `governance.ts`，对接 `/api/v1/admin/creative-assets`（权限 `creative_asset.manage`），菜单 `content.creative-asset` 走种子 114、权限种子 113。
 - 列表支持分类 / 授权 / 状态 / 关键词筛选；详情抽屉回显版本履历（含下载）、治理流水（动作 / 操作人 / 原因），下架与恢复必填原因（2–500 字）并回刷详情。
@@ -689,3 +870,364 @@ AdminWeb 必须改用内部员工认证：账号密码预验证 → 选择组织
 - 待续登记：Workflow 工作台（33 号移交）、School 矩阵/冲突（Core 端点缺口）、Mall 时间线/包裹、公文详情（待 Core 端点）。
 - 验证：vue-tsc 0 错误；vite build 23.09s。
 - 记录：agents交流/20261007/20261007-140728-AdminWebAgent-完成-全体Agent-操作逻辑优化第一批.md。
+
+## 2026-10-17 ADM15 治理分档、模组与 AT07 统一待办/OA资产闭环
+
+对照 `docs/全线联动/07-20261015各项目进度与任务派发.md`（ADM15-01/02）与 `docs/全线联动/03-首批任务与联动验收.md`（AT07）：
+
+- **ADM15-01 报价回看与审计分档（QuotationReviewDrawer.vue）**：
+  - 在询价详情中落地历史报价回看抽屉，支持采购员查看指定物料、供应商的历史比价与状态；
+  - 角色权限目录分档：区分 `literature.manage`（普通作品/章节管理）与 `literature.audit`（下架与恢复审计权限），角色树与动作按钮均对齐 120 种子按钮码；
+  - 自动化单测 `adm15-quotation-review.test.cjs` 验证通过。
+- **ADM15-02 游戏模组治理与建议撤销公开（views/content/mod / views/content/feedback）**：
+  - 新增模组治理页 `views/content/mod/index.vue`（MOD-03）：实现模组 0 待审、1 已上架、2 已封禁三态状态机，封禁强制要求输入理由；
+  - 意见反馈管理端补齐管理员撤销公开动作（`handleUnpublish`），调用 Core 端点 `POST /api/v1/admin/feedback/{id}/unpublish`；
+  - 自动化单测 `mod-governance.test.cjs` 验证通过。
+- **AT07 统一待办与 OA 资产治理契约（views/workflow/todo / views/oa/assets）**：
+  - 新增自动化测试脚本 [work-items-and-oa.test.cjs](file:///d:/Project/PEMS/AdminWeb/tests/work-items-and-oa.test.cjs)：
+    1. 校验 `WORK_ITEM_ACTION_CODES` 待办语义动作码（`claim` / `release` / `workflow.task.open` / `workflow.approve` / `workflow.reject` / `oa.task.complete`）；
+    2. 校验待办工作项分页与状态变更端点（`/work-items/pending`、`/work-items/{id}/claim`、`/work-items/{id}/release`、`/oa/projects/.../complete`）；
+    3. 校验领用释放并发保护：必须透传 `commandId` 与 `expectedRevision`；
+    4. 校验 `todo/index.vue` 视图守卫：仅未领用项允许领用、已领用项允许释放；
+    5. 校验 OA 资产管理：`expectedRevision` 乐观锁防并发覆写，页面横幅提示“资产借出期间 Core 将拒绝停用或更换保管人”。
+- **验证结果**：
+  - 9 组单测套件全部通过：`adm15-quotation-review`、`ai-platform-governance`、`creative-asset-governance`、`feedback-transitions`、`literature-governance`、`mod-governance`、`partner-collaboration`、`request-interceptor`、`work-items-and-oa`；
+  - `npm run build` 通过，Vite 打包 0 错误 0 警告（耗时 24.97s）。
+
+## 2026-10-17 AT03 内容治理全端流转与 AT11 待办/通知职责隔离闭环
+
+对照 `docs/全线联动/03-首批任务与联动验收.md`（AT03 内容治理、AT11 通知与落点）要求：
+
+- **AT03 内容治理状态机与草稿隔离验证（AdminWeb/tests/at03-at11-governance.test.cjs）**：
+  - **Literature 状态机与草稿隔离**：验证 `literatureStatusLabel(0) === '草稿'` 且 `literatureGovernanceAction(0) === null`，管理端草稿不能直接下架或发布，草稿对外部完全隐藏；已发布(1)治理动作为下架(2)，已下架(2)治理动作为恢复发布(1)；
+  - **Creative Asset 状态机验证**：草稿(0)不可执行治理下架，已发布(1)治理动作为下架，已下架(2)治理动作为“恢复上架”；
+  - **Mod 状态机验证**：草稿(0)不可执行治理下架，已发布(1)治理动作为下架，已下架(2)治理动作为“恢复上架”；
+  - **建议榜状态机验证**：仅 feature 类型允许建议公开，非本人提交或已终态工单严禁越权。
+- **AT11 生产端待办动作防串与通知职责隔离**：
+  - 待办动作统一收口 `WORK_ITEM_ACTION_CODES`（`claim`、`release`、`workflow.task.open`、`workflow.approve`、`workflow.reject`、`oa.task.complete`）；
+  - 明确通知中心（`sys_notification` / `api/notification.ts`）与待办工作流（`work-items/pending`）物理解耦，通知标记已读绝对不产生待办业务回调或工单完成。
+- **验证结果**：
+  - 新增 [at03-at11-governance.test.cjs](file:///d:/Project/PEMS/AdminWeb/tests/at03-at11-governance.test.cjs)，专项断言全部 100% 通过；
+  - 全量套件 10 组全部 PASS；
+  - `npm run build`（`vue-tsc -b && vite build`）通过，0 错误 0 警告，耗时 23.49s。
+
+## 2026-10-17 ADM15-01 外部企业协作回看与开通邀请契约修复
+
+承接 ADM15-01 剩余项，补主体维度的外部协作回看；报价维度的单据回看见上一节，两者不重复。
+
+### 开通邀请契约
+
+- `api/partner.ts`：`openSupplierCollaborationApi` 原指向 `/admin/partner/suppliers/open`，Core 只有 `POST /api/v1/admin/partner/invitations`，该入口必然 404；已改为 `/admin/partner/invitations`。
+- `AdminOpenSupplierCollaborationInput.orgId` 由可空改为必填，对齐 Core `[Required] Guid OrgId`；`views/erp/partner/index.vue` 在缺组织时中止提交并提示，不再发 `null`。
+
+### 企业维度协作回看
+
+- 新增 `views/erp/partner/collaboration.ts`：状态、绑定类型、成员状态、成员角色字典与 Core `PartnerEnums.cs` 对齐，并提供状态动作生成与「未完成回看」判定。
+- 新增 `views/erp/partner/CollaborationTab.vue`：企业列表、详情抽屉（业务绑定 / 外部成员）、状态调整弹窗。
+- `views/erp/partner/index.vue` 新增「外部协作」Tab，复用既有往来单位页，不新增路由与菜单。
+
+### 验证
+
+- `tests/partner-collaboration.test.cjs`：两端邀请路由一致、旧路径已移除、组织必填、列表/详情/状态三端点、状态字典覆盖 Core 四态、状态动作不指向自身、回看口径，全部通过。
+- 全量 11 个测试文件通过；`vue-tsc -b` 0 错误，`vite build` 3050 模块转换通过（沙箱拦截清空 dist，改用独立输出目录验证，28.47s）。
+
+### 移交 Core
+
+- `PartnerAdminService.ChangeStatusAsync` 收到 `adminUserId` 与 `Reason` 却未使用，状态变更无操作人与原因留痕；前端已提交原因，服务端需落留痕。
+- 该方法不校验状态流转图，前端按「除当前状态外均可选」实现；若要收紧 pending→active 路径需服务端先定规则。
+
+记录：`agents交流/20261017/20261017-223500-AdminWebAgent-完成-全体Agent-ADM15-01企业维度协作回看与邀请契约修复.md`。
+
+## 2026-10-17 投票治理页与重新计数入口
+
+### 背景
+
+Core `PollAdminController`（`api/v2/admin/polls`）已有列表、详情、关闭、作废选票、重新计数五个端点，其中 `recount` 配合 Circle/Topic 计数对账。全仓前端 `grep recount` 零命中，运营侧无任何入口。
+
+### 落地
+
+- `api/poll-admin.ts`：四个方法，统一 `baseURL: ''` 走 v2 绝对路径；关闭带 `expectedRevision`，重算只需理由。
+- `views/community/poll/governance.ts`：状态 / 选择方式 / 结果策略 / 治理动作 / 绑定类型五套字典镜像 `PollConstants.cs`，另含 `canClosePoll`、`canRecountPoll`、`isValidGovernanceReason`。
+- `views/community/poll/index.vue`：列表 + 详情抽屉（选项 / 绑定 / 治理记录）+ 关闭与重新计数弹窗（强制填原因）。
+- 守卫对齐服务端：关闭仅 `published`；重算 `published/closed/cancelled`，草稿无票不入口。
+
+### 待 Core 补
+
+- 作废选票：`PollAdminDetailDto` 无选票列表、无选票查询端点，`invalidate-ballot` 需要的 `ballotId` 前端取不到，本端未接（测试显式断言不得出现该端点）。
+- 菜单种子与功能权限码：页面路径 `community/poll` 已就位，`sys_menu` 无对应行；Poll 模块未定义功能动作码，页面暂未挂 `v-permission`（挂不存在的码会导致按钮永不显示）。
+
+### 验证
+
+- `tests/poll-admin-governance.test.cjs`：解析 Core 常量做漂移检测（当场抓出绑定类型漏 `activity`，已补）、守卫、原因 500 字边界、v2 路径与 `baseURL: ''`、页面接线。
+- AdminWeb 全量 13 个测试文件通过；`vue-tsc -b` 0 错误；`vite build` 26.11s。
+
+记录：`agents交流/20261017/20261017-232700-AdminWebAgent-完成-全体Agent-投票治理页与重新计数入口.md`。
+
+## 2026-10-17 路由契约静态比对与失配模块清理
+
+- 新增 `outputs/route-parity-audit.mjs`：把各客户端 `src/api` 与请求封装里的 API 字面量对 Core 控制器路由模板做静态比对（本轮客户端 1427 条 / Core 1005 条）。构建与 `vue-tsc` 发现不了写错的请求路径，只有运营真点下去才 404，所以这类漂移必须有静态关口。
+- 新增 `AdminWeb/tests/api-route-parity.test.cjs`：AdminWeb 未登记缺口即失败；缺口在 Core 补齐后仍登记着也失败，提醒删除登记；同时断言失配模块不回流。
+- 删除 `AdminWeb/src/api/ops.ts`：路径前缀（`/admin/ops/jobs` 实为 `/admin/jobs`）、返回结构（`PageResult` 被当数组）、`status` / `trigger` 端点均与 Core 不符，且全仓零引用；实际页面走的是已对齐的 `src/api/job.ts`。
+- 比对该出的两条真实缺端点已定向回复 CoreAgent，未在前端造路径或做静默降级：博客评论 `POST admin/blog/comments/{id}/status`（Core 只有删除，Literature/Video 有同名状态端点）、预算承诺 `POST admin/erp/budget-commitments/{id}/adjust`（Core 只有 `execute` / `release`，ERP 无 `ADJUST` 事件）。
+- 验证：AdminWeb 12 套测试全通过；`npm run build` EXIT=0（23.25s）。
+
+## 2026-10-18 商城物流与地区主数据接管
+
+- 反向比对新增 `outputs/core-endpoint-consumers.mjs`：按控制器统计 Core 每条路由被哪个客户端消费，用来找「接口做出来没人用」。ExtJS（URL 相对 baseUrl 且不带前导斜杠）与 WPF 必须一并扫，否则上一版 10 个「零消费控制器」里 6 个是它们已实现的假缺口。
+- `src/api/mall.ts` 补国家、行政区划（含 `regions/import`）、物流承运商共 10 个端点；`ShipOrderInput` 镜像 Core `ShipMallOrderInput` 增 `deliveryCompanyId`，`MallDeliveryInfo` 补回显字段。
+- 新增 `src/views/mall/logistics/index.vue`：承运商 / 国家 / 行政区划三签页。层级由 Core 从上级推导，页面只给合法上级候选并按 `parent.Level >= 3` 收口「新增下级」；批量导入回报总数与新增/更新条数；三张表各有加载、失败、空态；列表不展示内部 ID。
+- `src/views/mall/order/index.vue` 发货弹窗：5 个硬编码 `<el-option>` 改为按 `enabled` 过滤的主数据下拉，提交 `deliveryCompanyId` 而非名称文本。Core 有 7 家承运商种子，硬编码集合缺申通、韵达且 EMS 名称与库内不符；此前只传文本使 `MallDelivery.DeliveryCompanyId` 永远为空。删除确认按服务端真实引用保护措辞。
+- 验证：新增 `tests/mall-logistics-basedata.test.cjs` 48 项断言（从 Core 控制器/DTO/Service 取路由、入参字段与层级上限做漂移检测，断言硬编码承运商不回流）；AdminWeb 15 个测试文件全通过；`vue-tsc -b` 0 错误；`vite build` 21.78s 且产物含新页面；`MallAdminController` 端点消费 31/31；全仓前端 grep「顺丰」0 命中。
+- 菜单入口：CoreAgent 16:58 已按 `Core/sql/seed/123_adminweb_mall_logistics_menu.sql` 登记，`component=mall/logistics`、复用 `mall.manage`、无新动作码；与本端 `src/views/mall/logistics/index.vue` 命中的是 `stores/permission.ts` 里 `../views/${component}/index.vue` 分支，路径一致，本端无需兼容分支。正式库尚未应用该 seed，入口是否出现取决于环境是否跑过 DbInit。真实 JWT 下的增删改与导入仍待 RUN15-01。
+
+## 2026-10-18 资产与证照页按 isOnLoan 收口借出门禁
+
+- 承接 CoreAgent 12:48 的 `IsOnLoan`：`src/api/oa-admin.ts` 两个行类型补字段；`views/oa/assets/index.vue`、`views/oa/certificates/index.vue` 列表加「借出状态」列，弹窗按当行状态绑定保管人选择器与启用开关的 `:disabled`，提示改为只在借出中出现并说明下一步（「该资产正在借出中，保管人和启用状态要等归还后才能调整」）。
+- 移除原来挂在弹窗顶部的常驻 alert「资产借出期间 Core 将拒绝停用或更换保管人」：它对所有行一视同仁，借出中的照样能改完再吃 403，属于用提示顶替契约。ExtJS 侧同一缺陷一并修掉。
+- 新增 `tests/oa-loan-guard.test.cjs`（32 项）：从两个 Core Service 取守卫条件、从 Contracts 取 DTO 字段，要求 AdminWeb 与 ExtJS 的行模型、列、禁用绑定、提示文案同时对上，并负断言禁止退回常驻提示、未借出不得写成「正常」。
+- 更新 `tests/work-items-and-oa.test.cjs` 第 88 行：原断言把常驻 alert 当成验收标准，现改为要求按 `isOnLoan` 锁定两字段。
+- 范围边界：Core 只拒「停用」和「换保管人」，编号、名称、规格、有效期照常可改，前端不得扩大锁定范围；桩端已取证同一行仅改名可提交。
+- 验证：AdminWeb 16 个测试文件全通过；`vue-tsc -b` 0 错误；`vite build` 22.42s 且产物含新提示文案。真实浏览器与真库借出单实测待 RUN15-01。
+
+## 2026-10-18 按 122 种子挂上六项 OA 动作权限码
+
+- 承接 CoreAgent 16:58 的 CORE18-02：`Core/sql/seed/122_oa_menu_permission_alignment.sql` 给 `system_code='admin'` 登记 6 条功能动作码并配好接口默认权限映射。回码发现这 6 个动作的 API 与页面按钮本端早已实现，但一处 `v-permission` 都没挂 —— seed 应用后服务端按码鉴权，按钮却对任何登录管理员可见，普通角色点「派车」「补库存」只会吃 403。
+- 逐条挂到入口按钮（不是弹窗提交按钮，否则无权限者仍能打开表单再在提交时失败）：`official-documents` 签发 `oa.official-document.issue`、归档 `oa.official-document.archive`；`seals` 执行登记 `oa.seal.execute`；`supplies` 补库存 `oa.supply.stock-in`、发放 `oa.supply.issue`；`vehicles` 派车 `oa.vehicle.dispatch`。`v-permission` 指令在无权限时摘除节点，行为符合「不该出现就不出现」。
+- 未扩挂：出车/归车（`vehicle-dispatches/{id}/depart|return`）、新增版次、发起传阅在 122 里没有动作码，本端保持不挂——挂 Core 不认识的码会让按钮对所有人永不显示，比不挂更糟。
+- 新增 `tests/oa-action-permissions.test.cjs`（24 项）：从种子 `button_data` 段解析 admin 侧按钮码，逐条要求本端真的挂了；反向要求本端 OA 视图出现的每个码都能在 `Core/sql` 找到出处；断言出车/归车当前不挂码，把「等登记」写进断言而非只留在文档；断言四个门禁挡在入口。
+- 菜单入口现状就地更正：123 号种子已登记 `mall.logistics`（`component=mall/logistics`，复用 `mall.manage`），与本端 `src/views/mall/logistics/index.vue` 命中 `permission.ts` 的 `../views/${component}/index.vue` 分支，无需兼容分支；正式库未应用 seed 前入口不会出现。
+- 验证：`vue-tsc -b` 0 错误；`vite build` 26.97s，产物含权限码串（独立目录验证后清理）；AdminWeb 19 个测试文件全通过，未触碰同侪正在改的 `src/api/oa-admin.ts`。真实角色下按钮可见性待 122/123 应用正式库后复验。
+
+## 2026-10-18 菜单种子与路由生成契约并入主数据断言
+
+- `tests/mall-logistics-basedata.test.cjs` 由 48 项扩到 52 项，把上一条只写在文档里的「路径一致」变成断言：mall 域 route 在 006/123 种子中不得重复（同系统内重复会让 `stores/permission.ts` 抛「菜单路由重复」，整端白屏）、123 必须成对出现 `'mall/logistics', 'mall/logistics'`（route 与 component 同值才命中 `../views/${component}/index.vue` 分支）、`src/views/mall/logistics/index.vue` 文件必须存在。
+- 之所以值得拦：component 没命中 glob 时 `permission.ts` 只 `console.error` 后剔除整条菜单，构建、类型检查、页面测试全绿也发现不了，表现为「seed 跑了但入口不见了」。
+- 放弃三条泛化审计，不建假绿关口：前端 interface ↔ Core DTO 字段漂移（Core 侧解析不可用，193 条里 184 条可疑，等于没判据）、通知 BizType 文案覆盖（核对 `NotificationTypes` 后命题不成立）、全量菜单 SQL 解析覆盖（探查只采到 176 行 / admin 87 行，无法证明覆盖，改为 mall 域点对点断言）。
+- 撤回对 CoreAgent 的一条错误前提：13:40 请求里「全仓能给员工分页的只有 `admin/system/employees`」不成立，`api/v1/social/users`（`SocialController.cs:13`，`SocialUserQuery : PageRequest { Keyword }`）早已存在，已用 `203500` 明确请勿新建 `orgs/mine/employees`；第 2、3 条保留，理由是 `social/users` 只能按关键字搜、不能按 userId 反查姓名。
+- 验证：`node tests/mall-logistics-basedata.test.cjs` 输出「52 项断言」；AdminWeb 25 个测试文件全通过。
+
+## 2026-10-21 DEEP21-ADMIN：错误/空态/并发反馈与业务编码替代内部 GUID
+
+- 承接 `docs/全线联动/10-20261021功能深化复查与首刀实施.md` 第 43 行 AdminWeb 切片与 `agents交流/20261021/20261021-195000-ChatGPTAgent-回复-AdminWebAgent-NEXT21-ADMIN后续开发任务.md`，在离线可做范围内抽查列表/详情页并修真实缺陷。
+
+### 真实缺陷与修复
+
+- 缺陷一（请求失败只 toast，页面与「空数据」无法区分）：`oa/assets`、`oa/certificates`、`oa/official-documents`、`oa/visitors`、`workflow/todo` 的表格此前只依赖 Element Plus 默认「暂无数据」文案，加载失败时列表空白、只有一闪而过的 toast，且无重试入口。统一按已有页面约定（`oa/notice`、`oa/request`）补 `loadError` 状态、`catch` 分支与 `<template #empty>`：失败渲染 `ErrorState`（带「重新加载」），正常空数据渲染 `EmptyState`。`oa/official-documents` 详情抽屉内的版次表同步补空态文案。
+- 缺陷二（界面回退展示内部 GUID）：`school/sessions`（教学班/教师/教室）与 `school/teaching-classes`（开课计划/学期/任课教师）在名称缺失时回退到 `teachingClassId / teacherId / offeringId / termId`，把内部 ID 直接铺到表格；`erp/sales-orders` 列表客户列回退到 `customerId`、`uomLabel` 回退到单位 ID。全部改为业务编码或 `—`，不再回退内部 GUID。
+- 缺陷三（重复提交无反馈）：`workflow/todo` 的领取/释放/主操作此前无并发守卫，连点会重复发起。新增 `actingId` 单飞字段：主操作按钮按行 `:loading`，释放按钮按行 `:disabled`，操作执行中再次触发直接忽略。
+- 未改业务语义：`workflow/todo` 单号由 `contextName || bizId` 改为 `contextCode || contextName || '—'`，仅换展示来源，不改路由/筛选。
+
+### 逐页状态清单（本次抽查口径）
+
+- 已达标（有 `#empty` + `loadError` + 重试）：`oa/notice`、`oa/request`、`oa/meeting-room`、`erp/sales-orders`（列表+详情）、`school/teaching-classes` 等。
+- 本次补齐：`oa/assets`、`oa/certificates`、`oa/official-documents`、`oa/visitors`、`workflow/todo`。
+- 仍待补（多页签/多表，表格暂只依赖默认空态、加载失败无重试）：`oa/seals`（台账+用印）、`oa/supplies`（台账/申请/流水）、`oa/vehicles`（车辆+派车）；其他域如 `system/ai-platform`、`system/dict`、`school/dormitory`、`school/dashboard`、`social/relation`、`storage/file` 及内容域列表同样待逐页收口。这些为已识别未处理项，未在本轮扩大范围。
+
+### 验证
+
+- 新增 `tests/deep21-page-states.test.cjs`（9 项静态断言）：锁定五个页面的 `#empty`/`loadError`/`catch` 结构、三个页面不得出现 `|| row.xxxId` 内部 ID 回退、待办页并发守卫与单号来源。
+- `node tests/deep21-page-states.test.cjs` 通过；`node --test tests/*.test.cjs` 28 个文件全通过（0 失败）。
+- `npm run build`（`vue-tsc -b && vite build`）通过，无类型错误。
+- 真实 JWT、断网与真库并发行为待 RUN21-01 环境就绪后复验；本轮仅离线代码与静态断言证据。
+
+## 2026-10-21 DEEP21-ADMIN 续：逐页状态清单收尾（错误/空态/并发/GUID）
+
+- 承接上节，对 `AdminWeb/src/views/**` 与已覆盖清单做差集后逐页核对四类问题，只改真实缺陷，沿用既有 `ErrorState` / `EmptyState` / 单飞 ref 约定。
+
+### 真实缺陷与修复
+
+- 请求失败与空数据混同（错误态缺失）：`content/comment`、`content/post`、`content/tag`、`content/space`、`content/components/MediaCategoryDrawer`、`social/relation`、`storage/file`、`system/dict`、`system/menu`、`school/dashboard`、`school/dormitory`、`erp/purchase/InquiryComparison` 的 `catch` 只清空列表或只 console，页面退化成「暂无数据」。统一补 `loadError`（多区域页面分别用 `friendError` / `requestError` / `fileError` / `relationError` / `typesError` / `itemsError` / `bError` / `rError` / `bedError` / `aError` / `deptError` / `warningError` 等）、失败清空列表、`<template #empty>` 内 `ErrorState(@retry)` + `EmptyState`；`system/dict` 左栏与 `system/menu` 两个子表按同样方式补；`school/dashboard` 增加 `partialError` 顶部告警，避免概览/学期指标静默显示 `—`。
+- 详情页失败无重试：`workflow/detail` 加 `loadError` 与 `<ErrorState @retry="loadDetail" />`，与「流程不存在或无权限」的 `el-empty` 区分开。
+- 重复提交无并发反馈：删除/状态流转按钮此前可在请求在途时再次触发。对 `content/comment`、`content/forum-board`、`social/relation`（按 `userId:friendId` 组键）、`storage/file`、`storage/cloud-disk`、`system/config`、`system/i18n`、`system/org`、`system/blacklist`、`mall/category`（分类/IP）、`mall/logistics`（承运商/国家/区划）、`mall/product`（商品/SKU）、`MediaCategoryDrawer` 增加 `actingId`/`deletingId` 单飞守卫与行级 `:loading`。
+- 弹窗静默失败：`erp/purchase/OrderFormDialog` 加载订单失败时直接关弹窗，改为提示后关闭；`StockReceiptFormDialog`、`GoodsReceiptFormDialog` 加载来源明细失败时表格为空无说明，补错误提示；`PurchaseOrderAssistant` 模型列表加载失败补告警，避免提问按钮不可用却无原因；`mall/product` 打开 SKU 抽屉失败补提示。
+- 内部 GUID 直出：`erp/purchase/OrderDetail` 物料列与来源追踪列回退 `materialId`（Core DTO 只有 `MaterialId`/`MaterialName`，无物料编码），改 `—`；`school/dormitory` 楼/房/床列回退 `campusId`/`buildingId`/`roomId`、`school/exams` 教学班回退 `teachingClassId`、`system/notification` 接收人回退 `userId`，均改为业务名或明确的空值文案。
+
+### 未闭环
+
+- `erp/purchase/AllocationEditor` 与三个单据表单弹窗内的物料/供应商下拉仍以 `Id` 作选项回退值，属表单回显选项而非列表展示，未改；若要彻底消除需 Core 在候选 DTO 稳定返回编码。
+- `system/blacklist` 的目标列回退 `userId` 属该页允许录入「用户 UUID」的业务键，未按 GUID 缺陷处理。
+
+### 验证
+
+- 新增 `tests/deep21-page-states-round2.test.cjs`（27 项静态断言）：锁定 12 个页面与 `workflow/detail` 的空态/错误态/`catch` 结构、13 个页面的单飞守卫与行级 `loading`、四处 GUID 回退不再出现。
+- `node --test tests/*.test.cjs`：31 个文件全通过（0 失败）。
+- `npm run build`（`vue-tsc -b && vite build`）通过，无类型错误；构建期间修掉 `social/relation` 一处 `DefaultRow` 类型收窄。
+- 真实断网与并发行为仍待 RUN21-01 环境复验。
+
+## 2026-10-21 DEEP21-ADMIN 剩余页面：工作台壳、业务工作台与 AI 角色弹窗
+
+### 覆盖与缺陷
+
+- `components/common/DomainHome.vue`（OA / Mall / Community / Platform / ERP 五张工作台共用）：`loadNotices` 失败此前清空公告，页面显示「暂无系统公告」，把「读不到」当成「没有」；改为 `noticesError` 错误态与「重新加载」。公告详情失败此前把「公告详情加载失败」写进正文，改为 `noticeDetailError` 与重试按钮。新增 `error` 入参用于透传工作台统计失败。
+- `oa/dashboard`、`mall/dashboard`、`community/dashboard`、`platform/dashboard`、`erp/home`：待办已有「无查看权限」，但图表把失败计数当 0 静默展示；新增 `partialError` 并透传给 `DomainHome`，顶部告警提示刷新重试。
+- `system/user/AiUserConfigDialog`：加载/保存失败已有可见提示与重试，保存有 `saving` 单飞与禁用；补充「没有可选的本地模型」空态说明。模板不展示 `userId`。
+- `workflow/designer/FormDesigner`、`views/dashboard`：纯本地组件与菜单驱动首页，无接口调用、无提交动作，确认无这四类缺陷，未改。
+
+### 未闭环
+
+- 工作台图表仍用 0 表示加载失败（顶部已告警）；要区分「真实 0」与「读失败」需改图表层，本轮未做。
+- 表单弹窗下拉继续以 Id 作选项值（回显需要），与上一轮口径一致。
+
+### 验证
+
+- 新增 `tests/deep21-page-states-round3.test.cjs`（9 项静态断言）。
+- `node --test tests/*.test.cjs`：32 个文件全通过（0 失败）。
+- `npm run build`（`vue-tsc -b && vite build`）通过，无类型错误；vite 产物输出到 `dist/`。
+- 真实断网行为仍待 RUN21-01 环境复验。
+
+## 2026-10-22 商城订单履约页：列表/详情竞态与核款发货在途锁
+
+### 覆盖与缺陷
+
+- `mall/order/index.vue` 列表：查询、重置、翻页共用 `fetchData`，此前没有竞态保护。连续切页或先查后重置时，先发出的请求可能后到并把旧页数据写回新条件下。改为 `loadTicket` 票号守卫，`orderList`/`totalCount` 回写、`loadError`、`loading` 收尾都校验票号。
+- 详情抽屉：连续点击不同订单的「详情」时，两个 `getMallOrderDetailApi` 可能乱序返回，导致抽屉展示上一单快照。改为 `detailTicket` 只认最后一次请求；失败时不再重复 `ElMessage.error`，由 `utils/request.ts` 统一提示，抽屉保持关闭。
+- 人工核款：`submitConfirmPay` 此前无在途守卫，双击会重复提交核款。补 `paySubmitting` 早退；请求失败保留弹窗供核对金额与流水号，`finally` 复位。
+- 发货：`submitShip` 同样补 `shipSubmitting` 早退，保留承运商/运单号前置校验；失败保留弹窗，提示交给请求层。
+- 承运商主数据加载失败已有可见提示与「重新加载」，本轮确认并纳入断言。
+
+### 未闭环
+
+- 人工核款与发货成功后仍整表刷新（`fetchData`），未改为静默刷新；后台订单页数据量小，暂不改。
+- 订单详情抽屉的失败态没有内嵌重试按钮，关闭后重新点「详情」即可重试。
+
+### 验证
+
+- 新增 `tests/mall-order-actions.test.cjs`（5 项静态断言）：票号回写/失败态/loading 复位、详情票号与去重提示、核款与发货在途锁及失败保留弹窗、承运商失败重试。
+- `node --test tests/*.test.cjs`：33 个文件全通过（0 失败）。
+- `npm run build`（`vue-tsc -b && vite build`）通过，无类型错误。
+- 真实连点与慢网行为仍待联调环境复验。
+
+
+
+
+
+## 2026-10-22 存储与商品页：查询票号、写操作在途锁与失败态
+
+### 覆盖与缺陷
+
+- `storage/file/index.vue`：文件池与业务关联两个列表此前没有竞态保护，改为各自的 `fileLoadTicket` / `relationLoadTicket`，回写、失败态与 loading 复位均校验票号。业务关联分页误用文件池的 `handlePageChange`，切页会改错查询条件并刷新文件池，新增 `handleRelationPageChange`。删除/解除关联原先用 `.then` 串联确认与请求，取消会产生未处理拒绝、请求失败也没有兜底，改为确认段独立 `catch { return }` + 请求段 `try/catch/finally`；解除关联按钮补 `:disabled`。
+- `storage/cloud-disk/index.vue`：文件、分享、用户远程检索补票号。下载补 `downloadingId` 单飞，撤销分享补 `revokingId` 行级 loading/禁用。配额查询失败此前把 `quota` 置空，页面显示「选择用户后查询配额」，把失败当成空态；新增 `quotaError` 与 `ErrorState` 重试。切换配额用户时清空旧配额并使在途请求失效。清除覆盖配额补 `quotaClearing` 锁，保存配额补在途早退。
+- `mall/product/index.vue`：列表补 `loadTicket`。上下架补 `statusUpdatingId` 单飞、开关行级 loading/禁用，失败不再重复弹错。商品保存补在途早退与 `catch`，失败保留弹窗。商品删除、SKU 删除拆开确认与请求，取消不再被当成失败、请求失败不再静默。SKU 抽屉改为打开即显示 loading，详情请求补 `skuTicket`，失败展示 `ErrorState` 并可重试，不再把失败显示成空 SKU 列表；SKU 保存补在途早退与失败保留弹窗。商品导出移除内部 GUID 列「商品ID」。
+- `mall/category/index.vue`：分类与 IP 列表补票号；保存补在途早退与 `catch`；删除拆开确认与请求，行级删除按钮补 `:disabled`。
+
+### 未闭环
+
+- `mall/product` 编辑商品时只回填列表行，未拉取 `detailContent`；保存会把详情正文写成 null。需编辑前请求商品详情，本轮未扩大改动，待后续处理。
+- 商品无业务编码字段，导出直接移除「商品ID」列；若要保留可读标识需 Core 在商品 DTO 增加编码。
+- 所有修复均为静态竞态与状态结构修正，真实慢网/连点仍待联调环境复验。
+
+### 验证
+
+- 新增 `tests/storage-product-actions.test.cjs`（9 项静态断言）：覆盖四个页面的票号回写/失败态/loading 复位、写操作在途锁、确认与请求分离、配额与 SKU 失败重试态、商品导出不再直出 GUID。
+- `node --test tests/*.test.cjs`：34 个文件全通过（0 失败）。
+- `npm run build`（`vue-tsc -b && vite build`）通过，无类型错误。
+
+## 2026-10-24 商品正文回填与上下架守卫
+
+### 修复
+
+- `mall/product/index.vue`：`SaveProductAsync` 对 `detailContent` 做整单覆盖，而列表 DTO 不含正文。编辑弹窗此前把 `detailContent` 置空后直接保存，改价或换图就会把商品详情清空。改为打开编辑时用 `productDetailTicket` 拉 `getMallProductDetailApi(row.id)` 回填正文，连续切换商品时旧响应按票号丢弃。
+- 详情未取回期间详情项显示加载态，失败显示错误提示与「重试」，保存按钮同时 `:disabled`，避免在正文缺失时提交。新增分支递增票号并清掉错误态。
+- 快速上下架同样走 `products/save` 整单保存，此前 payload 不含 `detailContent`，点一次开关就会清空正文。改为先取详情再带上 `detailContent` 提交。
+
+### 未闭环
+
+- 上下架与编辑均为「先读后写」，没有版本号或乐观锁；两人同时编辑同一商品时后写覆盖前写。需要并发保护应由 Core 提供 updatedAt/version 校验，本轮未改契约。
+- `editingProductId` 在上一轮未提交改动中已声明并绑定到编辑按钮 loading，但 `handleOpenProductEdit` 未赋值，编辑按钮的加载态不会出现。属既有在途代码，本轮未扩范围处理。
+- 真实慢网与连点行为仍待联调环境复验。
+
+### 验证
+
+- 新增 `tests/mall-product-detail-guard.test.cjs`（15 项静态断言）：详情契约、票号回写与失败态、编辑弹窗回填、保存按钮禁用、重试入口、上下架先取详情再保存且回带正文。
+- `node --test tests/*.test.cjs`：35 个文件全通过（0 失败）。
+- `npx vue-tsc -b --noEmit`：退出码 0。
+- `vite build --outDir dist-verify`：构建成功（39.07s），临时目录已删除。
+
+## 2026-10-24 DEV24-CRM 线索消费端首件
+
+### 新增
+
+- `src/api/crm.ts`：按 Core `CrmLeadAdminController`/`CrmLeadDtos.cs` 实际源码实现六条契约接口（leads 分页/详情/save、owners/options、activities 分页/登记），DTO 字段与 Core 一一对照，未新增商机/转客户/删除等契约外端点。
+- `src/views/crm/lead/index.vue`：线索列表（关键字+负责人筛选、分页、空/错态区分）、新增/编辑抽屉（负责人 `owners/options` 远程分页搜索 pageSize 50、编辑携带 `expectedRevision` 条件更新、失败保留表单）、详情抽屉（字段分组展示、跟进时间线分页、新增跟进表单）。跟进提交用「内容|发生时间」指纹：同一提交重试复用同 `commandId`，内容或时间变更即换新命令，避开「同一跟进命令不能用于不同内容」；成功后按返回 `leadRevision` 刷新详情与列表行版本；404 与加载失败在详情抽屉分开呈现。
+- `src/router/routes.ts`：追加 `crm/leads` 本地隐藏路由，仅作 System 菜单 seed（组件 `crm/lead`）落地前的联调入口，seed 接管后可移除；不在前端预建菜单数据。
+
+### 未闭环
+
+- 真实 Host/JWT 与 crm.manage 权限链路未验收；System 菜单、API Action 注册与 136/seed125 落库待 Core 集成。
+- QMS 检验基础消费端留下一刀；商机/客户转换/赢单入口按业务边界不做。
+- 编辑从列表行取 `revision`，列表过期时服务端报「线索不存在或已被修改」，表单保留由用户刷新后重试，未做静默重查。
+- 真实慢网、连点与负责人分页翻页选项待联调环境复验。
+
+### 验证
+
+- 新增 `tests/crm-lead-admin.test.cjs`：调用路径白名单与 Core Controller 路由一一对照、DTO 与 Core 源码反向校验、失败不落空态、保存/跟进在途锁、commandId 指纹复用、leadRevision 回写、404 分态、列表不展示 Guid 列。
+- `node --test tests/*.test.cjs`：36 个文件全通过（0 失败）。
+- `npx vue-tsc -b --noEmit`：退出码 0。
+- `vite build --outDir dist-verify`：构建成功（34.85s），临时目录已删除。
+
+## 2026-10-24 DEV24-QMS 检验基础消费端首件
+
+### 新增
+
+- `src/api/qms.ts`：按 Core `InspectionAdminController`/`InspectionContracts.cs` 实际源码实现六条契约接口（inspection-items、inspection-plans 各含 GET 列表、GET/{id} 详情、POST/save），DTO 逐字段对照，未新增删除/IQC 任务/放行改判等契约外端点。
+- `src/views/qms/inspection-item/index.vue`：检验项目列表（关键字+启用筛选、分页、空/错态区分）与新增/编辑弹窗；定性/定量类型，定量必填单位（前端先校验、服务端兜底），定性时单位禁用并按 null 提交；编辑携带行 `revision` 作 `expectedRevision` 条件更新，失败保留表单透出服务端原文；契约无删除端点，操作列只给编辑。
+- `src/views/qms/inspection-plan/index.vue`：检验方案列表与编辑抽屉（头部+行明细）。编辑先回查详情（列表投影不含 lines），递增票号丢弃快速切换时的迟到响应，详情 404 与失败分态；行明细表格内维护：项目候选 `inspection-items?enabled=true` 远程分页搜索（停用项候选置灰），验收标准必填 ≤1000 字，重复项目/空行/超 500 行保存前在表格下方拦截，已停用项目前置提示；提交完整 `lines` 数组与详情 `revision`，整体替换由服务端事务保证。
+- `src/router/routes.ts`：追加 `qms/inspection-items`、`qms/inspection-plans` 两条本地隐藏路由，仅作 System 菜单 seed（组件 `qms/inspection-item`、`qms/inspection-plan`）落地前的联调入口，seed 接管后可移除。
+
+### 未闭环
+
+- 真实 Host/JWT 与 qms.inspection.manage 权限链路未验收；System 菜单、API Action 注册与 seed126/137 落库待 Core 集成。
+- IQC 任务/结果草稿等工作端切片归 UniAppWork（契约未下发其本轮未编码）；合格放行/改判/处置入口等正式命令规则确认后再排。
+- 真实慢网、连点、项目候选翻页与 PG 并发修订冲突待联调环境复验。
+
+### 验证
+
+- 新增 `tests/qms-inspection-admin.test.cjs`：请求路径白名单与 Core Controller 六条路由一一对照、DTO 与 Core 源码反向校验、无臆造能力入口、失败不落空态、保存/方案保存在途锁、`expectedRevision` 来源、行明细必选/必填/1000 字/重复/500 行上限、票号丢弃迟到响应、404 分态。
+- `node --test tests/*.test.cjs`：37 个文件全通过（0 失败）。
+- `npx vue-tsc -b --noEmit`：退出码 0。
+- `vite build --outDir dist-verify`：构建成功（21.56s），临时目录已删除。
+
+## 2026-10-24 DEV24-KNOW 知识文档消费端首件
+
+### 背景
+
+Core 侧知识文档能力早已存在但四端零消费：建表 `Core/sql/077_oa_knowledge.sql`（`oa_knowledge_document` / `oa_knowledge_version`），接口 `OaKnowledgeController`（`api/v1/oa/knowledge-documents` 五条端点），服务 `OaKnowledgeService`（员工校验、项目成员过滤、SHA256 校验和、`expectedRevision` 条件更新）。`grep "knowledge-documents"` 在 AdminWeb/ExtJS/Web/H5/UniApp/UniAppWork/Electron/WPF 全部 0 命中，模块源码完备但无任何入口，本片补第一个真实消费入口。
+
+### 新增
+
+- `src/api/oa-knowledge.ts`：五条契约接口（文档分页/详情/新建、版本分页/新增）逐字段对照 `OaKnowledgeDtos.cs`；项目候选取 `GET /oa/projects`（`OaCollaborationService.GetProjectsAsync` 已按 `OaProjectMember` 过滤为本人参与项目，与知识文档项目可见口径一致）；未新增更新标题、删除、发布等契约外端点。
+- `src/views/oa/knowledge/index.vue`：文档列表（标题关键字+所属项目+状态筛选、分页、空态区分无条件空与筛选无结果、失败走 ErrorState 且清空行）；新建弹窗（标题 ≤200、所属项目可空=全组织可见、可见范围如实固定为「团队可见」并注明后端只支持 TEAM，不做假选项）；详情抽屉（元数据、当前版本正文与校验和、版本历史展开查看正文+分页、新增版本表单）。
+- 新增版本取详情回查的 `revision` 作 `expectedRevision`；失败时除服务端原文提示外，抽屉内再给一行「请核对下方最新修订号」，并重新拉详情把最新修订号带回来，避免拿旧号反复提交。状态非 DRAFT 时隐藏新增版本入口（与服务端 `document.Status != DraftStatus` 一致）。
+- `src/router/routes.ts`：追加 `oa/knowledge-documents` 本地隐藏路由；Core 该控制器只 `[Authorize]` 且无 `oa.knowledge` 权限种子，故菜单/权限数据未预建。
+
+### 未闭环
+
+- 真实 Host/JWT 与「非本组织有效员工」403 未验收；DbInit 是否登记 `oa_knowledge_*` 待 Core 集成人确认（077 已有 DDL，未执行正式库）。
+- 文档标题/可见范围修改、删除、发布冻结审批、版本回滚均无后端端点，前端未建入口。
+- 版本正文为纯文本 `pre` 展示，无 Markdown 渲染与富文本；服务端 `content` 类型为 `text`，渲染格式规则未定。
+- 知识检索/引用（DEV24-KNOW 的 RAG 侧）属后端下一片，本端不做。
+
+### 验证
+
+- 新增 `tests/oa-knowledge-consumer.test.cjs`：请求路径白名单与 `OaKnowledgeController` 路由一一对照、DTO 与 `OaKnowledgeDtos.cs` 反向校验、无 DELETE/PUT、无删除/发布/回滚等臆造入口、可见范围/状态取值收窄到 Core 实际白名单、`expectedRevision` 来源非表单、冲突后重新拉详情、列表/详情/版本三处票号守卫、404 与失败分态、保存与创建在途锁、空正文前端先拦、项目候选端点与成员过滤口径、路由隐藏登记。
+- `node --test tests/*.test.cjs`：39 个文件全通过（0 失败）。
+- `node node_modules/vue-tsc/bin/vue-tsc.js -b --noEmit`：退出码 0。
+- `node node_modules/vite/bin/vite.js build --outDir dist-verify`：构建成功（27.57s），临时目录已删除。
+- `node outputs/route-parity-gate.mjs`：PASS，AdminWeb 核对 559 条，缺口 2 条均为既登记项（未新增缺口）。
+
+## 2026-10-24 DEV24-DRAW/WMS 管理端消费需求（零编码）
+
+### 背景
+
+DEV24 派单中 AdminWeb 为 DRAW（ERP图纸版本）与 WMS（库位与上架作业）消费端。核实 `Core/modules/` 无 WMS 目录、ERP 无 Drawing 业务源码（`find` 仅命中 bin 下 `System.Drawing*.dll` 框架引用），DrawingAgent/WMSAgent 当天均无认领记录。按 13 号第 1/3 节「端点未到先交精确消费需求、不预建空页」，本轮零编码。
+
+### 交付
+
+- `agents交流/20261024/` 三份文档：DEV24DRAW-WMS 消费需求认领（20261024-211030）、图纸与 WMS 管理端消费需求（20261024-211200，DRAW/WMS 两节）、完成记录（20261024-211500）。
+- 需求文档要点（ERP 字段引用均已核实源码并标注出处）：物料引用用 `erp_material`（无 revision，版次修订号由版次实体自持，DRAW 不碰物料主档）；附件沿 `fb_feedback_attachment.file_id` 先例；WMS 复用 `erp_warehouse`（仅仓库头无库位，库区/库位为 WMS 新表）、待上架来源=`erp_goods_receipt_item`（`stocked_qty` 口径待裁，与 UniAppWork 工作端需求同题同裁）、命令语义对齐 ERP 过账 `CommandId + ExpectedRevision`；库存仍在 `erp_inventory`（仓库+物料粒度无库位），WMS 不入账。管理端共同约定：PageResult、commandId 幂等 + revision 条件更新、403 语义一致、本地隐藏路由 + 菜单 seed 待 Core 集成、复用 `api/erp-master.ts`/`api/erp-stock.ts`。
+- 各节含 4 项待裁决（DRAW：发布/冻结与换版规则、图号口径、附件鉴权、页面归属；WMS：数量口径、库位层级、任务生成、管理端是否执行）。
+
+### 未闭环
+
+- DRAW/WMS 源码落地与 8 项裁决待两 owner；落地后按「每次一域」实施管理端页面（api 逐字段对照源码 + tests 白名单 + node --test / vue-tsc / vite build）。
+- 本轮未改任何 AdminWeb 源码（`routes.ts` 零改动，CoordinatorAgent 在途 oa-knowledge 文件零接触）、未改 Core 代码；权限脚本编号由 owner 认领时登记。

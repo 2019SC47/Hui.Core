@@ -52,6 +52,7 @@
         <EmptyState description="暂无已提交报价可比价" />
       </template>
     </el-table>
+    <ErrorState v-if="!loading && loadError" @retry="reload" />
     <EmptyState v-else-if="!loading" description="暂无询价明细" />
 
     <template v-if="comparison?.generatedPurchaseOrders.length">
@@ -82,6 +83,7 @@ import {
 } from '@/api/procurement'
 import { statusText, statusTag, fmtDate } from '../purchase/shared'
 import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 
 type TagType = 'success' | 'warning' | 'info' | 'danger' | 'primary'
 
@@ -105,6 +107,7 @@ const emit = defineEmits<{ refresh: [] }>()
 const comparison = ref<InquiryComparison | null>(null)
 const awardQty = ref<Record<string, number>>({})
 const loading = ref(false)
+const loadError = ref(false)
 const saving = ref(false)
 const generating = ref(false)
 const submitting = ref(false)
@@ -151,11 +154,13 @@ function resetDraft(data: InquiryComparison) {
 async function reload() {
   if (!props.inquiryId) return
   loading.value = true
+  loadError.value = false
   try {
     const data = await getInquiryComparisonApi(props.inquiryId)
     comparison.value = data
     resetDraft(data)
   } catch {
+    loadError.value = true
     comparison.value = null
   } finally {
     loading.value = false

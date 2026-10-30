@@ -83,7 +83,7 @@
             <el-button type="primary" link size="small" @click="handleEdit(row as any)">
               编辑
             </el-button>
-            <el-button type="danger" link size="small" @click="handleDelete(row as any)">
+            <el-button type="danger" link size="small" :loading="deletingId === row.id" @click="handleDelete(row as any)">
               删除
             </el-button>
           </template>
@@ -177,6 +177,7 @@ import {
 const loading = ref(false)
 const loadError = ref(false)
 const submitting = ref(false)
+const deletingId = ref<string | null>(null)
 const tableData = ref<I18nResourceItem[]>([])
 const total = ref(0)
 
@@ -278,12 +279,14 @@ function handleEdit(row: I18nResourceItem) {
 }
 
 async function handleDelete(row: I18nResourceItem) {
+  if (deletingId.value) return
   try {
     await ElMessageBox.confirm(`确认删除词条「${row.resourceKey}」[${row.language}] 吗？`, '删除确认', {
       type: 'warning',
       confirmButtonText: '确定删除',
       cancelButtonText: '取消'
     })
+    deletingId.value = row.id
     await deleteI18nApi(row.id)
     ElMessage.success('词条删除成功')
     fetchData()
@@ -291,6 +294,8 @@ async function handleDelete(row: I18nResourceItem) {
     if (err !== 'cancel') {
       console.error(err)
     }
+  } finally {
+    deletingId.value = null
   }
 }
 

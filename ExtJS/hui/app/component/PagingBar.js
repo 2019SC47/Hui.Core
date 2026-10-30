@@ -8,6 +8,8 @@ Ext.define('Hui.component.PagingBar', {
 
     alias: 'widget.hui-paging',
 
+    requires: ['Hui.util.GridCrud'],
+
     cls: 'hui-paging',
 
     defaultPageSizes: [10, 20, 50, 100],
@@ -67,6 +69,28 @@ Ext.define('Hui.component.PagingBar', {
         this.callParent(arguments);
         // 内存 store 在分页条绑到 store 之前就已加载完毕，不会再有 load 事件，首屏统计要补刷一次
         this.updateInfo();
+    },
+
+    bindStore: function (store, initial) {
+        this.callParent(arguments);
+        if (this.store && this.store.isStore) {
+            Hui.util.GridCrud.guardLoad(this.store);
+        }
+    },
+
+    // 父类对空页直接置 0 并禁用全部翻页按钮（Paging.js:501 isEmpty 分支），
+    // 删掉本页最后一条后会停在空白页且无法后退；这里回退到上一有效页再按正常空页处理
+    onLoad: function (store, records, successful) {
+        var pageCount,
+            target;
+
+        if (successful && store.getCount() === 0 && store.currentPage > 1) {
+            pageCount = Math.max(1, Math.ceil(store.getTotalCount() / (store.getPageSize() || 1)));
+            target = Math.max(1, Math.min(store.currentPage - 1, pageCount));
+            store.loadPage(target);
+            return;
+        }
+        this.callParent(arguments);
     },
 
     onPageSizeChange: function (box, newValue, oldValue) {

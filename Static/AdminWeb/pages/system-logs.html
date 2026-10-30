@@ -74,14 +74,14 @@
     </section>
 
     <div class="filter-strip">
-      <input class="input" placeholder="按 TraceId 过滤 (如: 00-4bf92f35...)" style="width:280px;">
-      <select class="select">
+      <input aria-label="按 TraceId 过滤 (如: 00-4bf92f35...)" class="input" placeholder="按 TraceId 过滤 (如: 00-4bf92f35...)" style="width:280px;">
+      <select aria-label="日志级别" class="select">
         <option>日志级别: Information 及以上</option>
         <option>Warning (告警)</option>
         <option>Error (严重错误)</option>
         <option>Debug / Trace</option>
       </select>
-      <select class="select">
+      <select aria-label="来源模块" class="select">
         <option>来源模块: 全部</option>
         <option>Core.Auth.Jwt</option>
         <option>Core.Erp.WorkOrder</option>

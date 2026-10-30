@@ -38,12 +38,14 @@ export function takeDeepLink(): string | null {
   return link;
 }
 
-/** 运行期唤起：窗口已存在时直接把链接推给渲染进程 */
+/**
+ * 运行期唤起：窗口存在时通知渲染进程，但链接必须先缓存。
+ * 渲染进程可能还停在登录页、尚未注册监听，只发事件会让深链在登录前永久丢失。
+ */
 export function deliverDeepLink(url: string): void {
+  pending = url;
   const window = getMainWindow();
   if (window && !window.isDestroyed()) {
     window.webContents.send(IPC.deepLinkOpen, url);
-    return;
   }
-  pending = url;
 }

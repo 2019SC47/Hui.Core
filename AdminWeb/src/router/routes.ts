@@ -148,6 +148,138 @@ export const constantRoutes: RouteRecordRaw[] = [
           keepAlive: false,
           requiresAuth: true
         }
+      },
+      {
+        // CRM线索列表：System 菜单 seed（组件 crm/lead）落地前先以本地路由联调，seed 接管后可移除
+        path: 'crm/leads',
+        name: 'CrmLeadList',
+        component: () => import('@/views/crm/lead/index.vue'),
+        meta: {
+          title: '线索管理',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 人事档案：System 菜单 seed（组件 hrm/employee）落地前先以本地路由联调，seed 接管后可移除
+        path: 'hrm/employees',
+        name: 'HrmEmployeeList',
+        component: () => import('@/views/hrm/employee/index.vue'),
+        meta: {
+          title: '人事档案',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // QMS检验项目：System 菜单 seed（组件 qms/inspection-item）落地前先以本地路由联调，seed 接管后可移除
+        path: 'qms/inspection-items',
+        name: 'QmsInspectionItemList',
+        component: () => import('@/views/qms/inspection-item/index.vue'),
+        meta: {
+          title: '检验项目',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // QMS检验方案：System 菜单 seed（组件 qms/inspection-plan）落地前先以本地路由联调，seed 接管后可移除
+        path: 'qms/inspection-plans',
+        name: 'QmsInspectionPlanList',
+        component: () => import('@/views/qms/inspection-plan/index.vue'),
+        meta: {
+          title: '检验方案',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 服务工单处理台：System 菜单 seed（组件 serviceDesk/request）落地前先以本地路由联调，seed 接管后可移除
+        path: 'service-desk/requests',
+        name: 'ServiceDeskRequestList',
+        component: () => import('@/views/serviceDesk/request/index.vue'),
+        meta: {
+          title: '服务工单',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 知识文档：Core 只授权不校验专属权限码，菜单落地前先以本地隐藏路由作为唯一入口
+        path: 'oa/knowledge-documents',
+        name: 'OaKnowledgeDocumentList',
+        component: () => import('@/views/oa/knowledge/index.vue'),
+        meta: {
+          title: '知识文档',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // 图纸管理：System 菜单 seed（组件 drawing/sheet）落地前先以本地路由联调，seed 接管后可移除
+        path: 'drawing/sheets',
+        name: 'DrawingSheetList',
+        component: () => import('@/views/drawing/sheet/index.vue'),
+        meta: {
+          title: '图纸管理',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // WMS库位：System 菜单 seed（组件 wms/location）落地前先以本地路由联调，seed 接管后可移除
+        path: 'wms/locations',
+        name: 'WmsLocationList',
+        component: () => import('@/views/wms/location/index.vue'),
+        meta: {
+          title: '库位管理',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // WMS待上架任务：System 菜单 seed（组件 wms/putaway-task）落地前先以本地路由联调，seed 接管后可移除
+        path: 'wms/putaway-tasks',
+        name: 'WmsPutawayTaskList',
+        component: () => import('@/views/wms/putaway-task/index.vue'),
+        meta: {
+          title: '待上架任务',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // SRM供应商资质：System 菜单 seed（组件 srm/qualification）落地前先以本地路由联调，seed 接管后可移除
+        path: 'srm/qualifications',
+        name: 'SrmQualificationList',
+        component: () => import('@/views/srm/qualification/index.vue'),
+        meta: {
+          title: '供应商资质',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
+      },
+      {
+        // SRM评审草稿：System 菜单 seed（组件 srm/review-draft）落地前先以本地路由联调，seed 接管后可移除
+        path: 'srm/review-drafts',
+        name: 'SrmReviewDraftList',
+        component: () => import('@/views/srm/review-draft/index.vue'),
+        meta: {
+          title: '供应商评审草稿',
+          hidden: true,
+          keepAlive: false,
+          requiresAuth: true
+        }
       }
     ]
   },

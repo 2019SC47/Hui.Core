@@ -7,6 +7,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../framework/Hui.Core.Infrastructure/Hui.Core.Infrastructure.csproj" />
+    <ProjectReference Include="../../modules/Game/Hui.Core.Game.Application/Hui.Core.Game.Application.csproj" />
     <ProjectReference Include="../../modules/Game/Hui.Core.Game.Domain.Shared/Hui.Core.Game.Domain.Shared.csproj" />
     <ProjectReference Include="../../modules/Game/Hui.Core.Game.Domain/Hui.Core.Game.Domain.csproj" />
     <ProjectReference Include="../../modules/Game/Hui.Core.Game.Application.Contracts/Hui.Core.Game.Application.Contracts.csproj" />

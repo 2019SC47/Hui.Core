@@ -1,0 +1,21 @@
+const fs = require('node:fs')
+const path = require('node:path')
+const assert = require('node:assert/strict')
+
+const root = path.join(__dirname, '..')
+const apiSource = fs.readFileSync(path.join(root, 'src/api/erp-master.ts'), 'utf8')
+const viewSource = fs.readFileSync(path.join(root, 'src/views/erp/master/Currency.vue'), 'utf8')
+
+assert.match(apiSource, /get<ErpCurrencyDto\[\]>\('\/admin\/erp\/currencies'/)
+assert.match(apiSource, /post<string>\('\/admin\/erp\/currencies\/save'/)
+assert.doesNotMatch(apiSource, /\/admin\/erp\/currencies\/\$\{id\}/)
+assert.match(viewSource, /getErpCurrenciesApi/)
+assert.match(viewSource, /saveErpCurrencyApi/)
+assert.match(viewSource, /币种编码必须是三个英文字母/)
+assert.match(viewSource, /金额小数位只能是 0 到 4/)
+assert.match(viewSource, /没有找到符合条件的币种/)
+assert.match(viewSource, /还没有币种/)
+assert.match(viewSource, /不能修改编码/)
+assert.doesNotMatch(viewSource, /deleteErpCurrency|删除币种|label="主键"|prop="id"/)
+
+console.log('erp-currency-master.test.cjs passed')

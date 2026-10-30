@@ -10,3 +10,10 @@ import type { RecommendEvent } from '@/utils/recommend-track';
 export async function addEvents(events: RecommendEvent[]): Promise<void> {
   await http.post<void, void>('/v1/recommend/events/batch', { events }, { silentError: true });
 }
+
+/** 对齐 RecommendController.HideAsync。失败要走统一 Toast，不带 silentError。 */
+export async function hideRecommendItem(contentType: string, contentId: string): Promise<void> {
+  await http.post<void, void>(
+    `/v1/recommend/items/${encodeURIComponent(contentType)}/${encodeURIComponent(contentId)}/hide`,
+  );
+}

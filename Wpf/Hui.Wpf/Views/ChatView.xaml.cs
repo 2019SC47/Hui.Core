@@ -25,6 +25,10 @@ public sealed record MessageRow
 {
     public Guid Id { get; init; }
     public Guid SenderId { get; init; }
+    /// <summary>服务端时间线序号，升序展示用。</summary>
+    public long Sequence { get; init; }
+    /// <summary>会话变更号，撤回会抬高它而不改 Sequence，断线补拉按它走游标。</summary>
+    public long ChangeSequence { get; init; }
     public string SenderName { get; init; } = string.Empty;
     public string ContentText { get; init; } = string.Empty;
     public string CreatedAtText { get; init; } = string.Empty;
@@ -70,7 +74,10 @@ public partial class ChatView : UserControl
     private readonly ObservableCollection<MessageRow> _messages = [];
     private Guid _currentSessionId;
     private int _pageIndex;
+    /// <summary>已见最大 changeSequence，断线/唤醒后按它补拉；切会话清零。</summary>
+    private long _syncCursor;
     private bool _hasMore;
+    private bool _isReloadingSessions;
     private ChatAiStateDto? _currentAiState;
     private bool _isUpdatingAiModels;
 
@@ -85,10 +92,16 @@ public partial class ChatView : UserControl
         Loaded += async (_, _) => await ReloadSessionsAsync();
         _realtime.MessageCreated += OnRealtimeMessageCreated;
         _realtime.MessageRecalled += OnRealtimeMessageRecalled;
+        _realtime.SessionChanged += OnRealtimeSessionChanged;
+        _realtime.ConnectionFailed += OnRealtimeConnectionFailed;
+        _realtime.Reconnected += OnRealtimeReconnected;
         Unloaded += (_, _) =>
         {
             _realtime.MessageCreated -= OnRealtimeMessageCreated;
             _realtime.MessageRecalled -= OnRealtimeMessageRecalled;
+            _realtime.SessionChanged -= OnRealtimeSessionChanged;
+            _realtime.ConnectionFailed -= OnRealtimeConnectionFailed;
+            _realtime.Reconnected -= OnRealtimeReconnected;
         };
     }
 
@@ -97,18 +110,27 @@ public partial class ChatView : UserControl
         try
         {
             var sessions = await _chat.GetSessionsAsync();
-            _sessions.Clear();
-            foreach (var item in sessions.OrderByDescending(session => session.LastMessage?.CreatedAt ?? DateTime.MinValue))
+            _isReloadingSessions = true;
+            try
             {
-                _sessions.Add(new SessionRow
+                _sessions.Clear();
+                foreach (var item in sessions.OrderByDescending(session => session.LastMessage?.CreatedAt ?? DateTime.MinValue))
                 {
-                    Id = item.Id,
-                    DisplayName = string.IsNullOrWhiteSpace(item.Name) ? TypeLabel(item.Type) : item.Name!,
-                    LastMessageText = item.LastMessage is null
-                        ? "（无消息）"
-                        : $"{(item.LastMessage.SenderName ?? "有人")}：{MessagePreview(item.LastMessage)}",
-                    UnreadCount = item.UnreadCount
-                });
+                    _sessions.Add(new SessionRow
+                    {
+                        Id = item.Id,
+                        DisplayName = string.IsNullOrWhiteSpace(item.Name) ? TypeLabel(item.Type) : item.Name!,
+                        LastMessageText = item.LastMessage is null
+                            ? "（无消息）"
+                            : $"{(item.LastMessage.SenderName ?? "有人")}：{MessagePreview(item.LastMessage)}",
+                        UnreadCount = item.UnreadCount
+                    });
+                }
+                SessionList.SelectedItem = _sessions.FirstOrDefault(row => row.Id == _currentSessionId);
+            }
+            finally
+            {
+                _isReloadingSessions = false;
             }
         }
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
@@ -142,6 +164,8 @@ public partial class ChatView : UserControl
         {
             Id = message.Id,
             SenderId = message.SenderId,
+            Sequence = message.Sequence,
+            ChangeSequence = message.ChangeSequence,
             SenderName = message.SenderName ?? "成员",
             ContentText = MessagePreview(message),
             CreatedAt = message.CreatedAt,
@@ -179,6 +203,7 @@ public partial class ChatView : UserControl
 
     private async void SessionList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
+        if (_isReloadingSessions) return;
         if (SessionList.SelectedItem is not SessionRow row) return;
         await OpenSessionAsync(row.Id, row.DisplayName);
     }
@@ -199,6 +224,7 @@ public partial class ChatView : UserControl
     private async Task OpenSessionAsync(Guid sessionId, string title)
     {
         _currentSessionId = sessionId;
+        _syncCursor = 0;
         SessionTitle.Text = title;
         ChatHint.Text = _realtime.IsConnected ? "已连接实时通道" : "实时通道未连接，可点刷新手动更新";
         await RefreshAiStateAsync();
@@ -223,11 +249,12 @@ public partial class ChatView : UserControl
             {
                 _messages.Clear();
             }
-            // 服务端倒序返回；反转后旧消息插入头部，新消息保持在尾部
-            foreach (var item in page.Items.AsEnumerable().Reverse())
+            // 服务端按 CreatedAt 倒序返回，逐条插到头部即为升序时间线；再反转会把最新消息顶到最上方
+            foreach (var item in page.Items)
             {
                 _messages.Insert(0, BuildRow(item));
             }
+            _syncCursor = Math.Max(_syncCursor, ChatSync.MaxChangeSequence(page.Items));
             ApplyGrouping();
             _hasMore = _messages.Count < page.TotalCount;
             if (reset)
@@ -240,6 +267,52 @@ public partial class ChatView : UserControl
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
         {
             MessageBox.Show(error.Message, "消息加载失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    /// <summary>
+    /// 断线或唤醒后按 changeSequence 游标补拉，直到追平服务端最新变更。
+    /// 整页重取只会带回最近一页：超过一页的空洞和被撤回的旧消息都补不回来，而未读与时间线会长期不一致。
+    /// </summary>
+    private async Task SyncAsync()
+    {
+        if (_currentSessionId == Guid.Empty) return;
+        if (_syncCursor <= 0)
+        {
+            // 还没有任何已见消息时按首屏加载，避免为了第一条推送拉整个会话历史
+            await LoadMessagesAsync(reset: true);
+            return;
+        }
+
+        var cursor = _syncCursor;
+        try
+        {
+            for (var round = 0; round < ChatSync.MaxRounds; round++)
+            {
+                var result = await _chat.SyncMessagesAsync(_currentSessionId, cursor, ChatSync.Limit);
+                if (result.Items.Count > 0)
+                {
+                    var merged = ChatSync.Merge(_messages.ToList(), result.Items.Select(BuildRow).ToList());
+                    _messages.Clear();
+                    foreach (var row in merged)
+                    {
+                        _messages.Add(row);
+                    }
+                    ApplyGrouping();
+                    if (MessageList.Items.Count > 0) MessageList.ScrollIntoView(MessageList.Items[^1]);
+                }
+
+                var next = ChatSync.AdvanceCursor(cursor, result);
+                var continueSync = ChatSync.ShouldContinueSync(cursor, next, result);
+                cursor = next;
+                _syncCursor = Math.Max(_syncCursor, next);
+                if (!continueSync) break;
+            }
+        }
+        catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+        {
+            // 补拉失败不动已推进的游标，下一次重连或推送跳号时继续
+            ChatHint.Text = $"断线补拉未完成：{error.Message}";
         }
     }
 
@@ -275,6 +348,9 @@ public partial class ChatView : UserControl
 
     private void AppendMessage(MessageRow row)
     {
+        // 重复推送也要推进游标，否则本人消息的变更号会永远追不上服务端
+        _syncCursor = Math.Max(_syncCursor, row.ChangeSequence);
+        if (_messages.Any(existing => existing.Id == row.Id)) return;
         _messages.Add(row);
         ApplyGrouping();
         if (MessageList.Items.Count > 0) MessageList.ScrollIntoView(MessageList.Items[^1]);
@@ -289,7 +365,10 @@ public partial class ChatView : UserControl
                 await ReloadSessionsAsync();
                 return;
             }
+            // 连接没断但推送跳号，说明中间有变更没送达，先记下再追加，追加会推进游标
+            var hasGap = ChatSync.HasSequenceGap(_syncCursor, message);
             AppendMessage(BuildRow(message));
+            if (hasGap) await SyncAsync();
             if (message.SenderId != _session.UserId)
             {
                 try { await _chat.MarkReadAsync(_currentSessionId, message.Id); } catch { /* 已读失败不影响展示 */ }
@@ -305,12 +384,43 @@ public partial class ChatView : UserControl
     {
         Dispatcher.Invoke(() =>
         {
+            // 撤回不改 sequence、只抬 changeSequence，游标必须跟着走，否则补拉会以为这段没变更
+            _syncCursor = Math.Max(_syncCursor, message.ChangeSequence);
             var row = _messages.FirstOrDefault(item => item.Id == message.Id);
             if (row != null)
             {
                 _messages[_messages.IndexOf(row)] = row with { IsRecalled = true, IsCentered = true, ContentText = "[已撤回]" };
                 ApplyGrouping();
             }
+        });
+    }
+
+    private void OnRealtimeSessionChanged(Guid sessionId)
+    {
+        Dispatcher.Invoke(async () => await ReloadSessionsAsync());
+    }
+
+    private void OnRealtimeConnectionFailed(Exception error)
+    {
+        Dispatcher.Invoke(() => ChatHint.Text = $"实时通道已断开：{error.Message}，正在自动重连");
+    }
+
+    private void OnRealtimeReconnected()
+    {
+        Dispatcher.Invoke(async () =>
+        {
+            ChatHint.Text = "已重新连接实时通道";
+            if (_currentSessionId == Guid.Empty) return;
+            try
+            {
+                await _realtime.JoinSessionAsync(_currentSessionId);
+            }
+            catch (Exception error) when (error is InvalidOperationException or HttpRequestException)
+            {
+                ChatHint.Text = $"恢复会话实时通道失败：{error.Message}";
+                return;
+            }
+            await SyncAsync();
         });
     }
 

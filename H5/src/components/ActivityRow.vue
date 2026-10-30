@@ -13,6 +13,7 @@ const props = defineProps<{
   action: string;
   /** 仅浏览历史开启：左滑出删除钮，likes / favorites 没有单条删除接口 */
   deletable?: boolean;
+  removing?: boolean;
 }>();
 const emit = defineEmits<{
   remove: [];
@@ -58,8 +59,15 @@ const hasCover = computed(() => props.item.available && Boolean(props.item.cover
       />
     </component>
     <template #right>
-      <van-button v-if="deletable" square type="danger" class="activity-del" @click="emit('remove')">
-        删除
+      <van-button
+        v-if="deletable"
+        square
+        type="danger"
+        class="activity-del"
+        :disabled="removing"
+        @click="emit('remove')"
+      >
+        {{ removing ? '正在删除' : '删除' }}
       </van-button>
     </template>
   </van-swipe-cell>

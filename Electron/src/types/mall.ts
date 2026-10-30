@@ -209,6 +209,17 @@ export interface MallDeliveryDto {
   shippedAt: string;
 }
 
+/** GET /v1/mall/delivery-companies；只回启用中的承运商 */
+export interface MallDeliveryCompanyDto {
+  id: string;
+  code: string;
+  name: string;
+  website: string | null;
+  trackingUrlTemplate: string | null;
+  sort: number;
+  enabled: boolean;
+}
+
 /** 对齐 Core MallOrderStatuses：0 待付款 1 待尾款 2 待发货 3 已发货 4 已完成 5 已取消 6 已退款 */
 export const MallOrderStatuses = {
   PendingPayment: 0,
@@ -240,6 +251,7 @@ export interface MallOrderDto {
   createdAt: string;
   shippedAt: string | null;
   afterSaleType: number | null;
+  afterSaleId: string | null;
   afterSaleStatus: number | null;
   items: MallOrderItemDto[];
 }

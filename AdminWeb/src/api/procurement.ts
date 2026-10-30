@@ -12,6 +12,7 @@ export interface ErpDocumentRow {
   supplierId?: string | null
   supplierCode?: string | null
   supplierName?: string | null
+  versionNo?: number | null
   createdAt: string
   revision: number
 }
@@ -341,6 +342,10 @@ export interface QuotationDetail {
   supplierId: string
   supplierCode: string
   supplierName: string
+  versionNo: number
+  source: string
+  revision: number
+  submittedAt?: string | null
   currencyId: string
   currencyCode: string
   currencyName: string

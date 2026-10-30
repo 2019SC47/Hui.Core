@@ -31,6 +31,15 @@ public sealed class SchoolTeachingOperationAdminController(SchoolTeachingOperati
     [HttpPost("attendance/save")]
     public Task<ApiResponse<object?>> SaveAttendanceAsync([FromBody] SaveSchoolAttendanceInput input) => SuccessAsync(service.SaveAttendanceAsync(input));
 
+    [HttpGet("attendance/changes")]
+    public Task<ApiResponse<Hui.Core.Paging.PageResult<SchoolAttendanceChangeLogDto>>> GetAttendanceChangesAsync([FromQuery] SchoolAttendanceChangeQuery input) => SuccessAsync(service.GetAttendanceChangesAsync(input));
+
+    [HttpPost("attendance/correct")]
+    public Task<ApiResponse<object?>> CorrectAttendanceAsync([FromBody] CorrectSchoolAttendanceInput input) => SuccessAsync(service.CorrectAttendanceAsync(input));
+
+    [HttpPost("attendance/revoke")]
+    public Task<ApiResponse<object?>> RevokeAttendanceAsync([FromBody] RevokeSchoolAttendanceInput input) => SuccessAsync(service.RevokeAttendanceAsync(input));
+
     [HttpGet("leaves")]
     public Task<ApiResponse<Hui.Core.Paging.PageResult<SchoolLeaveDto>>> GetLeavesAsync([FromQuery] SchoolLeaveQuery input) => SuccessAsync(service.GetLeavesAsync(input));
 

@@ -15,6 +15,13 @@ import {
  * 把话题绑到内容上不是这里的职责，由博客 / 论坛 / 动态 / 视频各自的保存接口写入。
  */
 
+/** 内容详情里回填的话题摘要，对齐 Core TopicBriefDto（只有 Id/Name/Code）。 */
+export interface TopicBrief {
+  id: string;
+  name: string;
+  code: string;
+}
+
 export interface Topic {
   id: string;
   /** Core 只在编辑与「我关注的」判断里暴露创建人，没有显示名。 */

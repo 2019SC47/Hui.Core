@@ -6,10 +6,10 @@ import { ElMessage } from 'element-plus';
 
 import PageContainer from '@/components/PageContainer.vue';
 import StateEmpty from '@/components/StateEmpty.vue';
-import StateError from '@/components/StateError.vue';
 import StateLoading from '@/components/StateLoading.vue';
 import * as diskApi from '@/api/modules/disk';
 import type { DiskEntryDto, PublicDiskShareDto } from '@/types/disk';
+import { describeShareError, isShareExpired, isShareTokenLike, type ShareErrorState } from './shareState';
 
 interface FolderCrumb { id: string | null; name: string }
 
@@ -21,11 +21,20 @@ const inputToken = ref('');
 
 const share = ref<PublicDiskShareDto | null>(null);
 const loading = ref(false);
-const failed = ref(false);
+const shareError = ref<ShareErrorState | null>(null);
 const crumbs = ref<FolderCrumb[]>([]);
 const downloadingId = ref<string | null>(null);
+/** 提取码切换、目录钻取与面包屑回退共用票号，迟到响应不能覆盖当前层级 */
+let loadTicket = 0;
 
 const currentParentId = computed(() => crumbs.value[crumbs.value.length - 1]?.id ?? null);
+const expired = computed(() => (share.value ? isShareExpired(share.value.expiresAt) : false));
+const errorIcon = computed<'error' | 'warning'>(() =>
+  shareError.value?.kind === 'invalid' || shareError.value?.kind === 'contentGone' ? 'error' : 'warning',
+);
+const canRetry = computed(
+  () => shareError.value?.kind === 'network' || shareError.value?.kind === 'service' || shareError.value?.kind === 'unknown',
+);
 
 function formatSize(size?: number | null): string {
   if (!size) return '—';
@@ -51,43 +60,82 @@ function handleExtract() {
     ElMessage.warning('请输入有效的提取码或分享链接');
     return;
   }
+  if (!isShareTokenLike(clean)) {
+    ElMessage.warning('提取码格式不正确，请粘贴完整的分享链接或 Token');
+    return;
+  }
   router.push(`/share/${clean}`);
 }
 
 async function load(parentId?: string | null) {
   if (!token.value) {
+    loadTicket += 1;
     share.value = null;
+    shareError.value = null;
     loading.value = false;
-    failed.value = false;
     return;
   }
 
+  const ticket = ++loadTicket;
   loading.value = true;
-  failed.value = false;
+  shareError.value = null;
   try {
-    share.value = await diskApi.getPublicShare(token.value, parentId);
-    if (!crumbs.value.length && share.value.root.entryType === 'folder') {
-      crumbs.value = [{ id: share.value.root.id, name: share.value.root.name }];
+    const result = await diskApi.getPublicShare(token.value, parentId);
+    if (ticket !== loadTicket) return;
+    share.value = result;
+    if (!crumbs.value.length && result.root.entryType === 'folder') {
+      crumbs.value = [{ id: result.root.id, name: result.root.name }];
     }
-  } catch {
-    failed.value = true;
+  } catch (error) {
+    if (ticket !== loadTicket) return;
+    shareError.value = describeShareError(error);
   } finally {
-    loading.value = false;
+    if (ticket === loadTicket) loading.value = false;
   }
 }
 
 async function openFolder(entry: DiskEntryDto) {
   if (entry.entryType !== 'folder') return;
-  crumbs.value.push({ id: entry.id, name: entry.name });
-  await load(entry.id);
+  const ticket = ++loadTicket;
+  const nextCrumbs = [...crumbs.value, { id: entry.id, name: entry.name }];
+  loading.value = true;
+  try {
+    const result = await diskApi.getPublicShare(token.value, entry.id);
+    if (ticket !== loadTicket) return;
+    share.value = result;
+    crumbs.value = nextCrumbs;
+    shareError.value = null;
+  } catch {
+    // 保持当前层级，失败原因由统一拦截器提示，避免一次钻取失败丢掉整个分享上下文
+  } finally {
+    if (ticket === loadTicket) loading.value = false;
+  }
 }
 
 async function goCrumb(index: number) {
-  crumbs.value = crumbs.value.slice(0, index + 1);
-  await load(currentParentId.value);
+  const ticket = ++loadTicket;
+  const nextCrumbs = crumbs.value.slice(0, index + 1);
+  const parentId = nextCrumbs[nextCrumbs.length - 1]?.id ?? null;
+  loading.value = true;
+  try {
+    const result = await diskApi.getPublicShare(token.value, parentId);
+    if (ticket !== loadTicket) return;
+    share.value = result;
+    crumbs.value = nextCrumbs;
+    shareError.value = null;
+  } catch {
+    // 与钻取一致：失败保留当前层级
+  } finally {
+    if (ticket === loadTicket) loading.value = false;
+  }
 }
 
 async function download(entry: DiskEntryDto) {
+  if (expired.value) {
+    ElMessage.warning('分享已过期，文件不再允许下载');
+    return;
+  }
+  if (downloadingId.value) return;
   downloadingId.value = entry.id;
   try {
     const blob = await diskApi.downloadPublicFile(token.value, entry.id);
@@ -98,8 +146,14 @@ async function download(entry: DiskEntryDto) {
     anchor.click();
     URL.revokeObjectURL(url);
     ElMessage.success(`开始下载「${entry.name}」`);
-  } catch {
-    ElMessage.error('文件下载失败，请稍后重试');
+  } catch (error) {
+    const state = describeShareError(error);
+    if (state.kind === 'invalid' || state.kind === 'contentGone') {
+      shareError.value = state;
+      share.value = null;
+    } else if (state.kind === 'targetGone') {
+      await load(currentParentId.value);
+    }
   } finally {
     downloadingId.value = null;
   }
@@ -115,9 +169,10 @@ watch(token, (val) => {
   if (val) {
     void load();
   } else {
+    loadTicket += 1;
     share.value = null;
+    shareError.value = null;
     loading.value = false;
-    failed.value = false;
   }
 });
 
@@ -157,7 +212,7 @@ onMounted(() => {
         </div>
 
         <div class="extract-tips">
-          <p>提示：支持输入完整网页链接（如 <code>.../share/token</code>）或直接输入 32 位 Token 码。</p>
+          <p>提示：支持粘贴完整分享链接（如 <code>.../share/token</code>），或直接输入链接中的分享 Token。</p>
         </div>
       </div>
     </div>
@@ -165,20 +220,32 @@ onMounted(() => {
     <!-- 场景二：加载中 -->
     <StateLoading v-else-if="loading" :rows="8" />
 
-    <!-- 场景三：提取失败或过期 -->
-    <div v-else-if="failed" class="extract-failed">
-      <StateError
-        message="提取分享失败"
-        description="该分享可能已过期、已被作者取消分享或提取码无效。"
-        @retry="load(currentParentId)"
-      />
-      <div class="failed-actions">
-        <el-button @click="goManualExtract">重新输入提取码</el-button>
-        <el-button type="primary" @click="router.push('/disk')">前往我的网盘</el-button>
-      </div>
+    <!-- 场景三：提取失败。过期、撤权、提取码错误与网络/服务故障分别给出状态，不再统一显示“加载失败” -->
+    <div v-else-if="shareError" class="share-status">
+      <el-result :icon="errorIcon" :title="shareError.title" :sub-title="shareError.description">
+        <template #extra>
+          <el-button v-if="canRetry" @click="load()">重新加载</el-button>
+          <el-button @click="goManualExtract">重新输入提取码</el-button>
+          <el-button type="primary" @click="router.push('/disk')">前往我的网盘</el-button>
+        </template>
+      </el-result>
     </div>
 
-    <!-- 场景四：提取成功展示文件 -->
+    <!-- 场景四：分享仍在列表但已过有效期，禁止继续浏览与下载 -->
+    <div v-else-if="expired && share" class="share-status">
+      <el-result
+        icon="warning"
+        title="分享已过期"
+        :sub-title="`${share.root.name} 的有效期已结束，文件不再允许下载。请联系分享人重新分享。`"
+      >
+        <template #extra>
+          <el-button @click="goManualExtract">重新输入提取码</el-button>
+          <el-button type="primary" @click="router.push('/disk')">前往我的网盘</el-button>
+        </template>
+      </el-result>
+    </div>
+
+    <!-- 场景五：提取成功展示文件 -->
     <template v-else-if="share">
       <div class="share-head">
         <div class="share-meta">
@@ -360,16 +427,11 @@ onMounted(() => {
   font-family: inherit;
 }
 
-.extract-failed {
-  text-align: center;
+.share-status {
   padding: 24px 0;
-}
-
-.failed-actions {
-  display: flex;
-  gap: 12px;
-  justify-content: center;
-  margin-top: 16px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 12px;
+  background: var(--bg-card);
 }
 
 .share-head {

@@ -98,7 +98,12 @@ function goPodcast() {
           </button>
         </div>
 
-        <div class="progress-bar-row">
+        <div v-if="audio.playbackError" class="playback-error">
+          <span class="playback-error-text">{{ audio.playbackError }}</span>
+          <button type="button" class="retry-btn" @click="audio.retry()">重试</button>
+        </div>
+
+        <div v-else class="progress-bar-row">
           <span class="time-label current">{{ formatTime(displayProgress) }}</span>
           <div class="slider-box">
             <el-slider
@@ -289,6 +294,40 @@ function goPodcast() {
   align-items: center;
   gap: 10px;
   min-width: 0;
+}
+
+.playback-error {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.playback-error-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: #dc2626;
+}
+
+.retry-btn {
+  flex-shrink: 0;
+  padding: 4px 14px;
+  border: 1px solid #dc2626;
+  border-radius: 999px;
+  background: transparent;
+  color: #dc2626;
+  font-size: 12px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.retry-btn:hover {
+  background: rgba(220, 38, 38, 0.08);
 }
 
 .slider-box {

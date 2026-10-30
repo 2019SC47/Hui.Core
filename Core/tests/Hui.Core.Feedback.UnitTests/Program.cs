@@ -84,6 +84,9 @@ Check(adminAttachmentProps.Any(p => p.Name == "DownloadUrl"), "FeedbackAdminAtta
 Check(adminAttachmentProps.Any(p => p.Name == "FileName"), "FeedbackAdminAttachmentDto contains FileName");
 Check(adminAttachmentProps.Any(p => p.Name == "FileSize"), "FeedbackAdminAttachmentDto contains FileSize");
 
+if (args.Contains("--database"))
+    await FeedbackBoardDatabaseChecks.RunAsync(Check);
+
 Console.WriteLine();
 Console.ForegroundColor = ConsoleColor.Cyan;
 Console.WriteLine($"All {checks} checks passed successfully!");

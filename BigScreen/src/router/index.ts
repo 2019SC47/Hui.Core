@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { hasAccessToken } from '@/api/http'
+import { canUseScreen } from '@/app/screenRegistry'
 import { useSessionStore } from '@/stores/session'
 
 const router = createRouter({
@@ -26,7 +27,7 @@ router.beforeEach(async to => {
   }
 
   const permission = to.meta.permission as string | undefined
-  if (permission && !session.permissions.includes('*') && !session.permissions.includes(permission)) {
+  if (permission && !canUseScreen(session.permissions, permission)) {
     return session.availableScreens[0]?.path || '/login'
   }
   return true

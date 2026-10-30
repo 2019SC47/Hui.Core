@@ -69,7 +69,7 @@
               <el-button type="primary" link size="small" @click="handleEdit(row as any)">
                 编辑
               </el-button>
-              <el-button type="danger" link size="small" @click="handleDelete(row as any)">
+              <el-button type="danger" link size="small" :loading="deletingId === row.id" @click="handleDelete(row as any)">
                 删除
               </el-button>
             </div>
@@ -167,6 +167,7 @@ import {
 const loading = ref(false)
 const loadError = ref(false)
 const submitting = ref(false)
+const deletingId = ref<string | null>(null)
 const isExpandedAll = ref(true)
 const tableRef = ref<TableInstance>()
 const tableData = ref<OrgItem[]>([])
@@ -286,6 +287,7 @@ function handleEdit(row: OrgItem) {
 }
 
 async function handleDelete(row: OrgItem) {
+  if (deletingId.value) return
   if (row.children && row.children.length > 0) {
     ElMessage.warning('该组织下存在下级子组织，请先移除或转移子组织！')
     return
@@ -297,6 +299,7 @@ async function handleDelete(row: OrgItem) {
       confirmButtonText: '确定删除',
       cancelButtonText: '取消'
     })
+    deletingId.value = row.id
     await deleteOrgApi(row.id)
     ElMessage.success('组织删除成功')
     fetchData()
@@ -304,6 +307,8 @@ async function handleDelete(row: OrgItem) {
     if (err !== 'cancel') {
       console.error(err)
     }
+  } finally {
+    deletingId.value = null
   }
 }
 

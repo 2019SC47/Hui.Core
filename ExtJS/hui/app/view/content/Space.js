@@ -27,7 +27,11 @@ Ext.define('Hui.view.content.Space', {
         var me = this,
             // SpaceVisibility：Public 0 / Private 1 / Friends 2
             visibilityText = { 0: '公开', 1: '仅自己', 2: '好友可见' },
-            currentPost = null;
+            currentPost = null,
+            // 行内删除没有按钮禁用，confirm 确认后在途期间再点同一行会重复 DELETE，
+            // 第二发只会收到 404 并报"删除失败"，按行挡住在途请求
+            postActingId = null,
+            commentActingId = null;
 
         //#region 查询控件
         var S_Keyword = Ext.create('Hui.component.ClearText', {
@@ -108,7 +112,7 @@ Ext.define('Hui.view.content.Space', {
             border: false,
             margin: '0 0 6 0',
             sortableColumns: false,
-            plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid', allowColumnPermission: true }],
+            plugins: [{ ptype: 'pLayout', layoutKey: 'm_grid' }],
             store: m_store,
             selModel: { mode: 'SINGLE' },
             viewConfig: {
@@ -282,6 +286,10 @@ Ext.define('Hui.view.content.Space', {
                     if (choice !== 'yes') {
                         return;
                     }
+                    if (postActingId === record.get('id')) {
+                        return;
+                    }
+                    postActingId = record.get('id');
                     Hui.util.Api.request({
                         url: 'admin/space/posts/' + record.get('id'),
                         method: 'DELETE'
@@ -291,6 +299,8 @@ Ext.define('Hui.view.content.Space', {
                         ReloadGrid();
                     }).catch(function (error) {
                         Ext.toast(error.title || '删除失败 (' + error.status + ')');
+                    }).finally(function () {
+                        postActingId = null;
                     });
                 });
         }
@@ -302,6 +312,10 @@ Ext.define('Hui.view.content.Space', {
                     if (choice !== 'yes') {
                         return;
                     }
+                    if (commentActingId === record.get('id')) {
+                        return;
+                    }
+                    commentActingId = record.get('id');
                     Hui.util.Api.request({
                         url: 'admin/space/comments/' + record.get('id'),
                         method: 'DELETE'
@@ -311,6 +325,8 @@ Ext.define('Hui.view.content.Space', {
                         ReloadGrid();
                     }).catch(function (error) {
                         Ext.toast(error.title || '删除失败 (' + error.status + ')');
+                    }).finally(function () {
+                        commentActingId = null;
                     });
                 });
         }

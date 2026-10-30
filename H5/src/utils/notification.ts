@@ -41,9 +41,14 @@ export const NOTIFICATION_TYPE_OPTIONS: Array<{ value: string; label: string }> 
 const detailRoutes: Record<string, (bizId: string) => RouteLocationRaw> = {
   blog: (bizId) => ({ name: 'blog-detail', params: { id: bizId } }),
   'forum-topic': (bizId) => ({ name: 'topic-detail', params: { id: bizId } }),
+  topic: (bizId) => ({ name: 'topic-detail', params: { id: bizId } }),
+  forum: (bizId) => ({ name: 'topic-detail', params: { id: bizId } }),
   'space-post': (bizId) => ({ name: 'feed-detail', params: { id: bizId } }),
+  feed: (bizId) => ({ name: 'feed-detail', params: { id: bizId } }),
+  post: (bizId) => ({ name: 'feed-detail', params: { id: bizId } }),
   video: (bizId) => ({ name: 'video-detail', params: { id: bizId } }),
   user: (bizId) => ({ name: 'user-home', params: { userId: bizId } }),
+  space: (bizId) => ({ name: 'user-home', params: { userId: bizId } }),
 };
 
 export function notificationIcon(type: string): string {
@@ -55,14 +60,19 @@ export function notificationTypeLabel(type: string): string {
 }
 
 export function notificationTarget(
-  bizType: string | null,
-  bizId: string | null,
+  bizType: string | null | undefined,
+  bizId: string | null | undefined,
 ): RouteLocationRaw | null {
   if (!bizType || !bizId) {
     return null;
   }
-  const buildRoute = detailRoutes[bizType];
-  return buildRoute ? buildRoute(bizId) : null;
+  const bt = bizType.trim().toLowerCase();
+  const id = bizId.trim();
+  if (!bt || !id) {
+    return null;
+  }
+  const buildRoute = detailRoutes[bt];
+  return buildRoute ? buildRoute(id) : null;
 }
 
 /** 未读汇总取值：type 传空串表示全部未读 */

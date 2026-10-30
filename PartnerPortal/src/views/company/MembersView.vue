@@ -120,7 +120,8 @@
                   type="danger"
                   link
                   size="small"
-                  :disabled="isLastOwner(row)"
+                  :loading="deactivatingId === row.id"
+                  :disabled="isLastOwner(row) || !!deactivatingId"
                 >
                   停用
                 </el-button>
@@ -224,10 +225,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 import { Plus, UserFilled } from '@element-plus/icons-vue'
 import { useCompanyStore } from '@/stores/company'
+import { isStaleCompanyError, reportRequestError } from '@/api/http'
 import {
   getMembersApi,
   createInvitationApi,
@@ -260,17 +262,26 @@ const roleDialogVisible = ref(false)
 const currentEditingMember = ref<PartnerMemberDto | null>(null)
 const targetRoles = ref<string[]>(['member'])
 const updatingRole = ref(false)
+const deactivatingId = ref('')
+
+let memberSeq = 0
 
 const loadMembers = async () => {
-  if (!companyStore.currentCompanyId) return
+  const companyId = companyStore.currentCompanyId
+  if (!companyId) {
+    members.value = []
+    return
+  }
+  const seq = ++memberSeq
   loading.value = true
   try {
     const res = await getMembersApi()
+    if (seq !== memberSeq || companyStore.currentCompanyId !== companyId) return
     members.value = res || []
-  } catch (err: any) {
-    ElMessage.error(err.response?.data?.message || err.message || '加载成员列表失败')
+  } catch (err: unknown) {
+    if (!isStaleCompanyError(err) && seq === memberSeq) reportRequestError(err, '加载成员列表失败')
   } finally {
-    loading.value = false
+    if (seq === memberSeq) loading.value = false
   }
 }
 
@@ -291,9 +302,10 @@ const openInviteDialog = () => {
 }
 
 const handleCreateInvite = async () => {
-  if (!inviteFormRef.value) return
+  if (submittingInvite.value || !inviteFormRef.value) return
   await inviteFormRef.value.validate(async (valid) => {
     if (!valid) return
+    const companyId = companyStore.currentCompanyId
     submittingInvite.value = true
     try {
       const res = await createInvitationApi({
@@ -301,19 +313,25 @@ const handleCreateInvite = async () => {
         inviteeMobile: inviteForm.value.inviteeMobile || undefined,
         roleCodes: inviteForm.value.roles
       })
+      if (companyStore.currentCompanyId !== companyId) return
       inviteResult.value = res
       ElMessage.success('邀请令牌生成成功')
-    } catch (err: any) {
-      ElMessage.error(err.response?.data?.message || err.message || '生成邀请失败')
+    } catch (err: unknown) {
+      reportRequestError(err, '生成邀请失败')
     } finally {
       submittingInvite.value = false
     }
   })
 }
 
-const copyToken = (token: string) => {
-  navigator.clipboard.writeText(token)
-  ElMessage.success('令牌已复制到剪贴板')
+const copyToken = async (token: string) => {
+  try {
+    await navigator.clipboard.writeText(token)
+    ElMessage.success('令牌已复制到剪贴板')
+  } catch {
+    // 浏览器拒绝剪贴板权限时仍让用户手动选中复制，不能吞成未捕获拒绝
+    ElMessage.warning('浏览器未授权剪贴板，请手动选中令牌复制')
+  }
 }
 
 const openChangeRoleDialog = (row: PartnerMemberDto) => {
@@ -323,29 +341,37 @@ const openChangeRoleDialog = (row: PartnerMemberDto) => {
 }
 
 const handleUpdateRole = async () => {
-  if (!currentEditingMember.value) return
+  if (!currentEditingMember.value || updatingRole.value) return
+  const companyId = companyStore.currentCompanyId
   updatingRole.value = true
   try {
     await updateMemberRolesApi(currentEditingMember.value.id, {
       roleCodes: targetRoles.value
     })
+    if (companyStore.currentCompanyId !== companyId) return
     ElMessage.success('角色已更新')
     roleDialogVisible.value = false
     loadMembers()
-  } catch (err: any) {
-    ElMessage.error(err.response?.data?.message || err.message || '变更角色失败')
+  } catch (err: unknown) {
+    reportRequestError(err, '变更角色失败')
   } finally {
     updatingRole.value = false
   }
 }
 
 const handleDeactivate = async (row: PartnerMemberDto) => {
+  if (deactivatingId.value) return
+  deactivatingId.value = row.id
+  const companyId = companyStore.currentCompanyId
   try {
     await disableMemberApi(row.id)
+    if (companyStore.currentCompanyId !== companyId) return
     ElMessage.success('已成功停用该成员')
     loadMembers()
-  } catch (err: any) {
-    ElMessage.error(err.response?.data?.message || err.message || '停用失败')
+  } catch (err: unknown) {
+    reportRequestError(err, '停用失败')
+  } finally {
+    deactivatingId.value = ''
   }
 }
 
@@ -372,6 +398,11 @@ const formatDate = (dateStr?: string) => {
   if (!dateStr) return '-'
   return dateStr.replace('T', ' ').substring(0, 19)
 }
+
+watch(() => companyStore.currentCompanyId, () => {
+  members.value = []
+  loadMembers()
+})
 
 onMounted(() => {
   loadMembers()

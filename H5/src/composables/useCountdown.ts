@@ -22,6 +22,9 @@ export function formatRemaining(ms: number): string {
  */
 export function useCountdown(deadline: () => string | null | undefined, onEnd?: () => void) {
   const remaining = ref('');
+  /** 截止时间已过；仅用于停止发起支付和切换提示，订单状态仍以服务端返回为准 */
+  const expired = ref(false);
+  const now = ref(Date.now());
   let timer: ReturnType<typeof setInterval> | null = null;
 
   function stop() {
@@ -32,25 +35,31 @@ export function useCountdown(deadline: () => string | null | undefined, onEnd?: 
   }
 
   function tick() {
+    now.value = Date.now();
     const iso = deadline();
     if (!iso) {
       remaining.value = '';
+      expired.value = false;
       stop();
       return;
     }
-    const diff = new Date(iso).getTime() - Date.now();
+    const diff = new Date(iso).getTime() - now.value;
     if (diff <= 0) {
       remaining.value = '';
       stop();
-      onEnd?.();
+      if (!expired.value) {
+        expired.value = true;
+        onEnd?.();
+      }
       return;
     }
+    expired.value = false;
     remaining.value = formatRemaining(diff);
   }
 
   function start() {
     tick();
-    if (!timer && deadline()) {
+    if (!timer && deadline() && !expired.value) {
       timer = setInterval(tick, 1000);
     }
   }
@@ -61,6 +70,8 @@ export function useCountdown(deadline: () => string | null | undefined, onEnd?: 
       start();
     } else {
       remaining.value = '';
+      expired.value = false;
+      now.value = Date.now();
     }
   });
 
@@ -70,5 +81,5 @@ export function useCountdown(deadline: () => string | null | undefined, onEnd?: 
     start();
   }
 
-  return { remaining, start, stop };
+  return { remaining, expired, now, start, stop };
 }

@@ -79,7 +79,7 @@ export interface UpdateMemberRolesInput {
 }
 
 export function getMyCompaniesApi(): Promise<MyCompanyDto[]> {
-  return http.get('/api/v1/partner/me/companies')
+  return http.get('/api/v1/partner/me/companies', { skipCompanyScope: true })
 }
 
 export function getContextApi(): Promise<PartnerContextDto> {

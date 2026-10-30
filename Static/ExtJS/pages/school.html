@@ -59,14 +59,14 @@
   <main class="ext-main">
     <!-- 多维过滤工具条 -->
     <div class="filter-strip" style="background:var(--surface); border-bottom:1px solid var(--border); padding:8px 14px; display:flex; gap:10px; align-items:center;">
-      <input class="input" placeholder="输入专业代码或名称..." style="width:200px;">
-      <select class="select" style="width:140px;">
+      <input aria-label="输入专业代码或名称..." class="input" placeholder="输入专业代码或名称..." style="width:200px;">
+      <select aria-label="院系" class="select" style="width:140px;">
         <option>全部院系</option>
         <option>智能制造产科学院</option>
         <option>工业互联网学院</option>
         <option>新能源工程系</option>
       </select>
-      <select class="select" style="width:120px;">
+      <select aria-label="学位" class="select" style="width:120px;">
         <option>全部学位</option>
         <option>工学学士</option>
         <option>工程硕士培养</option>
@@ -80,7 +80,7 @@
       <table class="data-table ext-grid-table" style="width:100%; border-collapse:collapse; font-size:12px;">
         <thead>
           <tr>
-            <th style="width:40px;"><input type="checkbox" checked></th>
+            <th style="width:40px;"><input type="checkbox" aria-label="全选专业" checked></th>
             <th>专业代码</th>
             <th>专业全称</th>
             <th>所属院系</th>
@@ -95,7 +95,7 @@
         </thead>
         <tbody>
           <tr class="selected">
-            <td><input type="checkbox" checked></td>
+            <td><input type="checkbox" aria-label="选择专业 080202" checked></td>
             <td><code>080202</code></td>
             <td><strong>机械设计制造及其自动化 (数控母机方向)</strong></td>
             <td>智能制造产科学院</td>
@@ -110,7 +110,7 @@
             </td>
           </tr>
           <tr>
-            <td><input type="checkbox"></td>
+            <td><input type="checkbox" aria-label="选择专业 080901"></td>
             <td><code>080901</code></td>
             <td><strong>计算机科学与技术 (工业软件CAD/CAM)</strong></td>
             <td>工业互联网学院</td>
@@ -125,7 +125,7 @@
             </td>
           </tr>
           <tr>
-            <td><input type="checkbox"></td>
+            <td><input type="checkbox" aria-label="选择专业 080207"></td>
             <td><code>080207</code></td>
             <td><strong>机电一体化技术 (现代学徒制示范班)</strong></td>
             <td>智能制造产科学院</td>
@@ -140,7 +140,7 @@
             </td>
           </tr>
           <tr>
-            <td><input type="checkbox"></td>
+            <td><input type="checkbox" aria-label="选择专业 080601"></td>
             <td><code>080601</code></td>
             <td><strong>电气工程及其自动化 (零碳微电网与储能)</strong></td>
             <td>新能源工程系</td>
@@ -155,7 +155,7 @@
             </td>
           </tr>
           <tr>
-            <td><input type="checkbox"></td>
+            <td><input type="checkbox" aria-label="选择专业 080905"></td>
             <td><code>080905</code></td>
             <td><strong>物联网工程 (工业传感器与5G现场总线)</strong></td>
             <td>工业互联网学院</td>
@@ -182,11 +182,11 @@
       <span>当前组织：Aster 智能制造工程学院</span>
     </div>
     <div style="display:flex; gap:6px; align-items:center;">
-      <button class="btn small" style="padding:2px 8px;">⏮</button>
-      <button class="btn small" style="padding:2px 8px;">◀</button>
+      <button aria-label="第一页" class="btn small" style="padding:2px 8px;">⏮</button>
+      <button aria-label="上一页" class="btn small" style="padding:2px 8px;">◀</button>
       <span>第 1 / 4 页 (共 20 条记录)</span>
-      <button class="btn small" style="padding:2px 8px;">▶</button>
-      <button class="btn small" style="padding:2px 8px;">⏭</button>
+      <button aria-label="下一页" class="btn small" style="padding:2px 8px;">▶</button>
+      <button aria-label="最后一页" class="btn small" style="padding:2px 8px;">⏭</button>
       <button class="btn small" onclick="AsterStatic.toast('专业档案网格已刷新', 'info')">🔄 刷新</button>
     </div>
   </footer>
@@ -199,8 +199,8 @@
   function openAddMajorModal() {
     AsterStatic.openDrawer('新增专业档案 (ExtJS Dialog)', `
       <div style="display:flex; flex-direction:column; gap:10px; font-size:13px;">
-        <label>专业代码: <input class="input" style="width:100%;" placeholder="如 080208"></label>
-        <label>专业名称: <input class="input" style="width:100%;" placeholder="如 智能机器人工程"></label>
+        <label>专业代码: <input aria-label="如 080208" class="input" style="width:100%;" placeholder="如 080208"></label>
+        <label>专业名称: <input aria-label="如 智能机器人工程" class="input" style="width:100%;" placeholder="如 智能机器人工程"></label>
         <label>所属院系: 
           <select class="input" style="width:100%;">
             <option>智能制造产科学院</option>

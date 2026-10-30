@@ -187,7 +187,27 @@ export interface MallOrderDto {
   preorderStatus: number;
   expireAt: string | null;
   createdAt: string;
+  shippedAt: string | null;
   items: MallOrderItemDto[];
+}
+
+/** 对齐 Core MallDeliveryDto：承运公司名与运单号只在这个嵌套对象里给出 */
+export interface MallDeliveryDto {
+  deliveryCompanyId: string | null;
+  company: string;
+  trackingNo: string;
+  shippedAt: string;
+}
+
+/** GET /v1/mall/delivery-companies；只回启用中的承运商 */
+export interface MallDeliveryCompanyDto {
+  id: string;
+  code: string;
+  name: string;
+  website: string | null;
+  trackingUrlTemplate: string | null;
+  sort: number;
+  enabled: boolean;
 }
 
 export interface MallOrderDetailDto extends MallOrderDto {
@@ -195,10 +215,7 @@ export interface MallOrderDetailDto extends MallOrderDto {
   receiverPhone: string;
   receiverAddress: string;
   remark: string | null;
-  shippedAt?: string | null;
-  completedAt?: string | null;
-  deliveryCompany?: string | null;
-  trackingNo?: string | null;
+  delivery: MallDeliveryDto | null;
 }
 
 export interface ToggleMallFavoriteDto {

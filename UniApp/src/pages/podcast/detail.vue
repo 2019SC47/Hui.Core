@@ -89,7 +89,7 @@
                 <text v-if="episode.description" class="episode__desc hui-clamp-2">{{ episode.description }}</text>
               </view>
               <view class="episode__meta">
-                <text class="episode__stat">{{ formatDuration(episode.durationSeconds) }}</text>
+                <text v-if="episode.durationSeconds > 0" class="episode__stat">{{ formatDuration(episode.durationSeconds) }}</text>
                 <text class="episode__stat">{{ formatCount(episode.playCount) }} 播放</text>
               </view>
             </view>
@@ -133,7 +133,17 @@ const counted = new Set<string>();
 /** 本页是否真正起播过，决定播放条按钮显示「播放」还是「暂停」。 */
 const touched = ref(false);
 
-const { playing, progressText, playTrack, toggle, pause, destroy } = usePodcastAudio();
+const {
+  playing,
+  failed,
+  errorText: playbackError,
+  progressText,
+  playTrack,
+  toggle,
+  pause,
+  destroy,
+  retry,
+} = usePodcastAudio();
 
 const {
   items: episodes,
@@ -157,6 +167,10 @@ const durationText = computed(() => {
 });
 
 const statusText = computed(() => {
+  if (failed.value) {
+    return `${playbackError.value || '播放失败'}，点左侧按钮重试`;
+  }
+
   const time = progressText.value || durationText.value;
   const status = playing.value ? '正在播放' : touched.value ? '已暂停' : '待播放';
 
@@ -209,9 +223,15 @@ function playEpisode(episode: PodcastEpisode): void {
   }
 }
 
-/** 播放条按钮：首次按下先装载当前集，之后才是暂停 / 继续。 */
+/** 播放条按钮：失败先重拉同一地址，首次按下装载当前集，之后才是暂停 / 继续。 */
 function onBarToggle(): void {
   if (!current.value) {
+    return;
+  }
+
+  if (failed.value) {
+    touched.value = true;
+    retry();
     return;
   }
 

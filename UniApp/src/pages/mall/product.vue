@@ -166,6 +166,7 @@ import { computed, ref } from 'vue';
 import { onLoad, onShow } from '@dcloudio/uni-app';
 import {
   addToCart,
+  getCart,
   getProduct,
   SALE_TYPE,
   toggleFavorite,
@@ -353,7 +354,15 @@ async function confirmSheet(): Promise<void> {
   submitting.value = true;
   try {
     if (intent.value === 'cart') {
-      await addToCart(sku.id, sheetQty.value);
+      // quantity 是绝对覆盖。读车失败走 catch，不能按空车把已有数量写掉。
+      const cart = await getCart();
+      const current = cart.find((row) => row.skuId === sku.id)?.quantity ?? 0;
+      const next = Math.min(current + sheetQty.value, Math.max(sku.availableStock, 0));
+      if (next < 1) {
+        showToast('暂时缺货');
+        return;
+      }
+      await addToCart(sku.id, next);
       selectedSku.value = sku;
       showToast('已加入购物车');
     } else {

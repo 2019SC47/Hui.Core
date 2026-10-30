@@ -145,7 +145,8 @@
           </template>
         </el-table-column>
         <template #empty>
-          <EmptyState description="暂无符合条件的内容数据" />
+          <ErrorState v-if="loadError" @retry="loadData" />
+          <EmptyState v-else description="暂无符合条件的内容数据" />
         </template>
       </el-table>
 
@@ -250,6 +251,8 @@
 import GridColumnSetting, { type GridColumnItem } from '@/components/common/GridColumnSetting.vue'
 import PaginationBar from '@/components/common/PaginationBar.vue'
 import LongTextTooltip from '@/components/common/LongTextTooltip.vue'
+import EmptyState from '@/components/common/EmptyState.vue'
+import ErrorState from '@/components/common/ErrorState.vue'
 import { ref, reactive, onMounted } from 'vue'
 import { Plus, Search, Refresh } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
@@ -265,6 +268,7 @@ import {
 } from '@/api/content'
 
 const loading = ref<boolean>(false)
+const loadError = ref<boolean>(false)
 const tableData = ref<PostItem[]>([])
 const total = ref<number>(0)
 const tagOptions = ref<TagItem[]>([])
@@ -300,10 +304,15 @@ const formRules: FormRules = {
 
 async function loadData() {
   loading.value = true
+  loadError.value = false
   try {
     const res = await getPostsApi(queryParam)
     tableData.value = res.items
     total.value = res.totalCount
+  } catch {
+    loadError.value = true
+    tableData.value = []
+    total.value = 0
   } finally {
     loading.value = false
   }

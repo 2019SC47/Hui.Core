@@ -108,3 +108,27 @@ export async function createCircle(input: CreateCircleInput): Promise<string> {
 export async function updateCircle(id: string, input: UpdateCircleInput): Promise<void> {
   await http.put(`/v2/circles/${id}`, input);
 }
+
+/** 关闭圈子：仅圈主，带 revision CAS，服务端会把 status 置 closed */
+export async function closeCircle(id: string, expectedRevision: number): Promise<void> {
+  await http.post(`/v2/circles/${id}/close`, { expectedRevision });
+}
+
+/** 转让圈主：仅圈主，新圈主必须是圈子成员，带 revision CAS */
+export async function transferCircleOwner(
+  id: string,
+  newOwnerUserId: string,
+  expectedRevision: number,
+): Promise<void> {
+  await http.post(`/v2/circles/${id}/owner/transfer`, { newOwnerUserId, expectedRevision });
+}
+
+/** 本圈当前绑定的主投票 Id；未绑定或无权查看时服务端回 null */
+export async function getCircleLatestPoll(id: string): Promise<string | null> {
+  return await http.get<string | null, string | null>(`/v2/circles/${id}/polls/latest`);
+}
+
+/** 把已有投票绑为圈子主投票：绑定授权由 Core 的投票绑定服务判定 */
+export async function bindCirclePoll(id: string, pollId: string): Promise<void> {
+  await http.post(`/v2/circles/${id}/polls/${pollId}`);
+}

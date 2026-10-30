@@ -87,6 +87,9 @@ function openRename(entry: DiskEntryDto) {
 }
 
 async function submitNameDialog() {
+  if (nameDialog.saving) {
+    return;
+  }
   const name = nameDialog.value.trim();
   if (!name) {
     showToast('请输入名称');
@@ -103,6 +106,8 @@ async function submitNameDialog() {
     }
     nameDialog.visible = false;
     await reload();
+  } catch {
+    // 失败提示由 http 层统一 Toast，这里保留弹窗方便改完重试
   } finally {
     nameDialog.saving = false;
   }
@@ -203,24 +208,39 @@ async function downloadEntry(entry: DiskEntryDto) {
   downloading.value = entry.id;
   try {
     await diskApi.downloadFile(entry);
+  } catch {
+    // 失败原因（权限、断流）由拦截器提示，这里只负责解除在途状态
   } finally {
     downloading.value = '';
   }
 }
 
+const removingId = ref('');
+
 async function removeEntry(entry: DiskEntryDto) {
+  if (removingId.value) {
+    return;
+  }
+  removingId.value = entry.id;
   try {
     await showConfirmDialog({
       title: deleteConfirmText(entry).title,
       message: deleteConfirmText(entry).message,
     });
   } catch {
+    removingId.value = '';
     return;
   }
-  await diskApi.deleteEntry(entry.id);
-  showToast('已移入回收站');
-  drop((item) => item.id === entry.id);
-  await loadUsage();
+  try {
+    await diskApi.deleteEntry(entry.id);
+    showToast('已移入回收站');
+    drop((item) => item.id === entry.id);
+    await loadUsage();
+  } catch {
+    // 失败提示由 http 层统一 Toast，条目留在原列表
+  } finally {
+    removingId.value = '';
+  }
 }
 
 /* ---------- 移动到 ---------- */
@@ -233,6 +253,7 @@ const movePicker = reactive({
   stack: [] as { id: string; name: string }[],
   folders: [] as DiskEntryDto[],
   loading: false,
+  error: false,
   moving: false,
 });
 
@@ -246,13 +267,28 @@ function openMovePicker(entry: DiskEntryDto) {
 
 const pickerFolderId = computed(() => movePicker.stack[movePicker.stack.length - 1]?.id);
 
+/** 选择器内钻取/回退同样只认最后一次请求，避免慢响应把旧目录的子项写到新面包屑下 */
+let pickerTicket = 0;
+
 async function loadPickerFolders() {
+  const current = ++pickerTicket;
   movePicker.loading = true;
+  movePicker.error = false;
   try {
     const rows = await diskApi.listEntries(pickerFolderId.value);
+    if (current !== pickerTicket) {
+      return;
+    }
     movePicker.folders = rows.filter((row) => row.entryType === 'folder' && row.id !== movePicker.entryId);
+  } catch {
+    if (current === pickerTicket) {
+      movePicker.error = true;
+      movePicker.folders = [];
+    }
   } finally {
-    movePicker.loading = false;
+    if (current === pickerTicket) {
+      movePicker.loading = false;
+    }
   }
 }
 
@@ -262,12 +298,17 @@ function enterPickerFolder(folder: DiskEntryDto) {
 }
 
 async function confirmMove() {
+  if (movePicker.moving) {
+    return;
+  }
   movePicker.moving = true;
   try {
     await diskApi.moveEntry(movePicker.entryId, pickerFolderId.value);
     movePicker.visible = false;
     showToast('已移动');
     await reload();
+  } catch {
+    // 失败提示由 http 层统一 Toast，弹窗保留当前目录供重新选择
   } finally {
     movePicker.moving = false;
   }
@@ -293,9 +334,14 @@ function openShareDialog(entry: DiskEntryDto) {
 }
 
 async function createShare() {
+  if (shareDialog.busy) {
+    return;
+  }
   shareDialog.busy = true;
   try {
     shareDialog.result = await diskApi.createShare(shareDialog.entryId, shareDialog.hours || undefined);
+  } catch {
+    // 失败提示由 http 层统一 Toast，保留有效期选择供重试
   } finally {
     shareDialog.busy = false;
   }
@@ -497,6 +543,10 @@ interface EntryAction {
         </div>
         <div class="disk-picker-body">
           <van-loading v-if="movePicker.loading" size="20" class="disk-picker-loading" text="加载中" />
+          <p v-else-if="movePicker.error" class="disk-picker-empty">
+            子目录加载失败，
+            <button type="button" class="disk-picker-retry" @click="loadPickerFolders">重试</button>
+          </p>
           <p v-else-if="!movePicker.folders.length" class="disk-picker-empty">该目录下没有子目录，可直接移动到此处</p>
           <button
             v-for="folder in movePicker.folders"
@@ -794,6 +844,14 @@ interface EntryAction {
   color: var(--h5-text-tertiary);
   font-size: 13px;
   text-align: center;
+}
+
+.disk-picker-retry {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--h5-primary);
+  font: inherit;
 }
 
 .disk-picker-row {

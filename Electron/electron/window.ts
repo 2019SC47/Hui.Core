@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import { IPC } from '../shared/bridge';
 import { getConfig, patchConfig } from './store';
+import { isIgnorableLoadFailure, shouldReloadAfterCrash } from './windowRecovery';
 
 /** 打包态渲染进程地址；开发态由 scripts/dev.mjs 传入 Vite 开发服务器地址 */
 export const RENDERER_SCHEME = 'aster';
@@ -102,6 +103,10 @@ function restoreBounds(): { width: number; height: number; x?: number; y?: numbe
   return bounds;
 }
 
+function rendererUrl(): string {
+  return DEV_SERVER_URL || RENDERER_URL;
+}
+
 export function createMainWindow(): BrowserWindow {
   if (mainWindow && !mainWindow.isDestroyed()) {
     return mainWindow;
@@ -134,6 +139,38 @@ export function createMainWindow(): BrowserWindow {
       window.maximize();
     }
     window.show();
+  });
+
+  let crashReloads = 0;
+  let loadFailures = 0;
+  window.webContents.on('did-finish-load', () => {
+    crashReloads = 0;
+    loadFailures = 0;
+  });
+  window.webContents.on('render-process-gone', (_event, details) => {
+    // 渲染进程崩溃时窗口会停在空白页，有限次重载把用户拉回可用状态
+    if (!shouldReloadAfterCrash(details.reason, crashReloads)) {
+      window.show();
+      return;
+    }
+    crashReloads += 1;
+    window.reload();
+  });
+  window.webContents.on('did-fail-load', (_event, errorCode, _errorDescription, _validatedUrl, isMainFrame) => {
+    // 主框架加载失败时窗口一直 show:false 会像卡死；有限次重试后至少显示窗口
+    if (!isMainFrame || isIgnorableLoadFailure(errorCode)) {
+      return;
+    }
+    if (loadFailures >= 2) {
+      window.show();
+      return;
+    }
+    loadFailures += 1;
+    setTimeout(() => {
+      if (!window.isDestroyed()) {
+        void window.loadURL(rendererUrl());
+      }
+    }, 1000);
   });
 
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -197,11 +234,7 @@ export function createMainWindow(): BrowserWindow {
   window.on('resize', saveBounds);
   window.on('move', saveBounds);
 
-  if (DEV_SERVER_URL) {
-    void window.loadURL(DEV_SERVER_URL);
-  } else {
-    void window.loadURL(RENDERER_URL);
-  }
+  void window.loadURL(rendererUrl());
 
   mainWindow = window;
   return window;

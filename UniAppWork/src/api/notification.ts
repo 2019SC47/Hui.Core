@@ -48,10 +48,9 @@ export function deleteNotification(id: string): Promise<void> {
 
 /**
  * 本端已登记的 OA 落点（CoreAgent 124000 契约）。
- * oa.notice / oa.meeting 没有详情页，按契约只标已读不跨项目兜底。
+ * oa.notice 走公告详情、oa.meeting 走会议详情；未登记 BizType 或缺业务对象 Id 只标已读，不跨项目兜底。
  */
 const OA_DETAIL_TYPES: Record<string, string> = {
-  'oa.notice': 'notice',
   'oa.leave': 'leave',
   'oa.trip': 'trip',
   'oa.overtime': 'overtime',
@@ -66,9 +65,36 @@ const OA_DETAIL_TYPES: Record<string, string> = {
 
 /** 命中本端页面时返回深链，未登记 BizType 或缺业务对象 Id 返回空串。 */
 export function notificationDeepLink(row: Notification): string {
-  const type = OA_DETAIL_TYPES[row.bizType ?? ''];
-  if (!type || !row.bizId) {
+  if (!row.bizType || !row.bizId) {
     return '';
   }
-  return `/pages/oa/detail?type=${type}&id=${row.bizId}`;
+
+  const bt = row.bizType.trim().toLowerCase();
+  const id = row.bizId.trim();
+  if (!bt || !id) {
+    return '';
+  }
+
+  if (bt === 'oa.notice') {
+    return `/pages/oa/notice?id=${id}`;
+  }
+  if (bt === 'oa.meeting') {
+    return `/pages/oa/meeting?id=${id}`;
+  }
+  if (bt === 'oa.circulation') {
+    return `/pages/oa/circulation?id=${id}`;
+  }
+  if (bt === 'workflow.task' || bt === 'workflow.instance') {
+    return `/pages/workflow/instance?id=${id}`;
+  }
+  if (bt === 'erp.goods-receipt') {
+    return `/pages/erp/goods-receipt?id=${id}`;
+  }
+
+  const type = OA_DETAIL_TYPES[bt];
+  if (type) {
+    return `/pages/oa/detail?type=${type}&id=${id}`;
+  }
+
+  return '';
 }
